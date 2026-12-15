@@ -46,7 +46,7 @@ describe('reaction reachability (checked with the real mixing engine)', () => {
 });
 
 describe('unlock progression', () => {
-  it('every ingredient can be unlocked by normal play, starting from the starter set', () => {
+  it('every ingredient (bar Easter eggs) can be unlocked by normal play, starting from the starter set', () => {
     const save = newSave();
     for (let round = 0; round < 30; round++) {
       const avail = ALL.filter((id) => isUnlocked(save, id));
@@ -57,6 +57,7 @@ describe('unlock progression', () => {
       const strains = countStrains(avail, 2);
       save.strains = Array.from({ length: Math.min(strains, 100) }, () => ({}) as never);
     }
-    expect(ALL.filter((id) => !isUnlocked(save, id))).toEqual([]);
+    const eggs = INGREDIENTS.filter((i) => i.unlock.kind === 'egg').map((i) => i.id);
+    expect(ALL.filter((id) => !isUnlocked(save, id) && !eggs.includes(id))).toEqual([]);
   });
 });

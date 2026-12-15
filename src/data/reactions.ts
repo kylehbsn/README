@@ -17,6 +17,7 @@ export const REACTIONS: Reaction[] = [
   ['spooky', 'cursed', 'haunted'],
   ['greasy', 'munchy', 'battered'],
   ['golden', 'lucky', 'jackpot'],
+  ['tequila', 'golden', 'jackpot'],
   ['alien', 'lunar', 'cosmic'],
   ['charged', 'stormy', 'thunderous'],
   ['pungent', 'gassy', 'rank'],

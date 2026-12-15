@@ -35,8 +35,11 @@ const HAND = `<svg class="intro-hand" viewBox="0 0 260 110" aria-hidden="true">
 
 export function showIntro(onDone?: () => void): void {
   const calm = reducedMotion();
+  // Browsers (iOS especially) only allow sound after a tap, so when music is on
+  // the intro waits behind a "Tap to start" screen, then plays with the riddim.
+  let gated = music.enabled;
   const el = document.createElement('div');
-  el.className = `intro ${calm ? 'calm' : ''}`;
+  el.className = `intro ${calm ? 'calm' : ''} ${gated ? 'gated' : ''}`;
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Strain Lab. Made by Kyle.');
   el.innerHTML = `
@@ -52,7 +55,8 @@ export function showIntro(onDone?: () => void): void {
       <p class="cr cr-2">Kyle</p>
       <div class="cr cr-3"><span class="claude-line">${CLAUDE_MARK}<span>Claude</span></span>${HAND}</div>
     </div>
-    <button class="intro-play">Tap to play</button>`;
+    <button class="intro-play">Tap to play</button>
+    ${gated ? `<button class="intro-gate"><span class="gate-btn">Tap to start</span><small>Sound on for the full effect</small></button>` : ''}`;
   document.body.appendChild(el);
   document.body.classList.add('no-scroll');
 
@@ -69,14 +73,31 @@ export function showIntro(onDone?: () => void): void {
       onDone?.();
     }, 450);
   };
+  const ungate = () => {
+    gated = false;
+    music.intro();
+    el.querySelector('.intro-gate')?.remove();
+    el.classList.remove('gated');
+    (el.querySelector('.intro-play') as HTMLElement).focus({ preventScroll: true });
+  };
   // Tap anywhere to skip or start; keyboard too.
-  el.addEventListener('click', close);
+  el.addEventListener('click', (e) => {
+    if (gated) {
+      e.stopPropagation();
+      ungate();
+    } else close();
+  });
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+      e.preventDefault();
+      if (gated) {
+        ungate();
+        return;
+      }
       document.removeEventListener('keydown', onKey);
       close();
     }
   };
   document.addEventListener('keydown', onKey);
-  (el.querySelector('.intro-play') as HTMLElement).focus({ preventScroll: true });
+  (el.querySelector(gated ? '.intro-gate' : '.intro-play') as HTMLElement).focus({ preventScroll: true });
 }

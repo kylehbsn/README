@@ -1,12 +1,16 @@
-// Background music: a mellow, endless lo-fi loop synthesised live with Web Audio.
-// No audio files. Chords, bass and drums follow a fixed loop; the melody is
-// generated fresh each bar so it never quite repeats.
+// Music, synthesised live with Web Audio (no audio files):
+// - 'lofi': the mellow in-game loop; the melody is generated fresh each bar.
+// - 'reggae': a one-drop riddim with a dub echo, for the intro screen.
 import { audioCtx } from './audio';
 import { store } from './store';
 
-const BPM = 76;
-const STEP = 60 / BPM / 4; // one 16th note
-const SWING = 0.18; // delays every off-beat 16th by this share of a step
+type Mode = 'lofi' | 'reggae';
+const TEMPO: Record<Mode, { bpm: number; swing: number }> = {
+  lofi: { bpm: 76, swing: 0.18 },
+  reggae: { bpm: 74, swing: 0.12 },
+};
+let mode: Mode = 'lofi';
+const stepLen = () => 60 / TEMPO[mode].bpm / 4; // one 16th note
 const LOOKAHEAD = 0.25;
 const VOLUME = 0.42;
 
@@ -33,6 +37,7 @@ const SCALE = [65, 67, 69, 72, 74, 77, 79, 81, 84];
 let bus: GainNode | null = null;
 let duckGain: GainNode | null = null;
 let filter: BiquadFilterNode | null = null;
+let echo: GainNode | null = null;
 let crackle: AudioBufferSourceNode | null = null;
 let timer: number | undefined;
 let nextTime = 0;
@@ -55,9 +60,20 @@ function ensureGraph(c: AudioContext): void {
   filter.frequency.value = 2600;
   filter.Q.value = 0.4;
   bus.connect(duckGain).connect(filter).connect(c.destination);
+  // Dub echo: a dotted-eighth delay with feedback, fed only by the skank.
+  echo = c.createGain();
+  const delay = c.createDelay(1);
+  delay.delayTime.value = (60 / TEMPO.reggae.bpm) * 0.75;
+  const fb = c.createGain();
+  fb.gain.value = 0.38;
+  const tone = c.createBiquadFilter();
+  tone.type = 'bandpass';
+  tone.frequency.value = 1400;
+  echo.connect(delay).connect(tone).connect(fb).connect(delay);
+  tone.connect(bus);
 }
 
-function voice(c: AudioContext, t: number, freq: number, dur: number, vol: number, type: OscillatorType, attack = 0.02): void {
+function voice(c: AudioContext, t: number, freq: number, dur: number, vol: number, type: OscillatorType, attack = 0.02, out: AudioNode = bus!): void {
   const o = c.createOscillator();
   const g = c.createGain();
   o.type = type;
@@ -65,7 +81,7 @@ function voice(c: AudioContext, t: number, freq: number, dur: number, vol: numbe
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(bus!);
+  o.connect(g).connect(out);
   o.start(t);
   o.stop(t + dur + 0.05);
 }
@@ -126,7 +142,54 @@ function startCrackle(c: AudioContext): void {
   crackle.start();
 }
 
+// Reggae: Am7 / D9, two bars each. Bass skips the 1, as tradition demands.
+const REGGAE_CHORDS = [
+  [57, 60, 64, 67],
+  [57, 60, 64, 67],
+  [57, 62, 66, 64],
+  [57, 62, 66, 64],
+];
+const REGGAE_BASS: [number, number, number][] = [
+  // [step, semitones above the root, length in steps]
+  [2, 0, 2], [4, 0, 1], [6, 3, 2], [8, 7, 3], [11, 5, 1], [12, 3, 2], [14, 0, 2],
+];
+
+function scheduleReggae(c: AudioContext, t: number, s: number): void {
+  const STEP = stepLen();
+  const bar = Math.floor(s / 16);
+  const pos = s % 16;
+  const chord = REGGAE_CHORDS[bar % 4];
+  const root = bar % 4 < 2 ? 33 : 38; // A1 or D2
+  // Skank: short, choppy chords on beats 2 and 4, sent to the echo too.
+  if (pos === 4 || pos === 12) {
+    chord.forEach((n, i) => {
+      voice(c, t + i * 0.006, midi(n), 0.13, 0.06, 'square', 0.004);
+      voice(c, t + i * 0.006, midi(n), 0.13, 0.05, 'triangle', 0.004, echo!);
+    });
+  }
+  // Organ "bubble": quiet off-beat 8ths.
+  if (pos % 4 === 2) chord.slice(0, 2).forEach((n) => voice(c, t, midi(n - 12), STEP * 1.2, 0.035, 'sine', 0.01));
+  // Bass: deep and round.
+  for (const [p, semi, len] of REGGAE_BASS) {
+    if (p === pos) voice(c, t, midi(root + semi), STEP * len, 0.42, 'sine', 0.01);
+  }
+  // One drop: kick and rimshot together on beat 3, and nothing on the 1.
+  if (pos === 8) {
+    kick(c, t);
+    noiseHit(c, t, 0.08, 0.16, 'bandpass', 2600);
+  }
+  // Hi-hats on every 8th, with an open hat before the drop.
+  if (pos % 2 === 0) noiseHit(c, t, pos === 6 ? 0.18 : 0.04, pos % 4 === 2 ? 0.05 : 0.03, 'highpass', 7500);
+  // A little snare roll into every 4th bar.
+  if (bar % 4 === 3 && pos >= 13) noiseHit(c, t, 0.1, 0.05 + (pos - 13) * 0.03, 'bandpass', 1800);
+}
+
 function scheduleStep(c: AudioContext, t: number, s: number): void {
+  if (mode === 'reggae') {
+    scheduleReggae(c, t, s);
+    return;
+  }
+  const STEP = stepLen();
   const bar = Math.floor(s / 16);
   const pos = s % 16;
   const prog = PROGRESSIONS[Math.floor(bar / 4) % PROGRESSIONS.length];
@@ -157,16 +220,22 @@ function tick(): void {
   if (!c || !playing) return;
   if (nextTime < c.currentTime) nextTime = c.currentTime + 0.05;
   while (nextTime < c.currentTime + LOOKAHEAD) {
-    const swing = step % 2 === 1 ? STEP * SWING : 0;
+    const swing = step % 2 === 1 ? stepLen() * TEMPO[mode].swing : 0;
     scheduleStep(c, nextTime + swing, step);
-    nextTime += STEP;
+    nextTime += stepLen();
     step++;
   }
 }
 
-function start(): void {
+function start(m: Mode): void {
   const c = audioCtx();
   if (!c) return;
+  if (m !== mode) {
+    // Switch tunes on a fresh downbeat.
+    mode = m;
+    step = 0;
+    nextTime = c.currentTime + 0.12;
+  }
   ensureGraph(c);
   if (!crackle) startCrackle(c);
   if (!playing) {
@@ -193,8 +262,16 @@ function stop(): void {
 export const music = {
   /** Start or stop to match the settings. Call from a tap so iOS allows audio. */
   sync(): void {
-    if (wanted() && !document.hidden) start();
+    if (wanted() && !document.hidden) start('lofi');
     else stop();
+  },
+  /** The reggae riddim for the intro. Call from a tap so iOS allows audio. */
+  intro(): void {
+    if (wanted()) start('reggae');
+  },
+  /** Whether music would play right now (sound and music both on). */
+  get enabled(): boolean {
+    return wanted();
   },
   /** Dip the music so a big sound effect (like a reveal) can shine. */
   duck(seconds: number): void {
@@ -210,4 +287,7 @@ export const music = {
   },
 };
 
-document.addEventListener('visibilitychange', () => music.sync());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stop();
+  else if (wanted() && bus) start(mode);
+});

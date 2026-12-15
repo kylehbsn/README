@@ -14,6 +14,11 @@ import { esc, openSheet, reducedMotion, toast, $ } from './dom';
 import { showReveal } from './reveal';
 
 let activeTab: Tab = 'kitchen';
+
+/** Open the lab on this ingredient tab next time it renders. */
+export function setLabTab(tab: Tab): void {
+  activeTab = tab;
+}
 let view: HTMLElement;
 let message = '';
 

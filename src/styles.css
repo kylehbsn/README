@@ -968,6 +968,38 @@ input[type='checkbox'][role='switch']:checked::after { transform: translateX(22p
 }
 .intro.calm .claude-line { transform: none; text-decoration: line-through; text-decoration-color: var(--magenta); text-decoration-thickness: 4px; }
 .intro.calm .intro-hand { display: none; }
+/* "Tap to start" screen, so the intro can play with sound. */
+.intro.gated *:not(.intro-gate, .intro-gate *) { animation-play-state: paused !important; }
+.intro.gated > *:not(.intro-gate) { visibility: hidden; }
+.intro-gate {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.gate-btn {
+  padding: 14px 36px;
+  border-radius: 18px;
+  border: 3px solid var(--outline);
+  background: var(--lime);
+  color: #082012;
+  font-family: var(--heading);
+  font-size: 1.6rem;
+  text-transform: uppercase;
+  box-shadow: 0 6px 0 var(--outline);
+  animation: glowpulse 2s ease-in-out infinite;
+}
+.intro-gate small { font-weight: 800; font-size: 0.95rem; opacity: 0.8; }
+.intro-gate:focus-visible .gate-btn { outline: 3px solid #fff; outline-offset: 4px; }
 @keyframes crfade { from { opacity: 0; transform: translateY(10px); } }
 @keyframes shover {
   0% { transform: translateX(-100vw); }
@@ -1036,3 +1068,22 @@ input[type='checkbox'][role='switch']:checked::after { transform: translateX(22p
 .tut-bubble.pop { animation: pop 0.3s; }
 .tut-bubble.wiggle { animation: nudge 0.4s; }
 @keyframes tutpulse { 0%, 100% { box-shadow: 0 0 0 9999px rgba(1, 8, 4, 0.66), 0 0 14px 2px rgba(182, 255, 59, 0.5); } 50% { box-shadow: 0 0 0 9999px rgba(1, 8, 4, 0.66), 0 0 30px 10px rgba(182, 255, 59, 0.9); } }
+
+/* ── Easter egg: hold the LAB logo ── */
+.logo .l2 { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; transition: transform 0.9s ease-in; cursor: pointer; }
+.logo .l2.holding { transform: rotate(-14deg) scale(1.3); }
+.egg { text-align: center; }
+.egg-art { position: relative; width: 150px; height: 150px; margin: 0 auto 4px; animation: eggshake 0.5s 0.1s 2; }
+.egg-art > svg:first-child { width: 100%; height: 100%; }
+.egg-hand { position: absolute; width: 62px; left: 50%; top: 63%; transform: translateX(-38%) rotate(-8deg); animation: egghand 0.35s 0.15s cubic-bezier(.2, 1.6, .4, 1) backwards; }
+@keyframes egghand { from { transform: translate(30%, 70%) rotate(20deg); opacity: 0; } }
+@keyframes eggshake { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+.egg-lead { font-family: var(--heading); font-size: 1.35rem; color: var(--lime); margin: 6px 0 4px; }
+.egg-text { margin: 0 0 12px; }
+.egg-item { display: inline-flex; align-items: center; gap: 10px; text-align: left; padding: 8px 14px 8px 8px; border-radius: 14px; border: 3px dashed var(--lime); margin-bottom: 14px; }
+.egg-item svg { width: 48px; height: 48px; }
+.egg-item small { display: block; opacity: 0.8; }
+.egg-btns { display: flex; gap: 10px; }
+.egg-btns .btn { flex: 1; min-height: 52px; font-family: var(--heading); font-weight: 400; text-transform: uppercase; font-size: 1.1rem; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.egg-small { font-size: 0.8rem; opacity: 0.7; margin: 10px 0 0; }
+@media (prefers-reduced-motion: reduce) { .egg-art, .egg-hand { animation: none; } }
