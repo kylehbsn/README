@@ -94,4 +94,16 @@ describe('saving and loading', () => {
     delete old.settings.music;
     expect(parseSave(JSON.stringify(old)).settings.music).toBe(true);
   });
+
+  it('unlocks the Easter egg ingredient only once found, and keeps it through a save', () => {
+    const save = newSave();
+    expect(isUnlocked(save, 'brown_envelope')).toBe(false);
+    save.eggs.push('brown_envelope');
+    expect(isUnlocked(save, 'brown_envelope')).toBe(true);
+    const back = parseSave(serialiseSave(save));
+    expect(back.eggs).toEqual(['brown_envelope']);
+    const junk = JSON.parse(serialiseSave(save));
+    junk.eggs = ['gasoline', 'nope'];
+    expect(parseSave(JSON.stringify(junk)).eggs).toEqual([]);
+  });
 });

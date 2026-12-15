@@ -45,6 +45,8 @@ export interface SaveData {
   seenIngredients: string[];
   /** Finished or skipped the first-time tutorial. */
   tutorialDone: boolean;
+  /** Ingredients unlocked through Easter eggs. */
+  eggs: string[];
 }
 
 export function newSave(): SaveData {
@@ -57,6 +59,7 @@ export function newSave(): SaveData {
     stats: { grows: 0, mutants: 0 },
     seenIngredients: INGREDIENTS.filter((i) => i.unlock.kind === 'start').map((i) => i.id),
     tutorialDone: false,
+    eggs: [],
   };
 }
 
@@ -124,6 +127,7 @@ export function parseSave(json: string): SaveData {
     seenIngredients: isStrArr(o.seenIngredients) ? o.seenIngredients : base.seenIngredients,
     // Saves from before the tutorial existed: skip it for anyone who has already played.
     tutorialDone: typeof o.tutorialDone === 'boolean' ? o.tutorialDone : strains.length > 0,
+    eggs: isStrArr(o.eggs) ? o.eggs.filter((id) => INGREDIENTS.some((i) => i.id === id && i.unlock.kind === 'egg')) : [],
   };
 }
 
@@ -167,6 +171,7 @@ export function isUnlocked(save: SaveData, ingredientId: string): boolean {
   const u = ing.unlock;
   if (u.kind === 'start') return true;
   if (u.kind === 'strains') return save.strains.length >= u.n;
+  if (u.kind === 'egg') return save.eggs.includes(ingredientId);
   return save.discoveredTraits.includes(u.trait);
 }
 
@@ -180,6 +185,7 @@ export function unlockHint(ingredientId: string): string {
   const u = ing.unlock;
   if (u.kind === 'start') return 'Unlocked';
   if (u.kind === 'strains') return `Find ${u.n} strains to unlock`;
+  if (u.kind === 'egg') return 'Hidden. Somewhere in the lab, something wants holding';
   return `Discover the ${TRAIT_BY_ID[u.trait].name} trait to unlock`;
 }
 

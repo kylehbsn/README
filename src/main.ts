@@ -1,3 +1,4 @@
+import { bindEgg } from './ui/egg';
 import { music } from './music';
 import '@fontsource/titan-one';
 import '@fontsource/nunito/600.css';
@@ -66,6 +67,7 @@ function boot(): void {
     a.addEventListener('click', () => sfx.click());
   });
   $('#settings').innerHTML = GEAR;
+  bindEgg($('.logo .l2'), () => render());
   renderTop();
   $('#mute').addEventListener('click', () => {
     store.save.settings.muted = !store.save.settings.muted;
