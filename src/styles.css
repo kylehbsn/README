@@ -16,6 +16,7 @@
   --top: 56px;
   --nav: 64px;
   --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
   --radius: 16px;
   --heading: 'Titan One', 'Arial Black', system-ui, sans-serif;
   --body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -88,11 +89,11 @@ svg { display: block; }
   position: sticky;
   top: 0;
   z-index: 20;
-  height: var(--top);
+  height: calc(var(--top) + var(--safe-t));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 10px 0 14px;
+  padding: var(--safe-t) 10px 0 14px;
   background: linear-gradient(180deg, rgba(4, 25, 15, 0.96), rgba(4, 25, 15, 0.82));
   backdrop-filter: blur(6px);
   border-bottom: 2px solid #0a2a1b;
