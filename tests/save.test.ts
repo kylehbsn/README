@@ -77,4 +77,14 @@ describe('saving and loading', () => {
     save.settings.sandbox = true;
     expect(isUnlocked(save, 'black_hole')).toBe(true);
   });
+
+  it('shows the tutorial to new players but not to people with older saves who have already played', () => {
+    expect(newSave().tutorialDone).toBe(false);
+    const old = JSON.parse(serialiseSave(sampleSave()));
+    delete old.tutorialDone;
+    expect(parseSave(JSON.stringify(old)).tutorialDone).toBe(true);
+    const empty = JSON.parse(serialiseSave(newSave()));
+    delete empty.tutorialDone;
+    expect(parseSave(JSON.stringify(empty)).tutorialDone).toBe(false);
+  });
 });

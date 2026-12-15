@@ -12,6 +12,7 @@ import { openSettings } from './ui/settings';
 import { applyMotionClass, $ } from './ui/dom';
 import { sfx } from './audio';
 import { showIntro } from './ui/intro';
+import { startTutorial } from './ui/tutorial';
 
 type Route = 'lab' | 'catalogue' | 'secrets' | 'reactions';
 const ROUTES: Record<Route, (el: HTMLElement) => void> = { lab: renderLab, catalogue: renderCatalogue, secrets: renderSecrets, reactions: renderReactions };
@@ -85,7 +86,9 @@ function boot(): void {
     window.scrollTo({ top: 0 });
   });
   render();
-  showIntro();
+  showIntro(() => {
+    if (!store.save.tutorialDone) startTutorial();
+  });
 }
 
 boot();

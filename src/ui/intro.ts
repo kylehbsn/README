@@ -32,7 +32,7 @@ const HAND = `<svg class="intro-hand" viewBox="0 0 260 110" aria-hidden="true">
   <path d="M202 46 h10 M206 64 h4 M200 82 h6" stroke="#0b0f0c" stroke-width="4" stroke-linecap="round"/>
 </svg>`;
 
-export function showIntro(): void {
+export function showIntro(onDone?: () => void): void {
   const calm = reducedMotion();
   const el = document.createElement('div');
   el.className = `intro ${calm ? 'calm' : ''}`;
@@ -62,7 +62,10 @@ export function showIntro(): void {
     sfx.reveal(2);
     el.classList.add('out');
     document.body.classList.remove('no-scroll');
-    setTimeout(() => el.remove(), 450);
+    setTimeout(() => {
+      el.remove();
+      onDone?.();
+    }, 450);
   };
   // Tap anywhere to skip or start; keyboard too.
   el.addEventListener('click', close);

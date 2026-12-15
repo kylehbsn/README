@@ -3,6 +3,7 @@ import { store } from '../store';
 import { exportSave, parseSave } from '../engine/save';
 import { sfx } from '../audio';
 import { applyMotionClass, confirmDialog, openSheet, toast } from './dom';
+import { startTutorial } from './tutorial';
 
 export function openSettings(onChange: () => void): void {
   const st = store.save.settings;
@@ -27,6 +28,7 @@ export function openSettings(onChange: () => void): void {
       <h3 class="sub">Danger zone</h3>
       <button class="btn btn-danger" data-s="reset">Reset everything</button>
       <h3 class="sub">How to play</h3>
+      <button class="btn" data-s="tutorial">Replay the tutorial</button>
       <ol class="howto">
         <li>Pick a starting bud.</li>
         <li>Chuck in up to 4 ingredients. Each adds a trait. Bong water washes the last one off.</li>
@@ -80,6 +82,9 @@ export function openSettings(onChange: () => void): void {
       }
     } else if (k === 'paste') {
       await importText((s.body.querySelector('[data-s="paste-text"]') as HTMLTextAreaElement).value);
+    } else if (k === 'tutorial') {
+      s.close();
+      setTimeout(startTutorial, 250);
     } else if (k === 'reset') {
       const ok = await confirmDialog('Reset everything?', 'This deletes every strain, discovery and setting on this device. It cannot be undone. Maybe export first?', 'Yes, reset it all');
       if (!ok) return;

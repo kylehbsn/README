@@ -988,3 +988,51 @@ input[type='checkbox'][role='switch']:checked::after { transform: translateX(22p
   .ib { max-width: 135px; }
   .ib-2 { max-width: 175px; }
 }
+
+/* ── Tutorial ── */
+.tut { position: fixed; inset: 0; z-index: 150; pointer-events: none; transition: opacity 0.25s; }
+.tut.hidden, .tut.out { opacity: 0; }
+.tut.hidden .tut-bubble { pointer-events: none; }
+.tut-ring {
+  position: fixed;
+  border-radius: 18px;
+  border: 3px solid var(--lime);
+  box-shadow: 0 0 0 9999px rgba(1, 8, 4, 0.66), 0 0 22px 4px rgba(182, 255, 59, 0.55);
+  transition: left 0.25s, top 0.25s, width 0.25s, height 0.25s;
+}
+.tut-ring.action { animation: tutpulse 1.2s ease-in-out infinite; }
+.tut-ring.none { left: 50% !important; top: 50% !important; width: 0 !important; height: 0 !important; border: 0; }
+.tut-bubble {
+  position: fixed;
+  pointer-events: auto;
+  padding: 14px 16px 12px;
+  border-radius: 18px;
+  border: 3px solid var(--outline);
+  background: #f6ffe9;
+  color: #0b2014;
+  box-shadow: 0 6px 0 var(--outline), 0 0 0 3px var(--lime);
+  font-size: 1rem;
+  line-height: 1.4;
+  transition: left 0.25s, top 0.25s;
+}
+.tut-bubble b { color: #b0109a; }
+.tut-bubble::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--ax, 50%) - 10px);
+  width: 18px;
+  height: 18px;
+  background: #f6ffe9;
+  border: 3px solid var(--outline);
+  transform: rotate(45deg);
+}
+.tut-bubble[data-arrow='up']::after { top: -12px; border-right: 0; border-bottom: 0; }
+.tut-bubble[data-arrow='down']::after { bottom: -12px; border-left: 0; border-top: 0; }
+.tut-bubble[data-arrow='none']::after { display: none; }
+.tut-text { margin: 0 0 10px; }
+.tut-row { display: flex; align-items: center; gap: 8px; }
+.tut-count { margin-right: auto; font-weight: 900; font-size: 0.8rem; color: #5b7a66; }
+.tut-skip { min-height: 36px; padding: 4px 10px; border: 0; background: none; color: #5b7a66; font-weight: 900; text-decoration: underline; }
+.tut-bubble.pop { animation: pop 0.3s; }
+.tut-bubble.wiggle { animation: nudge 0.4s; }
+@keyframes tutpulse { 0%, 100% { box-shadow: 0 0 0 9999px rgba(1, 8, 4, 0.66), 0 0 14px 2px rgba(182, 255, 59, 0.5); } 50% { box-shadow: 0 0 0 9999px rgba(1, 8, 4, 0.66), 0 0 30px 10px rgba(182, 255, 59, 0.9); } }
