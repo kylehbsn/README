@@ -76,7 +76,7 @@ export const INGREDIENTS: Ingredient[] = [
   { id: 'fireworks', name: 'Fireworks', tab: 'dodgy', trait: 'sparkly', color: '#fff275', unlock: n(10), quip: 'Light blue touch paper and retire. Far.' },
   { id: 'pub_carpet', name: 'Pub Carpet', tab: 'dodgy', trait: 'grubby', color: '#5a4632', unlock: tr('lairy'), quip: 'Pattern designed to hide sins.' },
   { id: 'tattoo_ink', name: 'Tattoo Ink', tab: 'dodgy', trait: 'inky', color: '#2a2a8e', unlock: tr('gummy'), quip: 'Previously used to spell "REGRET" wrong.' },
-  { id: 'brown_envelope', name: 'Brown Envelope', tab: 'dodgy', trait: 'bent', color: '#b0814a', unlock: { kind: 'egg' }, quip: 'Contents: one crisp pound. Questions: none.' },
+  { id: 'tequila', name: 'Petrol Station Tequila', tab: 'dodgy', trait: 'tequila', color: '#f0b43c', unlock: { kind: 'egg' }, quip: 'Bought at 2am next to the screenwash. Free worm included.' },
   { id: 'bong_water', name: 'Bong Water', tab: 'dodgy', trait: null, color: '#7a8b4a', unlock: START, quip: 'Washes off the last trait. Do not drink. Obviously.' },
 
   // ── Weird ──

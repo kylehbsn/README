@@ -1,4 +1,4 @@
-// Easter egg: hold the LAB logo to find Kyle's hidden Brown Envelope.
+// Easter egg: hold the LAB logo to find Kyle's hidden Tequila.
 // Unlocking always works; the tip link is optional and opens in a new tab.
 import { renderBud } from '../art/bud';
 import { iconSvg } from '../art/icons';
@@ -7,7 +7,7 @@ import { store } from '../store';
 import { openSheet, toast } from './dom';
 import { setLabTab } from './lab';
 
-export const EGG_ID = 'brown_envelope';
+export const EGG_ID = 'tequila';
 export const TIP_URL = 'https://settleup.starlingbank.com/kyle-hobson-b52cff?amount=1.00&message=Fund%20this%20epic%20cause';
 const HOLD_MS = 900;
 
@@ -23,12 +23,12 @@ function openEgg(onChange: () => void): void {
   const s = openSheet(
     has ? 'Back again?' : 'Oi!',
     `<div class="egg">
-      <div class="egg-art">${renderBud({ root: 'plain', traits: ['bent', 'explosive'], mutant: false }, { idPrefix: 'egg' })}${HAND}</div>
-      <p class="egg-lead">${has ? 'You already nicked the Brown Envelope.' : "You weren't supposed to find this."}</p>
+      <div class="egg-art">${renderBud({ root: 'plain', traits: ['tequila', 'explosive'], mutant: false }, { idPrefix: 'egg' })}${HAND}</div>
+      <p class="egg-lead">${has ? "You've already got the Tequila." : "You weren't supposed to find this."}</p>
       <p class="egg-text">${has
         ? "It's in the Dodgy tab. Kyle is still accepting quids towards this epic cause, no pressure."
         : "Kyle's hidden a dodgy new ingredient in here. Unlock it, and if you fancy, bung Kyle £1 towards this epic cause. Paying's optional. The unlock isn't."}</p>
-      <div class="egg-item">${iconSvg(EGG_ID)}<span><b>Brown Envelope</b><small>Dodgy · adds Bent</small></span></div>
+      <div class="egg-item">${iconSvg(EGG_ID)}<span><b>Petrol Station Tequila</b><small>Dodgy · adds Tequila</small></span></div>
       <div class="egg-btns">
         <a class="btn btn-primary egg-unlock" href="${TIP_URL}" target="_blank" rel="noopener">${has ? 'Tip Kyle £1' : 'Unlock it!'}</a>
         <button class="btn" data-close>Return</button>
@@ -44,7 +44,7 @@ function openEgg(onChange: () => void): void {
       store.persist();
       setLabTab('dodgy');
       sfx.unlock();
-      toast('<b>Brown Envelope</b> unlocked in the Dodgy tab.', 'good', 3500);
+      toast('<b>Petrol Station Tequila</b> unlocked in the Dodgy tab.', 'good', 3500);
     }
     s.close();
     onChange();

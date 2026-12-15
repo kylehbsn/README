@@ -72,7 +72,7 @@ export const TRAITS: Trait[] = [
   t('hyper', 'Hyper', 1, '#39ff14', 'speed', 'Runs laps of the kitchen', 'Tastes like a battery dipped in squash.', ['Rhino', 'Rave', 'Neon']),
   t('floaty', 'Floaty', 1, '#ffd1f0', 'clouds', 'Speaks in a squeaky voice', 'Drifts off whenever the conversation gets boring.', ['Balloon', 'Helium', 'Float']),
   t('golden', 'Golden', 1, '#ffcc33', 'gold', 'Expects to be addressed as "Your Grace"', 'Fell off the back of a lorry. A very posh lorry.', ['Gold', 'Bullion', 'Gilt']),
-  t('bent', 'Bent', 1, '#b0814a', 'coins', 'Knows a man who knows a man', 'Slips the bouncer a fiver and walks straight in.', ['Backhander', 'Kickback', 'Envelope']),
+  t('tequila', 'Tequila', 1, '#f0b43c', 'shake', 'Licks the salt off everything, including you', 'One tequila, two tequila, three tequila, floor.', ['Slammer', 'Worm', 'Agave']),
   t('lucky', 'Lucky', 1, '#2ecc71', 'clovers', 'Always finds a parking space', 'Won a tenner once and has never shut up about it.', ['Lucky', 'Jackpot', 'Clover']),
   t('smooth', 'Smooth', 1, '#ff6ec7', 'hearts', 'Winks at strangers', 'Wears a shirt unbuttoned one button too far.', ['Smooth', 'Velvet', 'Charmer']),
   t('sparkly', 'Sparkly', 1, '#fff275', 'stars', 'Whistles and goes bang', 'Never to be held in the hand. Says so on the side.', ['Sparkler', 'Rocket', 'Catherine']),
