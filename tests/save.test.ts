@@ -16,6 +16,7 @@ function sampleSave() {
   save.strains[0].fav = true;
   save.strains[0].customName = 'Big Bang Theory';
   save.settings.muted = true;
+  save.settings.music = false;
   return save;
 }
 
@@ -86,5 +87,11 @@ describe('saving and loading', () => {
     const empty = JSON.parse(serialiseSave(newSave()));
     delete empty.tutorialDone;
     expect(parseSave(JSON.stringify(empty)).tutorialDone).toBe(false);
+  });
+
+  it('turns music on for saves made before music existed', () => {
+    const old = JSON.parse(serialiseSave(newSave()));
+    delete old.settings.music;
+    expect(parseSave(JSON.stringify(old)).settings.music).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import { music } from './music';
 import '@fontsource/titan-one';
 import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/800.css';
@@ -56,6 +57,8 @@ function renderTop(): void {
 }
 
 function boot(): void {
+  // Backup: start music on the first tap anywhere (browsers need a gesture).
+  document.addEventListener('pointerdown', () => music.sync(), { once: true, capture: true });
   applyMotionClass();
   window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', applyMotionClass);
   document.querySelectorAll<HTMLAnchorElement>('.tabbar a').forEach((a) => {
@@ -69,6 +72,7 @@ function boot(): void {
     store.persist();
     renderTop();
     sfx.click();
+    music.sync();
   });
   $('#settings').addEventListener('click', () => {
     sfx.click();

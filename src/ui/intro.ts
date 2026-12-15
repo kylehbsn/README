@@ -1,5 +1,6 @@
 // Opening title screen: logo and buds, then "Made by Kyle and Claude"...
 // ...until a cartoon hand shoves Claude off the credits.
+import { music } from '../music';
 import { renderBud } from '../art/bud';
 import { reducedMotion } from './dom';
 import { sfx } from '../audio';
@@ -60,6 +61,7 @@ export function showIntro(onDone?: () => void): void {
     if (closed) return;
     closed = true;
     sfx.reveal(2);
+    music.sync();
     el.classList.add('out');
     document.body.classList.remove('no-scroll');
     setTimeout(() => {
