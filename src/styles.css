@@ -968,6 +968,38 @@ input[type='checkbox'][role='switch']:checked::after { transform: translateX(22p
 }
 .intro.calm .claude-line { transform: none; text-decoration: line-through; text-decoration-color: var(--magenta); text-decoration-thickness: 4px; }
 .intro.calm .intro-hand { display: none; }
+/* "Tap to start" screen, so the intro can play with sound. */
+.intro.gated *:not(.intro-gate, .intro-gate *) { animation-play-state: paused !important; }
+.intro.gated > *:not(.intro-gate) { visibility: hidden; }
+.intro-gate {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.gate-btn {
+  padding: 14px 36px;
+  border-radius: 18px;
+  border: 3px solid var(--outline);
+  background: var(--lime);
+  color: #082012;
+  font-family: var(--heading);
+  font-size: 1.6rem;
+  text-transform: uppercase;
+  box-shadow: 0 6px 0 var(--outline);
+  animation: glowpulse 2s ease-in-out infinite;
+}
+.intro-gate small { font-weight: 800; font-size: 0.95rem; opacity: 0.8; }
+.intro-gate:focus-visible .gate-btn { outline: 3px solid #fff; outline-offset: 4px; }
 @keyframes crfade { from { opacity: 0; transform: translateY(10px); } }
 @keyframes shover {
   0% { transform: translateX(-100vw); }
