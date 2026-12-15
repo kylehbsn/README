@@ -29,6 +29,7 @@ export interface StrainRecord {
 
 export interface Settings {
   muted: boolean;
+  music: boolean;
   sandbox: boolean;
   motion: 'auto' | 'reduced' | 'full';
 }
@@ -42,6 +43,8 @@ export interface SaveData {
   stats: { grows: number; mutants: number };
   /** Ingredients the player has already been told about (for "new!" badges). */
   seenIngredients: string[];
+  /** Finished or skipped the first-time tutorial. */
+  tutorialDone: boolean;
 }
 
 export function newSave(): SaveData {
@@ -50,9 +53,10 @@ export function newSave(): SaveData {
     strains: [],
     discoveredTraits: [],
     discoveredReactions: [],
-    settings: { muted: false, sandbox: false, motion: 'auto' },
+    settings: { muted: false, music: true, sandbox: false, motion: 'auto' },
     stats: { grows: 0, mutants: 0 },
     seenIngredients: INGREDIENTS.filter((i) => i.unlock.kind === 'start').map((i) => i.id),
+    tutorialDone: false,
   };
 }
 
@@ -112,11 +116,14 @@ export function parseSave(json: string): SaveData {
     discoveredReactions: isStrArr(o.discoveredReactions) ? o.discoveredReactions : [],
     settings: {
       muted: settings.muted === true,
+      music: settings.music !== false,
       sandbox: settings.sandbox === true,
       motion: settings.motion === 'reduced' || settings.motion === 'full' ? settings.motion : 'auto',
     },
     stats: { grows: Number(stats.grows) || 0, mutants: Number(stats.mutants) || 0 },
     seenIngredients: isStrArr(o.seenIngredients) ? o.seenIngredients : base.seenIngredients,
+    // Saves from before the tutorial existed: skip it for anyone who has already played.
+    tutorialDone: typeof o.tutorialDone === 'boolean' ? o.tutorialDone : strains.length > 0,
   };
 }
 

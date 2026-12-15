@@ -1,8 +1,10 @@
 // Settings: sound, sandbox, motion, export/import, reset, how to play.
+import { music } from '../music';
 import { store } from '../store';
 import { exportSave, parseSave } from '../engine/save';
 import { sfx } from '../audio';
 import { applyMotionClass, confirmDialog, openSheet, toast } from './dom';
+import { startTutorial } from './tutorial';
 
 export function openSettings(onChange: () => void): void {
   const st = store.save.settings;
@@ -10,6 +12,7 @@ export function openSettings(onChange: () => void): void {
     'Settings',
     `<div class="settings">
       <label class="switch-row"><span><b>Sound</b><small>Bleeps, splats and fanfares</small></span><input type="checkbox" role="switch" data-s="sound" ${st.muted ? '' : 'checked'}></label>
+      <label class="switch-row"><span><b>Music</b><small>A mellow late-night loop</small></span><input type="checkbox" role="switch" data-s="music" ${st.music ? 'checked' : ''}></label>
       <label class="switch-row"><span><b>Sandbox mode</b><small>Unlock every ingredient. Discoveries still count.</small></span><input type="checkbox" role="switch" data-s="sandbox" ${st.sandbox ? 'checked' : ''}></label>
       <label class="switch-row"><span><b>Motion</b><small>"Auto" follows your device's reduced-motion setting</small></span>
         <select data-s="motion" aria-label="Motion"><option value="auto">Auto</option><option value="reduced">Reduced</option><option value="full">Full</option></select></label>
@@ -27,6 +30,7 @@ export function openSettings(onChange: () => void): void {
       <h3 class="sub">Danger zone</h3>
       <button class="btn btn-danger" data-s="reset">Reset everything</button>
       <h3 class="sub">How to play</h3>
+      <button class="btn" data-s="tutorial">Replay the tutorial</button>
       <ol class="howto">
         <li>Pick a starting bud.</li>
         <li>Chuck in up to 4 ingredients. Each adds a trait. Bong water washes the last one off.</li>
@@ -45,6 +49,11 @@ export function openSettings(onChange: () => void): void {
       st.muted = !t.checked;
       store.persist();
       sfx.click();
+      music.sync();
+    } else if (k === 'music') {
+      st.music = t.checked;
+      store.persist();
+      music.sync();
     } else if (k === 'sandbox') {
       st.sandbox = t.checked;
       store.persist();
@@ -80,6 +89,9 @@ export function openSettings(onChange: () => void): void {
       }
     } else if (k === 'paste') {
       await importText((s.body.querySelector('[data-s="paste-text"]') as HTMLTextAreaElement).value);
+    } else if (k === 'tutorial') {
+      s.close();
+      setTimeout(startTutorial, 250);
     } else if (k === 'reset') {
       const ok = await confirmDialog('Reset everything?', 'This deletes every strain, discovery and setting on this device. It cannot be undone. Maybe export first?', 'Yes, reset it all');
       if (!ok) return;

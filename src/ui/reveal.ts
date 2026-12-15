@@ -1,4 +1,5 @@
 // The dramatic "Grow it" reveal. Bigger rarities get longer build-ups, more rays, confetti and shake.
+import { music } from '../music';
 import type { StrainRecord } from '../engine/save';
 import type { StrainInfo } from '../engine/strain';
 import { RARITY_BY_ID, rarityIndex } from '../data/rarity';
@@ -77,6 +78,7 @@ export function showReveal(o: RevealOpts): void {
   document.body.appendChild(wrap);
   document.body.classList.add('no-scroll');
 
+  music.duck(charge / 1000 + 2.5);
   sfx.drumroll(charge / 1000);
   let revealed = false;
   const doReveal = () => {

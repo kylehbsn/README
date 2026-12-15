@@ -4,8 +4,8 @@ import { store } from './store';
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 
-function ac(): AudioContext | null {
-  if (store.save.settings.muted) return null;
+/** The shared audio context, created on demand (needs a user gesture on iOS). */
+export function audioCtx(): AudioContext | null {
   if (!ctx) {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return null;
@@ -16,6 +16,11 @@ function ac(): AudioContext | null {
   }
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
+}
+
+function ac(): AudioContext | null {
+  if (store.save.settings.muted) return null;
+  return audioCtx();
 }
 
 function tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; delay?: number; slide?: number; attack?: number } = {}): void {

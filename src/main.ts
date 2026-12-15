@@ -1,3 +1,4 @@
+import { music } from './music';
 import '@fontsource/titan-one';
 import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/800.css';
@@ -12,6 +13,7 @@ import { openSettings } from './ui/settings';
 import { applyMotionClass, $ } from './ui/dom';
 import { sfx } from './audio';
 import { showIntro } from './ui/intro';
+import { startTutorial } from './ui/tutorial';
 
 type Route = 'lab' | 'catalogue' | 'secrets' | 'reactions';
 const ROUTES: Record<Route, (el: HTMLElement) => void> = { lab: renderLab, catalogue: renderCatalogue, secrets: renderSecrets, reactions: renderReactions };
@@ -55,6 +57,8 @@ function renderTop(): void {
 }
 
 function boot(): void {
+  // Backup: start music on the first tap anywhere (browsers need a gesture).
+  document.addEventListener('pointerdown', () => music.sync(), { once: true, capture: true });
   applyMotionClass();
   window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', applyMotionClass);
   document.querySelectorAll<HTMLAnchorElement>('.tabbar a').forEach((a) => {
@@ -68,6 +72,7 @@ function boot(): void {
     store.persist();
     renderTop();
     sfx.click();
+    music.sync();
   });
   $('#settings').addEventListener('click', () => {
     sfx.click();
@@ -85,7 +90,9 @@ function boot(): void {
     window.scrollTo({ top: 0 });
   });
   render();
-  showIntro();
+  showIntro(() => {
+    if (!store.save.tutorialDone) startTutorial();
+  });
 }
 
 boot();

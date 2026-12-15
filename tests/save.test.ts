@@ -16,6 +16,7 @@ function sampleSave() {
   save.strains[0].fav = true;
   save.strains[0].customName = 'Big Bang Theory';
   save.settings.muted = true;
+  save.settings.music = false;
   return save;
 }
 
@@ -76,5 +77,21 @@ describe('saving and loading', () => {
     expect(isUnlocked(save, 'black_hole')).toBe(false);
     save.settings.sandbox = true;
     expect(isUnlocked(save, 'black_hole')).toBe(true);
+  });
+
+  it('shows the tutorial to new players but not to people with older saves who have already played', () => {
+    expect(newSave().tutorialDone).toBe(false);
+    const old = JSON.parse(serialiseSave(sampleSave()));
+    delete old.tutorialDone;
+    expect(parseSave(JSON.stringify(old)).tutorialDone).toBe(true);
+    const empty = JSON.parse(serialiseSave(newSave()));
+    delete empty.tutorialDone;
+    expect(parseSave(JSON.stringify(empty)).tutorialDone).toBe(false);
+  });
+
+  it('turns music on for saves made before music existed', () => {
+    const old = JSON.parse(serialiseSave(newSave()));
+    delete old.settings.music;
+    expect(parseSave(JSON.stringify(old)).settings.music).toBe(true);
   });
 });
