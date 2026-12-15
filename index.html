@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#06241a" />
+    <meta name="description" content="Strain Lab: a daft cartoon bud-mixing and collecting game." />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>Strain Lab</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <h1 class="logo"><span class="l1">Strain</span><span class="l2">Lab</span></h1>
+        <div class="top-actions">
+          <button class="icon-btn" id="mute" aria-label="Mute sound"></button>
+          <button class="icon-btn" id="settings" aria-label="Settings"></button>
+        </div>
+      </header>
+      <main id="view" tabindex="-1"></main>
+      <nav class="tabbar" aria-label="Main">
+        <a href="#lab" data-route="lab"><span class="nav-ico"></span>Lab</a>
+        <a href="#catalogue" data-route="catalogue"><span class="nav-ico"></span>Catalogue</a>
+        <a href="#secrets" data-route="secrets"><span class="nav-ico"></span>Secrets</a>
+        <a href="#reactions" data-route="reactions"><span class="nav-ico"></span>Reactions</a>
+      </nav>
+    </div>
+    <noscript>Strain Lab needs JavaScript to grow things.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

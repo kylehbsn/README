@@ -96,8 +96,8 @@ const EXPRESSION: Record<string, Expr> = {
 };
 
 function face(expr: Expr, y: number, ink: string, mouthFill: string): string {
-  const L = CX - 15, R = CX + 15, ey = y, my = y + 17;
-  const eye = (x: number) => `<ellipse cx="${x}" cy="${ey}" rx="6" ry="7.5" fill="#fff" stroke="${ink}" stroke-width="2.4"/><circle cx="${x + 1}" cy="${ey + 1}" r="3.4" fill="${ink}"/><circle cx="${x + 2.4}" cy="${ey - 1.4}" r="1.2" fill="#fff"/>`;
+  const L = CX - 16, R = CX + 16, ey = y, my = y + 19;
+  const eye = (x: number) => `<ellipse cx="${x}" cy="${ey}" rx="7.5" ry="9" fill="#fff" stroke="${ink}" stroke-width="2.6"/><circle cx="${x + 1}" cy="${ey + 1.5}" r="4.3" fill="${ink}"/><circle cx="${x + 2.6}" cy="${ey - 1}" r="1.6" fill="#fff"/>`;
   const closed = (x: number) => `<path d="M${x - 6} ${ey} q6 5 12 0" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`;
   const smile = `<path d="M${CX - 9} ${my - 2} q9 9 18 0" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`;
   const grin = `<path d="M${CX - 11} ${my - 3} q11 14 22 0 z" fill="${mouthFill}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>`;
@@ -182,7 +182,7 @@ const DRAW: Record<Feature, Drawer> = {
       const x = CX + k * c.width * 1.1 + c.rng.range(-4, 4);
       const y = c.bottom - 30 - Math.abs(k) * 8;
       const len = c.rng.range(16, 34);
-      return `<path class="fx-drip" style="animation-delay:${i * 0.4}s" d="M${f(x - 5)} ${f(y)} L${f(x - 4)} ${f(y + len)} A5 5 0 0 0 ${f(x + 5)} ${f(y + len)} L${f(x + 5)} ${f(y)} Z" fill="${col}" stroke="#1b1b1b" stroke-width="2.2"/>`;
+      return `<path class="fx-drip" style="animation-delay:${i * 0.4}s" d="M${f(x - 6)} ${f(y)} Q${f(x - 2)} ${f(y + len * 0.5)} ${f(x - 5)} ${f(y + len)} A5.5 5.5 0 1 0 ${f(x + 5)} ${f(y + len)} Q${f(x + 2)} ${f(y + len * 0.5)} ${f(x + 6)} ${f(y)} Z" fill="${col}" stroke="#1b1b1b" stroke-width="2.2" stroke-linejoin="round"/><circle cx="${f(x - 1.5)}" cy="${f(y + len - 1)}" r="1.6" fill="#fff" opacity=".6"/>`;
     });
     const blobs = [-0.4, 0, 0.4].map((k) => `<ellipse cx="${f(CX + k * c.width)}" cy="${f(c.top + 40 + c.rng.range(0, 30))}" rx="${f(c.rng.range(9, 14))}" ry="7" fill="${col}" opacity=".9"/>`);
     return ['', blobs.join(''), d.join('')];
@@ -191,7 +191,7 @@ const DRAW: Record<Feature, Drawer> = {
     const s = around(c, 6, 82, 76).map((p, i) => `<path class="fx-blink" style="animation-delay:${i * 0.17}s" d="M${f(p.x - 6)} ${f(p.y - 8)} l8 6 l-4 2 l8 7" fill="none" stroke="#ffe600" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`);
     return ['', '', s.join('')];
   },
-  moons: (c) => {
+  moons: (_c) => {
     const moons = [0, 1, 2].map((i) => {
       const r = 8 + i * 2;
       const rx = 84 - i * 6;
@@ -229,7 +229,7 @@ const DRAW: Record<Feature, Drawer> = {
     const s = [0, 1, 2].map((i) => `<g class="fx-rise-slow" style="animation-delay:${i * 0.9}s"><circle cx="${f(CX + (i - 1) * 22)}" cy="${f(c.top - 2 - i * 6)}" r="${10 + i * 3}" fill="${mix(col, '#bbbbbb', 0.6)}" fill-opacity=".75" stroke="#1b1b1b" stroke-width="2"/></g>`);
     return [s.join(''), '', ''];
   },
-  speed: (c) => {
+  speed: (_c) => {
     const l = [0, 1, 2, 3].map((i) => `<path class="fx-dash" d="M${f(18 + i * 4)} ${f(72 + i * 22)} h${f(28 - i * 3)}" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`);
     return [l.join(''), '', ''];
   },
@@ -239,7 +239,7 @@ const DRAW: Record<Feature, Drawer> = {
     const arcs = cols.map((col, i) => `<path d="M${18 + i * 6} ${f(c.top + 70)} A${82 - i * 6} ${82 - i * 6} 0 0 1 ${182 - i * 6} ${f(c.top + 70)}" fill="none" stroke="${col}" stroke-width="6"/>`);
     return [`<g class="fx-pulse">${arcs.join('')}</g>`, '', ''];
   },
-  ghosts: (c) => {
+  ghosts: (_c) => {
     const g = [[-1, 0], [1, 1]].map(([side, i]) => {
       const x = CX + side * 68;
       const y = 70 + i * 40;
@@ -281,7 +281,7 @@ const DRAW: Record<Feature, Drawer> = {
     });
     return [t.join(''), '', ''];
   },
-  gears: (c) => {
+  gears: (_c) => {
     const gear = (x: number, y: number, r: number, cls: string) => {
       const teeth = Array.from({ length: 8 }, (_, i) => `<rect x="${-3.5}" y="${-r - 5}" width="7" height="8" transform="rotate(${i * 45})"/>`).join('');
       return `<g transform="translate(${x} ${y})"><g class="${cls}" fill="#b7c2cf" stroke="#1b1b1b" stroke-width="2">${teeth}<circle r="${r}"/><circle r="${r * 0.38}" fill="#5b6672"/></g></g>`;
@@ -315,24 +315,26 @@ const DRAW: Record<Feature, Drawer> = {
     return ['', '', `<g><circle cx="${x}" cy="${f(y)}" r="14" fill="#f8fff6" stroke="#1b1b1b" stroke-width="2.4"/><g class="fx-spin" style="transform-origin:${x}px ${f(y)}px"><path d="M${x} ${f(y)} v-10" stroke="#1b1b1b" stroke-width="2.4" stroke-linecap="round"/></g><path d="M${x} ${f(y)} h7" stroke="#1b1b1b" stroke-width="2.4" stroke-linecap="round"/></g>`];
   },
   skulls: (c) => ['', '', around(c, 3, 80, 70, 100).map((p, i) => `<g class="fx-float" style="animation-delay:${i * 0.5}s" transform="translate(${f(p.x)} ${f(p.y)})"><path d="M-8 2 a8 8 0 1 1 16 0 v4 h-3 v3 h-10 v-3 h-3 z" fill="#f2efe6" stroke="#1b1b1b" stroke-width="1.8"/><circle cx="-3" cy="0" r="2.2" fill="#1b1b1b"/><circle cx="3" cy="0" r="2.2" fill="#1b1b1b"/></g>`).join('')],
-  waves: (c, col) => {
+  waves: (_c, col) => {
     const w = [-1, 1].map((side) => [0, 1, 2].map((i) => `<path class="fx-pulse" style="animation-delay:${i * 0.2}s" d="M${CX + side * (66 + i * 9)} 90 q${side * 8} 20 0 40" fill="none" stroke="${col}" stroke-width="3.5" stroke-linecap="round"/>`).join('')).join('');
     return ['', '', w];
   },
   lava: (c) => {
-    const streams = [-0.4, 0.1, 0.45].map((k) => {
+    const streams = [-0.78, 0.8].map((k) => {
       const x = CX + k * c.width;
-      return `<path d="M${f(x)} ${f(c.top + 30)} q${f(c.rng.range(-10, 10))} 30 ${f(c.rng.range(-6, 6))} 60 q4 20 0 40" fill="none" stroke="#ff5a00" stroke-width="7" stroke-linecap="round"/><path d="M${f(x)} ${f(c.top + 30)} q0 30 0 60" fill="none" stroke="#ffd34d" stroke-width="2.5" stroke-linecap="round"/>`;
+      const w = c.rng.range(6, 12);
+      const d = `M${f(x)} ${f(c.top + 26)} q${f(w)} 14 0 28 q${f(-w)} 14 0 28 q${f(w)} 14 0 28`;
+      return `<path d="${d}" fill="none" stroke="#1b1b1b" stroke-width="10" stroke-linecap="round" opacity=".5"/><path d="${d}" fill="none" stroke="#ff5a00" stroke-width="7" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#ffd34d" stroke-width="2.5" stroke-linecap="round"/>`;
     });
     return [`<circle class="fx-pulse" cx="${CX}" cy="112" r="90" fill="url(#${c.id}-lava)"/>`, streams.join(''), ''];
   },
-  shake: (c) => ['', '', [-1, 1].map((s) => `<path d="M${CX + s * 70} 80 q${s * 6} 6 0 12 q${-s * 6} 6 0 12 M${CX + s * 78} 92 q${s * 5} 6 0 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>`).join('')],
+  shake: (_c) => ['', '', [-1, 1].map((s) => `<path d="M${CX + s * 70} 80 q${s * 6} 6 0 12 q${-s * 6} 6 0 12 M${CX + s * 78} 92 q${s * 5} 6 0 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>`).join('')],
   horn: (c) => ['', '', `<g transform="translate(${CX} ${f(c.top + 10)})"><path d="M-9 4 L0 -36 L9 4 Z" fill="url(#${c.id}-horn)" stroke="#1b1b1b" stroke-width="2.4" stroke-linejoin="round"/><path d="M-6 -4 l12 -5 M-4 -14 l9 -4 M-2 -24 l5 -3" stroke="#1b1b1b" stroke-width="1.6"/></g>`],
   clovers: (c) => ['', '', around(c, 3, 78, 70, 104).map((p) => {
     const leaf = (r: number) => `<circle cx="${f(p.x + Math.cos(r) * 5)}" cy="${f(p.y + Math.sin(r) * 5)}" r="5" fill="#2ecc71" stroke="#1b1b1b" stroke-width="1.6"/>`;
     return `<g class="fx-float">${[0, 1.57, 3.14, 4.71].map(leaf).join('')}<path d="M${f(p.x)} ${f(p.y)} l3 10" stroke="#1b6b3a" stroke-width="2.4"/></g>`;
   }).join('')],
-  blast: (c, col) => {
+  blast: (_c, col) => {
     const pts: string[] = [];
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
@@ -358,6 +360,7 @@ function defs(c: Ctx, mutant: boolean, glowCol: string): string {
 <linearGradient id="${c.id}-horn" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffb3f0"/><stop offset=".5" stop-color="#b3f0ff"/><stop offset="1" stop-color="#fff6b3"/></linearGradient>
 <radialGradient id="${c.id}-halo"><stop offset="0" stop-color="#fff6c2" stop-opacity=".9"/><stop offset="1" stop-color="#fff6c2" stop-opacity="0"/></radialGradient>
 <radialGradient id="${c.id}-glow"><stop offset="0" stop-color="${glowCol}" stop-opacity=".85"/><stop offset=".6" stop-color="${glowCol}" stop-opacity=".25"/><stop offset="1" stop-color="${glowCol}" stop-opacity="0"/></radialGradient>
+<radialGradient id="${c.id}-aura"><stop offset=".3" stop-color="${glowCol}" stop-opacity=".7"/><stop offset="1" stop-color="${glowCol}" stop-opacity="0"/></radialGradient>
 <radialGradient id="${c.id}-lava"><stop offset="0" stop-color="#ff6a00" stop-opacity=".8"/><stop offset="1" stop-color="#ff2a00" stop-opacity="0"/></radialGradient>
 ${mutant ? `<linearGradient id="${c.id}-holo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff00d4"/><stop offset=".25" stop-color="#00e5ff"/><stop offset=".5" stop-color="#d4ff00"/><stop offset=".75" stop-color="#ff7b00"/><stop offset="1" stop-color="#a55cff"/></linearGradient>` : ''}
 </defs>`;
@@ -380,6 +383,7 @@ export function renderBud(spec: BudSpec, opts: BudOptions = {}): string {
   const outline = '#1b1b1b';
   const ctx: Ctx = { rng, id, body, body2, outline, ...shape };
   const sil = opts.silhouette === true;
+  const glowCol = sorted.find((t) => t.feature === 'glow')?.color ?? (sorted[0] && sorted[0].tier >= 4 ? sorted[0].color : '#b6ff00');
   const cls = ['bud', opts.className ?? '', spec.mutant && !sil ? 'is-mutant' : ''].join(' ').trim();
 
   // Leaves behind the bud.
@@ -414,16 +418,25 @@ export function renderBud(spec: BudSpec, opts: BudOptions = {}): string {
     front.push(fr);
   }
 
+  // High-tier strains get an aura so they read as special at a glance.
+  const topTier = sorted[0]?.tier ?? 0;
+  if (topTier >= 4) {
+    behind.unshift(`<circle class="fx-pulse" cx="${CX}" cy="112" r="${topTier === 5 ? 98 : 86}" fill="url(#${id}-aura)"/>` +
+      (topTier === 5 ? Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return `<path d="M${f(CX + Math.cos(a) * 60)} ${f(112 + Math.sin(a) * 60)} L${f(CX + Math.cos(a) * 96)} ${f(112 + Math.sin(a) * 96)}" stroke="${lighten(sorted[0].color, 0.4)}" stroke-width="3" stroke-linecap="round" opacity=".55"/>`; }).join('') : ''));
+  }
   const lobeOutline = shape.lobes.map((l) => `<circle cx="${f(l.x)}" cy="${f(l.y)}" r="${f(l.r + OUTLINE_W)}"/>`).join('');
   const lobeFill = shape.lobes.map((l, i) => `<circle cx="${f(l.x)}" cy="${f(l.y)}" r="${f(l.r)}" fill="url(#${id}-${i % 3 === 2 ? 'lobe2' : 'lobe'})"/>`).join('');
   // Little shadow crescents between lobes for a nuggy look.
   const creases = shape.lobes.slice(1).filter((_, i) => i % 2 === 0).map((l) => `<path d="M${f(l.x - l.r * 0.7)} ${f(l.y - l.r * 0.55)} q${f(l.r * 0.7)} ${f(-l.r * 0.45)} ${f(l.r * 1.4)} 0" fill="none" stroke="${darken(body, 0.4)}" stroke-width="2" stroke-linecap="round" opacity=".55"/>`).join('');
-  const hairs = Array.from({ length: 12 + rng.int(6) }, () => {
-    const l = rng.pick(shape.lobes);
-    const a = rng.range(0, Math.PI * 2);
-    const x = l.x + Math.cos(a) * l.r * 0.6;
-    const y = l.y + Math.sin(a) * l.r * 0.6;
-    return `<path d="M${f(x)} ${f(y)} q${f(rng.range(-8, 8))} ${f(rng.range(-10, -4))} ${f(rng.range(-6, 6))} ${f(rng.range(-14, -8))}" fill="none" stroke="${hair}" stroke-width="2.4" stroke-linecap="round"/>`;
+  // Pistil hairs curl out from the edges of the top lobes, away from the face.
+  const hairs = Array.from({ length: 7 + rng.int(4) }, () => {
+    const l = rng.pick(shape.lobes.slice(0, Math.ceil(shape.lobes.length * 0.6)));
+    const a = rng.range(Math.PI * 1.05, Math.PI * 1.95);
+    const x = l.x + Math.cos(a) * l.r * 0.75;
+    const y = l.y + Math.sin(a) * l.r * 0.75;
+    const dx = Math.cos(a) * 9;
+    const dy = Math.sin(a) * 9;
+    return `<path d="M${f(x)} ${f(y)} q${f(dx + rng.range(-4, 4))} ${f(dy)} ${f(dx * 0.6 + rng.range(-5, 5))} ${f(dy * 1.4)}" fill="none" stroke="${hair}" stroke-width="2.6" stroke-linecap="round"/>`;
   }).join('');
   const frost = Array.from({ length: 22 }, () => {
     const l = rng.pick(shape.lobes);
@@ -436,7 +449,6 @@ export function renderBud(spec: BudSpec, opts: BudOptions = {}): string {
   const blush = expr === 'sleepy' || expr === 'grin' || expr === 'wink' || expr === 'happy'
     ? `<ellipse cx="${CX - 27}" cy="${faceY + 9}" rx="6" ry="3.5" fill="#ff6fa8" opacity=".55"/><ellipse cx="${CX + 27}" cy="${faceY + 9}" rx="6" ry="3.5" fill="#ff6fa8" opacity=".55"/>`
     : '';
-  const glowCol = sorted.find((t) => t.feature === 'glow')?.color ?? '#b6ff00';
 
   const mutantLayer = spec.mutant
     ? `<g clip-path="url(#${id}-clip)"><rect class="holo-sweep" x="0" y="0" width="200" height="200" fill="url(#${id}-holo)" opacity=".45" style="mix-blend-mode:screen"/></g>${[0, 1, 2, 3].map((i) => star4(30 + i * 46, i % 2 ? 40 : 176, 7, '#ffffff', `fx-twinkle d${i}`)).join('')}`
