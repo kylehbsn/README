@@ -3186,8 +3186,8 @@ function Rigs.init()
 	local head = model:FindFirstChild("Head")
 	if head and head:IsA("BasePart") then
 		-- Strip whatever face Roblox gave the default head (it can come with
-		-- extra eyebrow/expression bits that show as stray lines), then add
-		-- exactly one plain smile.
+		-- extra eyebrow/expression bits that show as stray lines), heads are
+		-- left blank on purpose.
 		for _, d in head:GetChildren() do
 			if d:IsA("Decal") or d:IsA("SurfaceAppearance") or d:IsA("FaceControls") or d:IsA("WrapTarget") then
 				d:Destroy()
@@ -3198,11 +3198,6 @@ function Rigs.init()
 				head.TextureID = ""
 			end)
 		end
-		local face = Instance.new("Decal")
-		face.Name = "face"
-		face.Face = Enum.NormalId.Front
-		face.Texture = "rbxasset://textures/face.png" -- Roblox's built-in smile
-		face.Parent = head
 	end
 	model.Parent = ServerStorage
 	template = model
