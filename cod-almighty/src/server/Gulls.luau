@@ -139,7 +139,11 @@ local function flyTo(g: Gull, target: Vector3, seconds: number)
 	if dir.Magnitude < 0.05 then
 		return
 	end
-	local look = CFrame.lookAt(target, target + Vector3.new(dir.X, 0, dir.Z).Unit)
+	local flat = Vector3.new(dir.X, 0, dir.Z)
+	-- straight up or down: keep facing the same way (avoids a broken rotation)
+	local look = if flat.Magnitude < 0.05
+		then CFrame.new(target) * g.root.CFrame.Rotation
+		else CFrame.lookAt(target, target + flat.Unit)
 	local tween = TweenService:Create(g.root, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { CFrame = look })
 	tween:Play()
 	tween.Completed:Wait()
@@ -222,6 +226,8 @@ function Gulls.raid(owner: Player, plot: PlotLike, stage: string)
 		if not owner.Parent then
 			return
 		end
+		-- other raids may have started during the warning: respect the cap
+		count = math.min(count, Config.Gulls.MaxActive - activeCount)
 		for i = 1, count do
 			local g = take()
 			nextId += 1
