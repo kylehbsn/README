@@ -184,28 +184,28 @@ export type ProductDef = {
 Config.Passes = {
 	{
 		key = "DoubleCash",
-		id = 0,
+		id = 2125347699,
 		name = "2x Cash",
 		description = "Everything you earn is doubled. For good.",
 		RobuxGuide = 199,
 	},
 	{
 		key = "AutoCollect",
-		id = 0,
+		id = 2125333747,
 		name = "Auto-collect",
 		description = "Your till empties into your bank by itself every few seconds.",
 		RobuxGuide = 149,
 	},
 	{
 		key = "GoldenChippy",
-		id = 0,
+		id = 2123927314,
 		name = "Golden Chippy",
 		description = "A gold crown and glitter on your chippy, sparkles on you, and a gold chat tag.",
 		RobuxGuide = 249,
 	},
 	{
 		key = "Bodyguard",
-		id = 0,
+		id = 2126662916,
 		name = "Seagull Bodyguard",
 		description = "Big Ron guards your till and sends every gull packing.",
 		RobuxGuide = 99,
@@ -215,7 +215,7 @@ Config.Passes = {
 Config.Products = {
 	{
 		key = "ServerRush",
-		id = 0,
+		id = 3746871613,
 		name = "Server Rush",
 		description = "Start a Friday Night Rush for everyone now (or add 3 minutes to one).",
 		RobuxGuide = 49,
@@ -223,7 +223,7 @@ Config.Products = {
 	},
 	{
 		key = "CashSmall",
-		id = 0,
+		id = 3746871651,
 		name = "Bag of Chips",
 		description = "Cash worth 2 minutes of your earnings.",
 		RobuxGuide = 25,
@@ -233,7 +233,7 @@ Config.Products = {
 	},
 	{
 		key = "CashMedium",
-		id = 0,
+		id = 3746871668,
 		name = "Fish Supper",
 		description = "Cash worth 7 minutes of your earnings.",
 		RobuxGuide = 79,
@@ -243,7 +243,7 @@ Config.Products = {
 	},
 	{
 		key = "CashLarge",
-		id = 0,
+		id = 3746871681,
 		name = "Family Feast",
 		description = "Cash worth 20 minutes of your earnings.",
 		RobuxGuide = 199,

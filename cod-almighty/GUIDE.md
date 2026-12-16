@@ -18,7 +18,12 @@ To try it with a friend while it's still private, invite them as an early tester
 
 ---
 
-## 2. Create the paid items
+## 2. Paid items
+
+**Already done.** All 8 were created for you on 16 Dec 2026, priced as below, on sale, with free trials off. Their icons are in `art/icons`, and their IDs are in the game. You can change prices or pictures any time in the Creator Hub under **Monetization**. The game always shows the live price.
+
+The steps below are only for adding **new** items later.
+
 
 Do this on the Creator Hub in Safari. Roblox says the game must be published first, and it already is.
 
