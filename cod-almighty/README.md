@@ -2,7 +2,9 @@
 
 A daft British seaside chippy tycoon for Roblox. Start with a rusty chip van, fry your way up to a proper shop, and fight off the seagulls.
 
-**Status: milestone 4 of 5.** Six plots, 34 upgrades across three stages (Van, Kiosk, Shop), new branches, saving, seagull raids, Friday Night Rush, a tutorial, a daily reward, a leaderboard, a shop for paid items, settings with music and sound toggles, and some confetti.
+**Status: version one complete (milestone 5 of 5).** Six plots, 34 upgrades across three stages (Van, Kiosk, Shop), new branches, saving, seagull raids, Friday Night Rush, a tutorial, a daily reward, a leaderboard, a shop for paid items, settings with music and sound toggles, and some confetti.
+
+**Start here: [GUIDE.md](GUIDE.md)** explains, step by step on an iPad, how to test the game, create the paid items, add sounds, go public, and what to check. It also has the store description and promo ideas.
 
 ## Play it
 
