@@ -3,6 +3,7 @@
 local process = require("@lune/process")
 local Test = require("./Test")
 require("./economy.spec")
+require("./save.spec")
 if not Test.finish() then
 	process.exit(1)
 end

@@ -14,8 +14,9 @@ for _, stage in Config.Stages do
 	Config.EnabledStages[stage] = true
 end
 
-local function simulate(cashMultiplier: number): { [string]: number }
+local function simulate(cashMultiplier: number, branches: number): { [string]: number }
 	local s = Economy.newState()
+	s.branches = branches
 	local t = 0
 	local nextCustomer = 6 -- first customer needs about 6s to walk up
 	local times: { [string]: number } = {}
@@ -71,7 +72,7 @@ end
 
 local lastId = Config.Upgrades[#Config.Upgrades].id
 print("Milestone            Target        Free play    With 2x Cash")
-local free, double = simulate(1), simulate(2)
+local free, double = simulate(1, 0), simulate(2, 0)
 local rows = {
 	{ "First upgrade", "under 20s", "fryer1" },
 	{ "Kiosk", "about 5 min", "kiosk" },
@@ -81,3 +82,5 @@ local rows = {
 for _, r in rows do
 	print(string.format("%-20s %-13s %-12s %s", r[1], r[2], mins(free[r[3]]), mins(double[r[3]])))
 end
+local b1, b1d = simulate(1, 1), simulate(2, 1)
+print(string.format("%-20s %-13s %-12s %s", "2nd branch complete", "(+25%)", mins(b1[lastId]), mins(b1d[lastId])))

@@ -106,7 +106,7 @@ it("the Kiosk button appears only after every other Van item", function()
 	eq(Economy.currentStage(s), "Kiosk")
 end)
 
-it("no buttons for stages not switched on yet", function()
+it("no buttons for stages that are switched off", function()
 	local s = Economy.newState()
 	s.owned.kiosk = true
 	local saved = Config.EnabledStages.Kiosk
@@ -154,6 +154,53 @@ it("formats cash the British way", function()
 	eq(Economy.formatCash(1000), "£1,000")
 	eq(Economy.formatCash(1234567.9), "£1,234,567")
 	eq(Economy.formatCash(-2500), "-£2,500")
+end)
+
+local function buyAll(s, stage: string)
+	for _, u in Config.Upgrades do
+		if u.stage == stage and u.kind ~= "stage" then
+			assert(Economy.buy(s, u.id), "buy " .. u.id)
+		end
+	end
+	for _, u in Config.Upgrades do
+		if u.stage == stage and u.kind == "stage" then
+			assert(Economy.buy(s, u.id), "buy " .. u.id)
+		end
+	end
+end
+
+it("all three stages can be bought through in order", function()
+	local s = Economy.newState()
+	s.cash = 1e12
+	buyAll(s, "Van")
+	eq(Economy.currentStage(s), "Kiosk")
+	buyAll(s, "Kiosk")
+	eq(Economy.currentStage(s), "Shop")
+	eq(Economy.canOpenBranch(s), false, "not until the Shop is complete")
+	buyAll(s, "Shop")
+	eq(#Economy.available(s), 0)
+	eq(s.stats.upgradesBought, #Config.Upgrades)
+end)
+
+it("a new branch resets cash and upgrades but keeps +25% and lifetime earnings", function()
+	local s = Economy.newState()
+	s.cash = 1e12
+	s.totalEarned = 5000
+	eq(Economy.openBranch(s), false, "locked at the start")
+	eq(s.branches, 0)
+	buyAll(s, "Van")
+	buyAll(s, "Kiosk")
+	buyAll(s, "Shop")
+	eq(Economy.canOpenBranch(s), true)
+	eq(Economy.openBranch(s), true)
+	eq(s.branches, 1)
+	eq(s.cash, Config.Start.Cash)
+	eq(s.till, 0)
+	eq(next(s.owned), nil)
+	eq(s.totalEarned, 5000)
+	eq(Economy.currentStage(s), "Van")
+	eq(Economy.incomePerSecond(s), Config.Start.BaseIncome * 1.25)
+	eq(Economy.openBranch(s), false, "cannot open another straight away")
 end)
 
 return nil

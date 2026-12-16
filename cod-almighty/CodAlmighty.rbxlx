@@ -147,17 +147,42 @@ Config.Upgrades = {
 	{ id = "goldsign", name = "Golden Fish Sign", stage = "Shop", kind = "sign", cost = 936000, income = 260 },
 } :: { Upgrade }
 
--- Milestone switch: only stages listed here get buttons in this build.
-Config.EnabledStages = { Van = true } :: { [string]: boolean }
+-- Stages switched on in this build.
+Config.EnabledStages = { Van = true, Kiosk = true, Shop = true } :: { [string]: boolean }
+
+-- New branches -------------------------------------------------------------
+-- Unlocks once every Shop upgrade is bought. Resets cash and upgrades and
+-- adds Config.Economy.BranchBonus earnings for good.
+Config.Branch = {
+	Enabled = true,
+	ButtonName = "Open a New Branch",
+}
+
+-- Saving --------------------------------------------------------------------
+Config.Save = {
+	StoreName = "CodAlmighty_PlayerData_v1", -- changing this starts everyone afresh
+	DataVersion = 1, -- bump when the save layout changes, and add a migration
+	AutosaveSeconds = 60,
+	LockExpirySeconds = 240, -- a crashed server's lock is ignored after this
+	LoadAttempts = 7, -- tries while another server still holds the lock
+	LockRetrySeconds = 5,
+	ErrorRetries = 3, -- tries when Roblox's data stores have an error
+	ErrorRetrySeconds = 2,
+}
 
 -- Owner-only test menu. The server checks every request.
 -- The game's owner always gets it; add other tester UserIds here.
 Config.TestMenu = {
 	Enabled = true,
 	ExtraUserIds = {} :: { number },
-	CashAmounts = { 1000, 100000 },
+	CashAmounts = { 1000, 100000, 1000000 },
 	MaxErrors = 30, -- how many recent errors to keep
 	RequestsPerMinute = 30,
+}
+
+-- Messages the error list ignores (Roblox noise, not our game)
+Config.IgnoredErrors = {
+	"SurfaceAppearance", -- avatar textures that fail to load on some devices
 }
 
 -- Sounds and images: 0 means "not set yet", and the game stays silent / plain.
@@ -198,7 +223,20 @@ export type State = {
 	pending: number, -- cooked and waiting for a customer to pay
 	owned: { [string]: boolean },
 	branches: number,
-	totalEarned: number,
+	totalEarned: number, -- lifetime, kept through branches (for the leaderboard)
+	stats: Stats,
+	settings: Settings,
+}
+
+export type Stats = {
+	upgradesBought: number,
+	playSeconds: number,
+	joins: number,
+}
+
+export type Settings = {
+	music: boolean,
+	sound: boolean,
 }
 
 local Economy = {}
@@ -221,6 +259,8 @@ function Economy.newState(): State
 		owned = {},
 		branches = 0,
 		totalEarned = 0,
+		stats = { upgradesBought = 0, playSeconds = 0, joins = 0 },
+		settings = { music = true, sound = true },
 	}
 end
 
@@ -304,7 +344,39 @@ function Economy.buy(state: State, id: string): (boolean, string?)
 	end
 	state.cash -= u.cost
 	state.owned[id] = true
+	state.stats.upgradesBought += 1
 	return true, nil
+end
+
+-- Every Shop upgrade bought: a new branch can be opened.
+function Economy.canOpenBranch(state: State): boolean
+	if not Config.Branch.Enabled then
+		return false
+	end
+	local last = Config.Stages[#Config.Stages]
+	if Economy.currentStage(state) ~= last then
+		return false
+	end
+	for _, u in Config.Upgrades do
+		if u.stage == last and not state.owned[u.id] then
+			return false
+		end
+	end
+	return true
+end
+
+-- Start again with a rusty van, but earn more for good. Keeps lifetime
+-- earnings, stats and settings.
+function Economy.openBranch(state: State): boolean
+	if not Economy.canOpenBranch(state) then
+		return false
+	end
+	state.branches += 1
+	state.cash = Config.Start.Cash
+	state.till = 0
+	state.pending = 0
+	state.owned = {}
+	return true
 end
 
 -- Kitchen cooks for dt seconds: money waits for a customer to pay it.
@@ -345,13 +417,246 @@ return Economy
 ]]></string>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="6">
+        <Properties>
+          <string name="Name">SaveLogic</string>
+          <string name="Source"><![CDATA[--!strict
+-- How player saves are loaded and written, with session locking.
+-- No Roblox services here: the real data store is passed in as `backend`,
+-- so the tests can use a fake one and check every failure case.
+--
+-- Safety rules:
+--   * A save is only ever written by the server that holds its lock.
+--   * If loading fails for any reason, nothing is written (so an old save is
+--     never replaced by blank data) and the caller is told why.
+--   * Saves from a newer game version are never touched.
+
+local Config = require("./Config")
+local Economy = require("./Economy")
+
+export type Backend = {
+	-- Like DataStore:UpdateAsync. `transform` gets the current value and returns
+	-- the new value, or nil to cancel. It may be called more than once.
+	-- Returns false and a message if the data store had an error.
+	update: (key: string, transform: (old: any) -> any) -> (boolean, string?),
+}
+
+export type Deps = {
+	backend: Backend,
+	jobId: string, -- this server's id
+	now: () -> number, -- seconds (os.time)
+	wait: (seconds: number) -> (),
+}
+
+export type LoadResult = {
+	ok: boolean,
+	reason: string?, -- "locked" | "error" | "corrupt" | "newer"
+	state: Economy.State?,
+	isNew: boolean?,
+}
+
+local SaveLogic = {}
+SaveLogic.__index = SaveLogic
+
+export type Saver = typeof(setmetatable({} :: { deps: Deps }, SaveLogic))
+
+function SaveLogic.new(deps: Deps): Saver
+	return setmetatable({ deps = deps }, SaveLogic)
+end
+
+-- State -> plain table that a data store can hold (no sets, only lists).
+function SaveLogic.serialize(state: Economy.State): { [string]: any }
+	local owned = {}
+	for _, u in Config.Upgrades do
+		if state.owned[u.id] then
+			table.insert(owned, u.id)
+		end
+	end
+	return {
+		cash = math.floor(state.cash),
+		till = math.floor(state.till),
+		owned = owned,
+		branches = state.branches,
+		totalEarned = math.floor(state.totalEarned),
+		stats = {
+			upgradesBought = state.stats.upgradesBought,
+			playSeconds = math.floor(state.stats.playSeconds),
+			joins = state.stats.joins,
+		},
+		settings = { music = state.settings.music, sound = state.settings.sound },
+	}
+end
+
+local function num(v: any, default: number): number
+	if type(v) == "number" and v == v and v >= 0 and v < math.huge then
+		return v
+	end
+	return default
+end
+
+local function bool(v: any, default: boolean): boolean
+	if type(v) == "boolean" then
+		return v
+	end
+	return default
+end
+
+-- Plain table -> State. Anything missing or odd falls back to a safe default.
+function SaveLogic.deserialize(data: { [string]: any }): Economy.State
+	local state = Economy.newState()
+	state.cash = num(data.cash, state.cash)
+	state.till = num(data.till, 0)
+	state.branches = math.floor(num(data.branches, 0))
+	state.totalEarned = num(data.totalEarned, 0)
+	if type(data.owned) == "table" then
+		for _, id in data.owned do
+			if type(id) == "string" and Economy.getUpgrade(id) then
+				state.owned[id] = true
+			end
+		end
+	end
+	local stats: { [string]: any } = if type(data.stats) == "table" then data.stats :: any else {}
+	state.stats.upgradesBought = math.floor(num(stats.upgradesBought, 0))
+	state.stats.playSeconds = num(stats.playSeconds, 0)
+	state.stats.joins = math.floor(num(stats.joins, 0))
+	local settings: { [string]: any } = if type(data.settings) == "table" then data.settings :: any else {}
+	state.settings.music = bool(settings.music, true)
+	state.settings.sound = bool(settings.sound, true)
+	return state
+end
+
+-- Bring an older save up to date. Add a step here whenever DataVersion goes up.
+function SaveLogic.migrate(record: { [string]: any }): { [string]: any }
+	-- (version 1 is the first layout, so nothing to do yet)
+	record.version = Config.Save.DataVersion
+	return record
+end
+
+local function lockedByOther(old: any, jobId: string, now: number): boolean
+	local lock = old.lock
+	return type(lock) == "table"
+		and lock.jobId ~= jobId
+		and type(lock.time) == "number"
+		and now - lock.time < Config.Save.LockExpirySeconds
+end
+
+-- Call the backend, retrying data store errors. Returns ok, error message.
+local function updateWithRetry(self: Saver, key: string, transform: (any) -> any): (boolean, string?)
+	local lastErr: string? = nil
+	for attempt = 1, Config.Save.ErrorRetries do
+		local ok, err = self.deps.backend.update(key, transform)
+		if ok then
+			return true, nil
+		end
+		lastErr = err
+		if attempt < Config.Save.ErrorRetries then
+			self.deps.wait(Config.Save.ErrorRetrySeconds * attempt)
+		end
+	end
+	return false, lastErr
+end
+
+-- Load a save and take its lock. Never writes anything unless loading worked.
+function SaveLogic.load(self: Saver, key: string): LoadResult
+	local deps = self.deps
+	for attempt = 1, Config.Save.LoadAttempts do
+		local outcome = "error"
+		local loaded: Economy.State? = nil
+		local isNew = false
+		local ok = updateWithRetry(self, key, function(old: any): any
+			local now = deps.now()
+			isNew = false
+			if old == nil then
+				isNew = true
+				loaded = Economy.newState()
+				outcome = "ok"
+				return {
+					version = Config.Save.DataVersion,
+					data = SaveLogic.serialize(loaded :: Economy.State),
+					lock = { jobId = deps.jobId, time = now },
+					savedAt = now,
+				}
+			end
+			if type(old) ~= "table" or type(old.version) ~= "number" or type(old.data) ~= "table" then
+				outcome = "corrupt"
+				return nil
+			end
+			if old.version > Config.Save.DataVersion then
+				outcome = "newer"
+				return nil
+			end
+			if lockedByOther(old, deps.jobId, now) then
+				outcome = "locked"
+				return nil
+			end
+			local record = SaveLogic.migrate(table.clone(old))
+			loaded = SaveLogic.deserialize(record.data)
+			record.lock = { jobId = deps.jobId, time = now }
+			outcome = "ok"
+			return record
+		end)
+		if not ok then
+			return { ok = false, reason = "error" }
+		end
+		if outcome == "ok" then
+			return { ok = true, state = loaded, isNew = isNew }
+		end
+		if outcome ~= "locked" then
+			return { ok = false, reason = outcome }
+		end
+		if attempt < Config.Save.LoadAttempts then
+			deps.wait(Config.Save.LockRetrySeconds)
+		end
+	end
+	return { ok = false, reason = "locked" }
+end
+
+-- Write the save. release = true also lets go of the lock (leaving or shutdown).
+-- Returns false and "lost-lock" if another server owns the save now, or
+-- "error" if the data store kept failing.
+function SaveLogic.save(self: Saver, key: string, state: Economy.State, release: boolean): (boolean, string?)
+	local deps = self.deps
+	local lost = false
+	local ok = updateWithRetry(self, key, function(old: any): any
+		local now = deps.now()
+		lost = false
+		if type(old) == "table" then
+			if lockedByOther(old, deps.jobId, now) then
+				lost = true
+				return nil
+			end
+			if type(old.version) == "number" and old.version > Config.Save.DataVersion then
+				lost = true
+				return nil
+			end
+		end
+		return {
+			version = Config.Save.DataVersion,
+			data = SaveLogic.serialize(state),
+			lock = if release then nil else { jobId = deps.jobId, time = now },
+			savedAt = now,
+		}
+	end)
+	if not ok then
+		return false, "error"
+	end
+	if lost then
+		return false, "lost-lock"
+	end
+	return true, nil
+end
+
+return SaveLogic
+]]></string>
+        </Properties>
+      </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="6">
+  <Item class="ServerScriptService" referent="7">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="7">
+    <Item class="Script" referent="8">
       <Properties>
         <string name="Name">Server</string>
         <token name="RunContext">0</token>
@@ -361,7 +666,7 @@ local Tycoon = require(script.Tycoon)
 Tycoon.start()
 ]]></string>
       </Properties>
-      <Item class="ModuleScript" referent="8">
+      <Item class="ModuleScript" referent="9">
         <Properties>
           <string name="Name">Build</string>
           <string name="Source"><![CDATA[--!strict
@@ -463,7 +768,214 @@ return Build
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="9">
+      <Item class="ModuleScript" referent="10">
+        <Properties>
+          <string name="Name">Buildings</string>
+          <string name="Source"><![CDATA[--!strict
+-- The main building for each stage: rusty Van -> Kiosk -> proper Shop.
+-- All three share the same front line (z = 7.5) and serving counter spot,
+-- so the queue, till and buttons never move. Plot space: +Z faces the sea.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
+local Build = require(script.Parent.Build)
+
+export type At = (x: number, y: number, z: number) -> CFrame
+
+-- Where things attach for each stage (used by upgrade props).
+export type Info = {
+	roofY: number, -- top of the roof
+	halfWidth: number, -- half the width of the front
+	frontZ: number, -- the front face
+}
+
+local Buildings = {}
+
+Buildings.Info = {
+	Van = { roofY = 8.5, halfWidth = 7, frontZ = 7.5 },
+	Kiosk = { roofY = 10, halfWidth = 10, frontZ = 7.5 },
+	Shop = { roofY = 15.5, halfWidth = 12, frontZ = 7.5 },
+} :: { [string]: Info }
+
+local WHITE = Color3.new(1, 1, 1)
+
+local function stripes(folder: Instance, at: At, width: number, y: number, z: number, a: Color3, b: Color3)
+	local n = math.floor(width / 2)
+	local w = width / n
+	for i = 0, n - 1 do
+		Build.part(folder, {
+			Name = "Awning",
+			Size = Vector3.new(w, 0.3, 2.6),
+			CFrame = at(-width / 2 + w * (i + 0.5), y, z) * CFrame.Angles(math.rad(-18), 0, 0),
+			Color = if i % 2 == 0 then a else b,
+			CanCollide = false,
+		})
+	end
+end
+
+local function counter(folder: Instance, at: At, width: number)
+	Build.part(folder, {
+		Name = "Counter",
+		Size = Vector3.new(width, 0.3, 2),
+		CFrame = at(0, 3.9, 8.5),
+		Color = Color3.fromRGB(170, 120, 70),
+	})
+end
+
+local function van(folder: Instance, at: At)
+	local cream = Build.rgb(Config.Colours.VanCream)
+	local rust = Build.rgb(Config.Colours.VanRust)
+	local teal = Color3.fromRGB(120, 200, 220)
+	Build.part(folder, { Name = "VanBody", Size = Vector3.new(14, 7, 7), CFrame = at(0, 4.5, 4), Color = cream })
+	Build.part(folder, { Name = "VanRoof", Size = Vector3.new(14.4, 0.5, 7.4), CFrame = at(0, 8.25, 4), Color = teal })
+	Build.part(folder, { Name = "VanCab", Size = Vector3.new(3, 5, 6.6), CFrame = at(8.5, 3.5, 4), Color = teal })
+	Build.part(folder, {
+		Name = "Windscreen",
+		Size = Vector3.new(0.2, 2, 5.6),
+		CFrame = at(10.05, 4.5, 4),
+		Color = Color3.fromRGB(170, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.3,
+	})
+	for _, w in { { -4.5, 0.4 }, { -4.5, 7.6 }, { 7.5, 0.4 }, { 7.5, 7.6 } } do
+		Build.part(folder, {
+			Name = "Wheel",
+			shape = "Cylinder",
+			Size = Vector3.new(0.8, 2.2, 2.2),
+			CFrame = at(w[1], 1.1, w[2]) * CFrame.Angles(0, math.pi / 2, 0),
+			Color = Color3.fromRGB(40, 40, 40),
+		})
+	end
+	-- rust patches, because it has seen things
+	for _, r in { { -5.5, 2.2, 1.2 }, { 5, 6.8, 0.8 }, { -2, 1.6, 0.9 }, { 4.5, 2, 1.3 } } do
+		Build.part(folder, {
+			Name = "Rust",
+			Size = Vector3.new(r[3] * 1.6, r[3], 0.1),
+			CFrame = at(r[1], r[2], 7.55),
+			Color = rust,
+		})
+	end
+	Build.part(folder, {
+		Name = "Hatch",
+		Size = Vector3.new(8, 3.5, 0.1),
+		CFrame = at(0, 5, 7.55),
+		Color = Color3.fromRGB(60, 45, 40),
+	})
+	Build.part(folder, {
+		Name = "Awning",
+		Size = Vector3.new(9, 0.3, 2.4),
+		CFrame = at(0, 7.2, 8.6) * CFrame.Angles(math.rad(-15), 0, 0),
+		Color = Color3.fromRGB(230, 70, 70),
+		CanCollide = false,
+	})
+	counter(folder, at, 8)
+end
+
+local function kiosk(folder: Instance, at: At)
+	local blue = Color3.fromRGB(70, 150, 230)
+	-- body: 20 wide, 10 deep, 9.5 tall, front at z = 7.5
+	Build.part(folder, { Name = "Body", Size = Vector3.new(20, 9.5, 10), CFrame = at(0, 4.75, 2.5), Color = WHITE })
+	Build.part(folder, { Name = "Base", Size = Vector3.new(20.4, 1.5, 10.4), CFrame = at(0, 0.75, 2.5), Color = blue })
+	Build.part(folder, { Name = "Roof", Size = Vector3.new(21, 0.5, 11), CFrame = at(0, 9.75, 2.5), Color = blue })
+	-- corner posts
+	for _, x in { -10, 10 } do
+		Build.part(folder, { Name = "Post", Size = Vector3.new(0.8, 9.5, 0.8), CFrame = at(x, 4.75, 7.5), Color = blue })
+	end
+	Build.part(folder, {
+		Name = "Hatch",
+		Size = Vector3.new(14, 3.8, 0.1),
+		CFrame = at(0, 5.3, 7.55),
+		Color = Color3.fromRGB(60, 45, 40),
+	})
+	stripes(folder, at, 16, 7.9, 8.8, Color3.fromRGB(230, 70, 70), WHITE)
+	-- side window
+	Build.part(folder, {
+		Name = "SideWindow",
+		Size = Vector3.new(0.1, 3, 5),
+		CFrame = at(10.05, 5.5, 2.5),
+		Color = Color3.fromRGB(170, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.3,
+	})
+	counter(folder, at, 14)
+end
+
+local function shop(folder: Instance, at: At)
+	local brick = Color3.fromRGB(190, 85, 70)
+	local cream = Color3.fromRGB(250, 240, 215)
+	local navy = Color3.fromRGB(30, 60, 120)
+	local glass = Color3.fromRGB(170, 220, 255)
+	-- body: 24 wide, 11.5 deep, 15 tall, front at z = 7.5
+	Build.part(folder, {
+		Name = "Body",
+		Size = Vector3.new(24, 15, 11.5),
+		CFrame = at(0, 7.5, 1.75),
+		Color = brick,
+		Material = Enum.Material.Brick,
+	})
+	Build.part(folder, { Name = "Parapet", Size = Vector3.new(25, 1, 12.5), CFrame = at(0, 15, 1.75), Color = cream })
+	-- shopfront panel
+	Build.part(folder, { Name = "Shopfront", Size = Vector3.new(24, 7.5, 0.3), CFrame = at(0, 3.75, 7.6), Color = navy })
+	Build.part(folder, {
+		Name = "Hatch",
+		Size = Vector3.new(10, 3.8, 0.1),
+		CFrame = at(0, 5.3, 7.8),
+		Color = Color3.fromRGB(60, 45, 40),
+	})
+	for _, x in { -8.5, 8.5 } do
+		Build.part(folder, {
+			Name = "Window",
+			Size = Vector3.new(5, 4.5, 0.1),
+			CFrame = at(x, 4.2, 7.8),
+			Color = glass,
+			Material = Enum.Material.Glass,
+			Transparency = 0.25,
+		})
+	end
+	-- upstairs windows with white frames
+	for _, x in { -7, 0, 7 } do
+		Build.part(folder, { Name = "Frame", Size = Vector3.new(3.4, 3.4, 0.2), CFrame = at(x, 11, 7.55), Color = cream })
+		Build.part(folder, {
+			Name = "UpWindow",
+			Size = Vector3.new(2.8, 2.8, 0.1),
+			CFrame = at(x, 11, 7.7),
+			Color = glass,
+			Material = Enum.Material.Glass,
+			Transparency = 0.2,
+		})
+	end
+	stripes(folder, at, 24, 8, 8.9, navy, WHITE)
+	-- chimney with a puff of smoke
+	Build.part(folder, { Name = "Chimney", Size = Vector3.new(2, 4, 2), CFrame = at(-8, 17, -1), Color = brick })
+	local smoke = Instance.new("Smoke")
+	smoke.Size = 2
+	smoke.RiseVelocity = 3
+	smoke.Opacity = 0.15
+	smoke.Color = Color3.fromRGB(230, 230, 230)
+	smoke.Parent = folder:FindFirstChild("Chimney")
+	counter(folder, at, 16)
+end
+
+local builders: { [string]: (Instance, At) -> () } = {
+	Van = van,
+	Kiosk = kiosk,
+	Shop = shop,
+}
+
+function Buildings.build(parent: Instance, at: At, stage: string): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = "Building_" .. stage
+	local builder = builders[stage] or van
+	builder(folder, at)
+	folder.Parent = parent
+	return folder
+end
+
+return Buildings
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="11">
         <Properties>
           <string name="Name">Customers</string>
           <string name="Source"><![CDATA[--!strict
@@ -702,7 +1214,7 @@ return Customers
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="10">
+      <Item class="ModuleScript" referent="12">
         <Properties>
           <string name="Name">ErrorLog</string>
           <string name="Source"><![CDATA[--!strict
@@ -719,6 +1231,11 @@ local ErrorLog = {}
 local entries: { string } = {}
 
 local function add(kind: string, message: string)
+	for _, ignored in Config.IgnoredErrors do
+		if string.find(message, ignored, 1, true) then
+			return
+		end
+	end
 	local line = DateTime.now():FormatUniversalTime("HH:mm:ss", "en-gb") .. " " .. kind .. ": " .. message
 	table.insert(entries, line)
 	while #entries > Config.TestMenu.MaxErrors do
@@ -750,7 +1267,7 @@ return ErrorLog
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="13">
         <Properties>
           <string name="Name">Plot</string>
           <string name="Source"><![CDATA[--!strict
@@ -766,6 +1283,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local Build = require(script.Parent.Build)
 local World = require(script.Parent.World)
 local UpgradeVisuals = require(script.Parent.UpgradeVisuals)
+local Buildings = require(script.Parent.Buildings)
 
 local Plot = {}
 Plot.__index = Plot
@@ -778,6 +1296,8 @@ export type Plot = typeof(setmetatable(
 		owner: Player?,
 		upgradesFolder: Folder,
 		built: { [string]: Folder },
+		building: Folder?,
+		builtStage: string?,
 		slots: { BasePart },
 		slotLabels: { TextLabel },
 		tillPad: BasePart,
@@ -810,71 +1330,6 @@ local function playerFromHit(hit: BasePart): Player?
 	return Players:GetPlayerFromCharacter(character)
 end
 
-local function buildVan(self: Plot, parent: Instance)
-	local cream = Build.rgb(Config.Colours.VanCream)
-	local rust = Build.rgb(Config.Colours.VanRust)
-	local function at(x, y, z)
-		return self:at(x, y, z)
-	end
-	Build.part(parent, { Name = "VanBody", Size = Vector3.new(14, 7, 7), CFrame = at(0, 4.5, 4), Color = cream })
-	Build.part(parent, {
-		Name = "VanRoof",
-		Size = Vector3.new(14.4, 0.5, 7.4),
-		CFrame = at(0, 8.25, 4),
-		Color = Color3.fromRGB(120, 200, 220),
-	})
-	Build.part(parent, {
-		Name = "VanCab",
-		Size = Vector3.new(3, 5, 6.6),
-		CFrame = at(8.5, 3.5, 4),
-		Color = Color3.fromRGB(120, 200, 220),
-	})
-	Build.part(parent, {
-		Name = "Windscreen",
-		Size = Vector3.new(0.2, 2, 5.6),
-		CFrame = at(10.05, 4.5, 4),
-		Color = Color3.fromRGB(170, 220, 255),
-		Material = Enum.Material.Glass,
-		Transparency = 0.3,
-	})
-	for _, w in { { -4.5, 0.4 }, { -4.5, 7.6 }, { 7.5, 0.4 }, { 7.5, 7.6 } } do
-		Build.part(parent, {
-			Name = "Wheel",
-			shape = "Cylinder",
-			Size = Vector3.new(0.8, 2.2, 2.2),
-			CFrame = at(w[1], 1.1, w[2]) * CFrame.Angles(0, math.pi / 2, 0),
-			Color = Color3.fromRGB(40, 40, 40),
-		})
-	end
-	-- rust patches, because it has seen things
-	for _, r in { { -5.5, 2.2, 1.2 }, { 5, 6.8, 0.8 }, { -2, 1.6, 0.9 }, { 4.5, 2, 1.3 } } do
-		Build.part(parent, {
-			Name = "Rust",
-			Size = Vector3.new(r[3] * 1.6, r[3], 0.1),
-			CFrame = at(r[1], r[2], 7.55),
-			Color = rust,
-		})
-	end
-	Build.part(parent, {
-		Name = "Hatch",
-		Size = Vector3.new(8, 3.5, 0.1),
-		CFrame = at(0, 5, 7.55),
-		Color = Color3.fromRGB(60, 45, 40),
-	})
-	Build.part(parent, {
-		Name = "Awning",
-		Size = Vector3.new(9, 0.3, 2.4),
-		CFrame = at(0, 7.2, 8.6) * CFrame.Angles(math.rad(-15), 0, 0),
-		Color = Color3.fromRGB(230, 70, 70),
-	})
-	Build.part(parent, {
-		Name = "Counter",
-		Size = Vector3.new(8, 0.3, 2),
-		CFrame = at(0, 3.9, 8.5),
-		Color = Color3.fromRGB(170, 120, 70),
-	})
-end
-
 function Plot.new(index: number): Plot
 	local cf = World.plotCFrame(index)
 	local model = Instance.new("Model")
@@ -897,7 +1352,6 @@ function Plot.new(index: number): Plot
 		Color = Build.rgb(Config.Colours.Plot),
 		Material = Enum.Material.Grass,
 	})
-	buildVan(self, model)
 
 	-- A-board menu
 	local menu = Build.part(model, {
@@ -1012,6 +1466,7 @@ function Plot.new(index: number): Plot
 	upgrades.Name = "Upgrades"
 	upgrades.Parent = model
 	self.upgradesFolder = upgrades
+	self:setStage("Van")
 
 	model.Parent = workspace
 	return self
@@ -1059,17 +1514,54 @@ function Plot.release(self: Plot)
 	end
 	self.tillLabel.Text = "Till: £0"
 	self.menuLabel.Text = "MENU\nChips"
+	self:setStage("Van")
+end
+
+-- Swap the main building. All upgrade props are rebuilt to fit it.
+function Plot.setStage(self: Plot, stage: string)
+	if self.builtStage == stage then
+		return
+	end
+	if self.building then
+		self.building:Destroy()
+	end
+	for id, folder in self.built do
+		folder:Destroy()
+		self.built[id] = nil
+	end
+	self.building = Buildings.build(self.model, function(x, y, z)
+		return self:at(x, y, z)
+	end, stage)
+	self.builtStage = stage
+end
+
+function Plot.ctx(self: Plot): UpgradeVisuals.Ctx
+	return {
+		at = function(x, y, z)
+			return self:at(x, y, z)
+		end,
+		info = Buildings.Info[self.builtStage or "Van"],
+	}
 end
 
 -- Returns the ids that were newly built (so the caller can celebrate).
 function Plot.refresh(self: Plot, state: Economy.State): { string }
 	local fresh = {}
+	self:setStage(Economy.currentStage(state))
+	-- forget props for things no longer owned (after a new branch)
+	for id, folder in self.built do
+		if not state.owned[id] then
+			folder:Destroy()
+			self.built[id] = nil
+		end
+	end
 	-- props for owned upgrades
 	local menu = { "MENU", "Chips" }
-	for i, u in Config.Upgrades do
+	local ctx = self:ctx()
+	for _, u in Config.Upgrades do
 		if state.owned[u.id] then
 			if not self.built[u.id] then
-				self.built[u.id] = UpgradeVisuals.build(self.upgradesFolder, self.cf, u.id, u.name, i)
+				self.built[u.id] = UpgradeVisuals.build(self.upgradesFolder, ctx, u.id, u.name)
 				table.insert(fresh, u.id)
 			end
 			if u.kind == "menu" then
@@ -1083,13 +1575,25 @@ function Plot.refresh(self: Plot, state: Economy.State): { string }
 	return fresh
 end
 
+Plot.BRANCH_ID = "__branch"
+
 function Plot.refreshButtons(self: Plot, state: Economy.State)
 	local available = Economy.available(state)
+	local branch = Economy.canOpenBranch(state)
 	for i, slot in self.slots do
 		local u = available[i]
 		local label = self.slotLabels[i]
 		local gui = label.Parent :: BillboardGui
-		if u then
+		if branch and i == 2 then
+			-- the middle button becomes the new-branch button
+			local bonus = math.floor((state.branches + 1) * Config.Economy.BranchBonus * 100 + 0.5)
+			slot:SetAttribute("UpgradeId", Plot.BRANCH_ID)
+			slot.Transparency = 0.1
+			slot.CanTouch = true
+			slot.Color = Color3.fromRGB(255, 200, 40)
+			label.Text = Config.Branch.ButtonName .. "\nEarn +" .. bonus .. "% for good"
+			gui.Enabled = true
+		elseif u then
 			local canAfford = state.cash >= u.cost
 			slot:SetAttribute("UpgradeId", u.id)
 			slot.Transparency = 0.15
@@ -1114,7 +1618,7 @@ return Plot
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="14">
         <Properties>
           <string name="Name">RateLimit</string>
           <string name="Source"><![CDATA[--!strict
@@ -1150,7 +1654,7 @@ return RateLimit
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="13">
+      <Item class="ModuleScript" referent="15">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
@@ -1181,13 +1685,215 @@ Remotes.TestAction = event("TestAction")
 -- Server -> client: TestErrors(lines) for the test menu.
 Remotes.TestErrors = event("TestErrors")
 
+-- Server -> client: BranchPrompt(bonusPercent) asks "are you sure?".
+Remotes.BranchPrompt = event("BranchPrompt")
+
+-- Client -> server: OpenBranch(yes: boolean). Checked again on the server.
+Remotes.OpenBranch = event("OpenBranch")
+
+-- Server -> client: SaveStatus(message) when this visit can't be saved.
+Remotes.SaveStatus = event("SaveStatus")
+
 folder.Parent = ReplicatedStorage
 
 return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="16">
+        <Properties>
+          <string name="Name">Saves</string>
+          <string name="Source"><![CDATA[--!strict
+-- Connects SaveLogic to Roblox's DataStoreService: load on join, autosave,
+-- save on leave and on server shutdown. A player whose save failed to load
+-- can still play, but nothing is written for them (so their old save is safe).
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local SaveLogic = require(ReplicatedStorage.Shared.SaveLogic)
+
+local Saves = {}
+
+local store: DataStore? = nil
+local storeError: string? = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.Save.StoreName)
+	end)
+	if ok then
+		store = result
+	else
+		storeError = tostring(result)
+		warn("[Saves] Could not open the data store: " .. storeError)
+	end
+end
+
+local function keyFor(userId: number): string
+	return "player_" .. userId
+end
+
+local function userIdFromKey(key: string): number?
+	return tonumber(key:match("^player_(%d+)$"))
+end
+
+local backend: SaveLogic.Backend = {
+	update = function(key: string, transform: (any) -> any): (boolean, string?)
+		local ds = store
+		if not ds then
+			return false, storeError or "no data store"
+		end
+		local userId = userIdFromKey(key)
+		local ok, err = pcall(function()
+			ds:UpdateAsync(key, function(old: any)
+				local new = transform(old)
+				if new == nil then
+					return nil
+				end
+				-- link the save to the player (helps with data-removal requests)
+				return new, if userId then { userId } else nil
+			end)
+		end)
+		if not ok then
+			warn("[Saves] Data store error for " .. key .. ": " .. tostring(err))
+			return false, tostring(err)
+		end
+		return true, nil
+	end,
+}
+
+local saver = SaveLogic.new({
+	backend = backend,
+	jobId = if game.JobId ~= "" then game.JobId else "studio",
+	now = function()
+		return os.time()
+	end,
+	wait = function(seconds: number)
+		task.wait(seconds)
+	end,
+})
+
+-- Who can be saved right now. Only players whose load worked are here.
+local active: { [Player]: Economy.State } = {}
+-- Saves still being written, by UserId, so a quick rejoin waits for them.
+local writing: { [number]: boolean } = {}
+local onLostLock: ((Player) -> ())? = nil
+
+function Saves.setLostLockHandler(fn: (Player) -> ())
+	onLostLock = fn
+end
+
+-- Load a player's save. Yields. On failure returns nil and a reason.
+function Saves.load(player: Player): (Economy.State?, string?)
+	local waited = 0
+	while writing[player.UserId] and waited < 30 do
+		task.wait(0.5)
+		waited += 0.5
+	end
+	local result = saver:load(keyFor(player.UserId))
+	if not result.ok or not result.state then
+		return nil, result.reason or "error"
+	end
+	local state = result.state
+	state.stats.joins += 1
+	if player.Parent then
+		active[player] = state
+	else
+		-- they left while we were loading: let go of the lock straight away
+		task.spawn(function()
+			saver:save(keyFor(player.UserId), state, true)
+		end)
+		return nil, "left"
+	end
+	return state, nil
+end
+
+-- Save one player. release = true when they are leaving.
+function Saves.save(player: Player, release: boolean): boolean
+	local userId = player.UserId
+	-- one save at a time per player, so an autosave can't re-lock after leaving
+	while writing[userId] do
+		task.wait(0.1)
+	end
+	local state = active[player]
+	if not state then
+		return false -- never loaded properly (or already saved on leave): never write
+	end
+	if not release and not player.Parent then
+		return false -- they're leaving; the leave save will handle it
+	end
+	writing[userId] = true
+	local ok, why = saver:save(keyFor(userId), state, release)
+	writing[userId] = nil
+	if release then
+		active[player] = nil
+	end
+	if not ok and why == "lost-lock" then
+		-- another server owns this save now; stop writing from here
+		active[player] = nil
+		if onLostLock and not release then
+			onLostLock(player)
+		end
+	end
+	return ok
+end
+
+-- Replace a player's whole save with a fresh one (test menu).
+function Saves.replaceState(player: Player, state: Economy.State): boolean
+	if not active[player] then
+		return false
+	end
+	active[player] = state
+	return Saves.save(player, false)
+end
+
+function Saves.isSaving(player: Player): boolean
+	return active[player] ~= nil
+end
+
+function Saves.start()
+	-- Autosave
+	task.spawn(function()
+		while true do
+			task.wait(Config.Save.AutosaveSeconds)
+			for player in active do
+				task.spawn(Saves.save, player, false)
+			end
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		if active[player] then
+			Saves.save(player, true)
+		end
+	end)
+
+	-- Server shutting down: save everyone at once, within Roblox's 30 seconds.
+	game:BindToClose(function()
+		local left = 0
+		for player in active do
+			left += 1
+			task.spawn(function()
+				Saves.save(player, true)
+				left -= 1
+			end)
+		end
+		local waited = 0
+		while left > 0 and waited < 25 do
+			task.wait(0.25)
+			waited += 0.25
+		end
+	end)
+end
+
+return Saves
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">TestMenu</string>
           <string name="Source"><![CDATA[--!strict
@@ -1206,6 +1912,7 @@ local TestMenu = {}
 
 export type Hooks = {
 	giveCash: (player: Player, amount: number) -> boolean,
+	resetSave: (player: Player) -> boolean,
 }
 
 function TestMenu.isTester(player: Player): boolean
@@ -1245,6 +1952,15 @@ function TestMenu.start(hooks: Hooks)
 			if hooks.giveCash(player, arg) then
 				Remotes.Notify:FireClient(player, "cash", "TEST: +£" .. arg)
 			end
+		elseif action == "resetSave" then
+			if arg ~= "confirmed" then
+				return
+			end
+			if hooks.resetSave(player) then
+				Remotes.Notify:FireClient(player, "info", "TEST: save reset. Fresh rusty van!")
+			else
+				Remotes.Notify:FireClient(player, "warn", "TEST: reset failed. Check recent errors.")
+			end
 		elseif action == "errors" then
 			Remotes.TestErrors:FireClient(player, ErrorLog.recent())
 		end
@@ -1255,11 +1971,11 @@ return TestMenu
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
--- Glues players, plots, customers and the economy together.
+-- Glues players, plots, customers, saving and the economy together.
 -- The server decides everything: the client only shows what it is told.
 
 local Players = game:GetService("Players")
@@ -1273,6 +1989,8 @@ local Customers = require(script.Parent.Customers)
 local Remotes = require(script.Parent.Remotes)
 local TestMenu = require(script.Parent.TestMenu)
 local ErrorLog = require(script.Parent.ErrorLog)
+local Saves = require(script.Parent.Saves)
+local RateLimit = require(script.Parent.RateLimit)
 
 type Session = {
 	player: Player,
@@ -1281,6 +1999,7 @@ type Session = {
 	queue: Customers.Queue?,
 	lastPay: number,
 	lastTooDear: number,
+	branchOffered: boolean,
 	connections: { RBXScriptConnection },
 }
 
@@ -1288,6 +2007,14 @@ local Tycoon = {}
 
 local plots: { Plot.Plot } = {}
 local sessions: { [Player]: Session } = {}
+
+local SAVE_MESSAGES = {
+	locked = "Your chippy is still open on another server. Your progress is safe, but this visit WON'T be saved. Please leave and rejoin in a minute or two.",
+	error = "Roblox couldn't load your save just now. Your old progress is safe, but this visit WON'T be saved. Please rejoin later.",
+	corrupt = "Your save looks damaged, so we haven't touched it. This visit WON'T be saved. Please tell the game owner.",
+	newer = "Your save is from a newer version of the game. This visit WON'T be saved. Please rejoin to get the latest version.",
+	["lost-lock"] = "Your chippy was opened on another server, so this one has stopped saving. Please rejoin.",
+}
 
 local function notify(player: Player, kind: string, text: string)
 	Remotes.Notify:FireClient(player, kind, text)
@@ -1299,6 +2026,8 @@ local function publish(s: Session)
 	p:SetAttribute("Till", math.floor(s.state.till))
 	p:SetAttribute("Income", Economy.incomePerSecond(s.state))
 	p:SetAttribute("Stage", Economy.currentStage(s.state))
+	p:SetAttribute("Branches", s.state.branches)
+	p:SetAttribute("TotalEarned", math.floor(s.state.totalEarned))
 end
 
 local function freePlot(): Plot.Plot?
@@ -1315,16 +2044,28 @@ local function onButton(player: Player, id: string)
 	if not s then
 		return
 	end
+	if id == Plot.BRANCH_ID then
+		if Economy.canOpenBranch(s.state) and not s.branchOffered then
+			s.branchOffered = true
+			local next = s.state.branches + 1
+			Remotes.BranchPrompt:FireClient(player, math.floor(next * Config.Economy.BranchBonus * 100 + 0.5))
+		end
+		return
+	end
 	local ok, reason = Economy.buy(s.state, id)
 	if ok then
 		local u = Economy.getUpgrade(id)
 		s.plot:refresh(s.state)
 		publish(s)
 		if u then
-			notify(player, "buy", "Bought " .. u.name .. "!")
-			if u.kind == "stage" and u.unlocks and not Config.EnabledStages[u.unlocks] then
-				notify(player, "info", "The " .. u.unlocks .. " arrives in the next update. Champion!")
+			if u.kind == "stage" and u.unlocks then
+				notify(player, "buy", "Welcome to your new " .. u.unlocks .. "! Get frying!")
+			else
+				notify(player, "buy", "Bought " .. u.name .. "!")
 			end
+		end
+		if Economy.canOpenBranch(s.state) then
+			notify(player, "info", "Shop complete! Step on the gold button to open a new branch.")
 		end
 	elseif reason == "cash" then
 		local now = os.clock()
@@ -1349,6 +2090,27 @@ local function onTill(player: Player)
 	end
 end
 
+local branchLimit = RateLimit.new(3, 10)
+
+-- The player said yes in the confirmation box. Check everything again.
+local function onOpenBranch(player: Player, confirmed: unknown)
+	local s = sessions[player]
+	if not s or not branchLimit(player) then
+		return
+	end
+	s.branchOffered = false
+	if confirmed ~= true then
+		return
+	end
+	if not Economy.openBranch(s.state) then
+		return
+	end
+	s.plot:refresh(s.state)
+	publish(s)
+	notify(player, "buy", "New branch open! You now earn +" .. math.floor(Economy.multiplier(s.state) * 100 - 100 + 0.5) .. "% for good.")
+	task.spawn(Saves.save, player, false) -- a big moment: save straight away
+end
+
 local function placeCharacter(plot: Plot.Plot, character: Model)
 	task.spawn(function()
 		local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -1360,13 +2122,24 @@ local function placeCharacter(plot: Plot.Plot, character: Model)
 end
 
 local function onPlayerAdded(player: Player)
+	notify(player, "info", "Opening your chippy...")
+	local loaded, reason = Saves.load(player)
+	if not player.Parent then
+		return -- left while loading
+	end
+	local state: Economy.State
+	if loaded then
+		state = loaded
+	else
+		state = Economy.newState()
+		Remotes.SaveStatus:FireClient(player, SAVE_MESSAGES[reason or "error"] or SAVE_MESSAGES.error)
+	end
 	local plot = freePlot()
 	if not plot then
 		notify(player, "warn", "All the chippies are taken! Try another server.")
 		return
 	end
 	plot:assign(player)
-	local state = Economy.newState()
 
 	local s: Session = {
 		player = player,
@@ -1375,6 +2148,7 @@ local function onPlayerAdded(player: Player)
 		queue = nil,
 		lastPay = os.clock(),
 		lastTooDear = 0,
+		branchOffered = false,
 		connections = {},
 	}
 	sessions[player] = s
@@ -1414,7 +2188,11 @@ local function onPlayerAdded(player: Player)
 
 	plot:refresh(state)
 	publish(s)
-	notify(player, "info", "Welcome to Cod Almighty! Step on the green button to buy your first fryer.")
+	if state.stats.upgradesBought == 0 and state.branches == 0 then
+		notify(player, "info", "Welcome to Cod Almighty! Step on the green button to buy your first fryer.")
+	else
+		notify(player, "info", "Welcome back! Your chippy missed you.")
+	end
 end
 
 local function onPlayerRemoving(player: Player)
@@ -1436,6 +2214,7 @@ local function tick(dt: number)
 	local now = os.clock()
 	for _, s in sessions do
 		Economy.cook(s.state, dt)
+		s.state.stats.playSeconds += dt
 		if now - s.lastPay > Config.Economy.MaxUnpaidSeconds then
 			Economy.customerPays(s.state)
 			s.lastPay = now
@@ -1461,9 +2240,30 @@ local function giveCash(player: Player, amount: number): boolean
 	return true
 end
 
+-- Test menu: wipe this player's save and start again from scratch.
+local function resetSave(player: Player): boolean
+	local s = sessions[player]
+	if not s then
+		return false
+	end
+	local fresh = Economy.newState()
+	fresh.settings = s.state.settings
+	s.state = fresh
+	s.plot:refresh(fresh)
+	publish(s)
+	if Saves.isSaving(player) then
+		return Saves.replaceState(player, fresh)
+	end
+	return true
+end
+
 function Tycoon.start()
 	ErrorLog.start()
-	TestMenu.start({ giveCash = giveCash })
+	Saves.setLostLockHandler(function(player)
+		Remotes.SaveStatus:FireClient(player, SAVE_MESSAGES["lost-lock"])
+	end)
+	Saves.start()
+	TestMenu.start({ giveCash = giveCash, resetSave = resetSave })
 	World.build()
 	for i = 1, Config.MaxPlayers do
 		local plot = Plot.new(i)
@@ -1472,6 +2272,7 @@ function Tycoon.start()
 		plots[i] = plot
 	end
 
+	Remotes.OpenBranch.OnServerEvent:Connect(onOpenBranch)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, p in Players:GetPlayers() do
@@ -1493,163 +2294,215 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
 -- What each upgrade looks like once bought. Positions are in plot space:
--- the van sits at the middle, serving hatch facing +Z (towards the sea).
--- Upgrades with no builder yet get a simple labelled crate.
+-- the building sits in the middle with its front at z = 7.5, facing +Z.
+-- Kept clear: the queue (x = 0, z 9..23), the till (x 12..18, z 6..13),
+-- the buttons (z -13..-7) and the menu board (-5.5, 13).
 
 local Build = require(script.Parent.Build)
+local Buildings = require(script.Parent.Buildings)
 
-type At = (x: number, y: number, z: number) -> CFrame
-type Builder = (folder: Instance, at: At) -> ()
+export type Ctx = {
+	at: Buildings.At,
+	info: Buildings.Info,
+}
+type Builder = (folder: Instance, ctx: Ctx) -> ()
 
+local WHITE = Color3.new(1, 1, 1)
 local STEEL = Color3.fromRGB(190, 195, 205)
 local OIL = Color3.fromRGB(255, 200, 60)
+local GOLD = Color3.fromRGB(255, 200, 40)
 
-local function fryer(folder: Instance, at: At, x: number, z: number, colour: Color3, sparkly: boolean)
-	Build.part(folder, { Name = "FryerBody", Size = Vector3.new(4, 3.5, 3), CFrame = at(x, 1.75, z), Color = colour })
-	Build.part(folder, {
+local function part(folder: Instance, props: Build.PartProps): BasePart
+	return Build.part(folder, props)
+end
+
+local function steam(parent: Instance, rate: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Rate = rate
+	e.Lifetime = NumberRange.new(1, 1.6)
+	e.Speed = NumberRange.new(2, 3)
+	e.Size = NumberSequence.new(0.6, 1.6)
+	e.Transparency = NumberSequence.new(0.4, 1)
+	e.Color = ColorSequence.new(WHITE)
+	e.LightEmission = 0.2
+	e.Parent = parent
+end
+
+local function fryer(folder: Instance, ctx: Ctx, x: number, z: number, size: number, colour: Color3, sparkly: boolean)
+	local at = ctx.at
+	local w, h, d = 4 * size, 3.5 * size, 3 * size
+	local body = part(folder, { Name = "FryerBody", Size = Vector3.new(w, h, d), CFrame = at(x, h / 2, z), Color = colour })
+	local oil = part(folder, {
 		Name = "Oil",
-		Size = Vector3.new(3.2, 0.2, 2.2),
-		CFrame = at(x, 3.55, z),
+		Size = Vector3.new(w - 0.8, 0.2, d - 0.8),
+		CFrame = at(x, h + 0.05, z),
 		Color = OIL,
 		Material = Enum.Material.Neon,
 	})
-	-- chip basket handle
-	Build.part(folder, { Name = "Handle", Size = Vector3.new(0.3, 0.3, 2), CFrame = at(x, 4, z + 1.6), Color = STEEL })
-	local steam = Instance.new("ParticleEmitter")
-	steam.Rate = 4
-	steam.Lifetime = NumberRange.new(1, 1.6)
-	steam.Speed = NumberRange.new(2, 3)
-	steam.Size = NumberSequence.new(0.6, 1.6)
-	steam.Transparency = NumberSequence.new(0.4, 1)
-	steam.Color = ColorSequence.new(Color3.new(1, 1, 1))
-	steam.LightEmission = 0.2
-	steam.Parent = folder:FindFirstChild("Oil")
+	part(folder, { Name = "Handle", Size = Vector3.new(0.3, 0.3, 2), CFrame = at(x, h + 0.5, z + d / 2 + 0.1), Color = STEEL })
+	steam(oil, 3 + size * 2)
 	if sparkly then
 		local s = Instance.new("Sparkles")
 		s.SparkleColor = Color3.fromRGB(255, 240, 120)
-		s.Parent = folder:FindFirstChild("FryerBody")
+		s.Parent = body
 	end
 end
 
-local function person(folder: Instance, at: At, x: number, z: number, shirt: Color3, name: string)
-	Build.part(folder, { Name = "Legs", Size = Vector3.new(2, 2, 1), CFrame = at(x, 1, z), Color = Color3.fromRGB(50, 60, 90) })
-	Build.part(folder, { Name = "Body", Size = Vector3.new(2.4, 2.2, 1.2), CFrame = at(x, 3.1, z), Color = shirt })
-	Build.part(folder, {
+local function person(folder: Instance, ctx: Ctx, x: number, z: number, shirt: Color3, name: string, scale: number)
+	local at = ctx.at
+	local s = scale
+	part(folder, { Name = "Legs", Size = Vector3.new(2, 2, 1) * s, CFrame = at(x, 1 * s, z), Color = Color3.fromRGB(50, 60, 90) })
+	part(folder, { Name = "Body", Size = Vector3.new(2.4, 2.2, 1.2) * s, CFrame = at(x, 3.1 * s, z), Color = shirt })
+	part(folder, {
 		Name = "Apron",
-		Size = Vector3.new(1.8, 2, 0.1),
-		CFrame = at(x, 2.9, z + 0.65),
-		Color = Color3.new(1, 1, 1),
+		Size = Vector3.new(1.8 * s, 2 * s, 0.1),
+		CFrame = at(x, 2.9 * s, z + 0.65 * s),
+		Color = WHITE,
 	})
-	local head = Build.part(folder, {
+	local head = part(folder, {
 		Name = "Head",
 		shape = "Ball",
-		Size = Vector3.new(1.8, 1.8, 1.8),
-		CFrame = at(x, 5.1, z),
+		Size = Vector3.new(1.8, 1.8, 1.8) * s,
+		CFrame = at(x, 5.1 * s, z),
 		Color = Color3.fromRGB(240, 195, 160),
 	})
-	Build.part(folder, {
-		Name = "Hat",
-		Size = Vector3.new(1.9, 0.6, 1.9),
-		CFrame = at(x, 6, z),
-		Color = Color3.new(1, 1, 1),
-	})
-	local tag = Build.billboard(head, name, 2.2, 5, 1.4)
+	part(folder, { Name = "Hat", Size = Vector3.new(1.9, 0.6, 1.9) * s, CFrame = at(x, 6 * s, z), Color = WHITE })
+	local tag = Build.billboard(head, name, 2.2 * s, 5, 1.4)
 	tag.TextColor3 = Color3.fromRGB(255, 240, 200)
 end
 
-local function fish(folder: Instance, at: At, x: number, y: number, z: number, scale: number, colour: Color3)
-	Build.part(folder, {
+local function fish(folder: Instance, cf: CFrame, scale: number, colour: Color3, material: Enum.Material?)
+	local m = material or Enum.Material.SmoothPlastic
+	part(folder, {
 		Name = "FishBody",
 		shape = "Ball",
 		Size = Vector3.new(4, 2, 1) * scale,
-		CFrame = at(x, y, z),
+		CFrame = cf,
 		Color = colour,
+		Material = m,
 	})
-	Build.part(folder, {
+	part(folder, {
 		Name = "FishTail",
 		shape = "Wedge",
 		Size = Vector3.new(0.6, 1.8, 1.4) * scale,
-		CFrame = at(x + 2.4 * scale, y, z) * CFrame.Angles(0, math.pi / 2, 0),
+		CFrame = cf * CFrame.new(2.4 * scale, 0, 0) * CFrame.Angles(0, math.pi / 2, 0),
 		Color = colour,
+		Material = m,
 	})
-	Build.part(folder, {
+	part(folder, {
 		Name = "FishEye",
 		shape = "Ball",
 		Size = Vector3.new(0.4, 0.4, 0.4) * scale,
-		CFrame = at(x - 1.3 * scale, y + 0.3 * scale, z + 0.45 * scale),
+		CFrame = cf * CFrame.new(-1.3 * scale, 0.3 * scale, 0.45 * scale),
 		Color = Color3.new(0, 0, 0),
 	})
 end
 
+-- A small item on the serving counter (top of the counter is y = 4.05).
+local function onCounter(folder: Instance, ctx: Ctx, x: number, name: string, colour: Color3, height: number)
+	part(folder, {
+		Name = name,
+		shape = "Cylinder",
+		Size = Vector3.new(height, 0.9, 0.9),
+		CFrame = ctx.at(x, 4.05 + height / 2, 8.8) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = colour,
+	})
+end
+
+-- A sign board on legs on top of the building, facing the sea.
+local function roofSign(folder: Instance, ctx: Ctx, text: string, y: number, w: number, h: number, bg: Color3, fg: Color3)
+	local board = part(folder, {
+		Name = "Sign",
+		Size = Vector3.new(w, h, 0.4),
+		CFrame = ctx.at(0, ctx.info.roofY + y, 6.8) * CFrame.Angles(0, math.pi, 0),
+		Color = bg,
+	})
+	-- the Front face (-Z) points at the sea after the turn above
+	Build.label(board, Enum.NormalId.Front, text, fg)
+	for _, x in { -w / 2 + 1, w / 2 - 1 } do
+		local legHeight = y - h / 2
+		part(folder, {
+			Name = "SignLeg",
+			Size = Vector3.new(0.3, legHeight, 0.3),
+			CFrame = ctx.at(x, ctx.info.roofY + legHeight / 2, 6.8),
+			Color = STEEL,
+		})
+	end
+end
+
+local function bench(folder: Instance, ctx: Ctx, x: number, z: number, colour: Color3)
+	local at = ctx.at
+	part(folder, { Name = "Table", Size = Vector3.new(5, 0.4, 2.4), CFrame = at(x, 2.6, z), Color = colour })
+	for _, dz in { -1.9, 1.9 } do
+		part(folder, { Name = "Seat", Size = Vector3.new(5, 0.3, 0.9), CFrame = at(x, 1.5, z + dz), Color = colour })
+	end
+	for _, dx in { -2, 2 } do
+		part(folder, { Name = "Leg", Size = Vector3.new(0.3, 2.6, 4.6), CFrame = at(x + dx, 1.3, z), Color = colour })
+	end
+end
+
+local function umbrella(folder: Instance, ctx: Ctx, x: number, z: number, colour: Color3)
+	local at = ctx.at
+	part(folder, { Name = "Pole", Size = Vector3.new(0.3, 8, 0.3), CFrame = at(x, 4, z), Color = WHITE })
+	part(folder, {
+		Name = "Canopy",
+		shape = "Cylinder",
+		Size = Vector3.new(0.6, 7, 7),
+		CFrame = at(x, 8, z) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = colour,
+		CanCollide = false,
+	})
+	part(folder, { Name = "Top", shape = "Ball", Size = Vector3.new(1.2, 1.2, 1.2), CFrame = at(x, 8.5, z), Color = WHITE })
+end
+
 local builders: { [string]: Builder } = {
-	fryer1 = function(folder, at)
-		fryer(folder, at, -12, 4, Color3.fromRGB(150, 150, 150), false)
+	-- Van ------------------------------------------------------------------
+	fryer1 = function(folder, ctx)
+		fryer(folder, ctx, -15, 4, 1, Color3.fromRGB(150, 150, 150), false)
 	end,
-	fryer2 = function(folder, at)
-		fryer(folder, at, -12, -1.5, Color3.fromRGB(255, 120, 170), true)
+	shakers = function(folder, ctx)
+		onCounter(folder, ctx, -1.5, "Salt", WHITE, 0.9)
+		onCounter(folder, ctx, -0.6, "Vinegar", Color3.fromRGB(150, 80, 40), 1.4)
 	end,
-	shakers = function(folder, at)
-		Build.part(folder, {
-			Name = "Salt",
-			shape = "Cylinder",
-			Size = Vector3.new(0.9, 0.5, 0.5),
-			CFrame = at(-1.5, 4.5, 8.8) * CFrame.Angles(0, 0, math.pi / 2),
-			Color = Color3.new(1, 1, 1),
-		})
-		Build.part(folder, {
-			Name = "Vinegar",
-			shape = "Cylinder",
-			Size = Vector3.new(1.4, 0.5, 0.5),
-			CFrame = at(-0.6, 4.75, 8.8) * CFrame.Angles(0, 0, math.pi / 2),
-			Color = Color3.fromRGB(150, 80, 40),
-			Transparency = 0.2,
-		})
+	cod = function(folder, ctx)
+		fish(folder, ctx.at(2, ctx.info.roofY + 2.7, 4), 1.2, Color3.fromRGB(230, 160, 60))
 	end,
-	cod = function(folder, at)
-		fish(folder, at, 2, 11.2, 4, 1.2, Color3.fromRGB(230, 160, 60))
-	end,
-	sausage = function(folder, at)
-		Build.part(folder, {
-			Name = "Sausage",
-			shape = "Cylinder",
-			Size = Vector3.new(3, 0.8, 0.8),
-			CFrame = at(-4, 11, 4) * CFrame.Angles(0, 0, math.rad(20)),
-			Color = Color3.fromRGB(190, 95, 60),
-		})
-	end,
-	vansign = function(folder, at)
-		local board = Build.part(folder, {
+	vansign = function(folder, ctx)
+		local board = part(folder, {
 			Name = "Sign",
 			Size = Vector3.new(12, 2.4, 0.4),
-			CFrame = at(0, 10.2, 7.2),
+			CFrame = ctx.at(0, ctx.info.roofY + 1.7, 7.2) * CFrame.Angles(0, math.pi, 0),
 			Color = Color3.fromRGB(30, 90, 170),
 		})
 		Build.label(board, Enum.NormalId.Front, "COD ALMIGHTY", Color3.fromRGB(255, 230, 90))
-		-- Front face of a part is -Z, so face the sign towards the sea
-		board.CFrame = board.CFrame * CFrame.Angles(0, math.pi, 0)
 	end,
-	deckchairs = function(folder, at)
-		local stripes = { Color3.fromRGB(240, 70, 70), Color3.fromRGB(70, 130, 240), Color3.fromRGB(70, 190, 110) }
-		for i, pos in { { 15, 1 }, { 19, -3 }, { 15, -7 } } do
+	sausage = function(folder, ctx)
+		part(folder, {
+			Name = "Sausage",
+			shape = "Cylinder",
+			Size = Vector3.new(3, 0.8, 0.8),
+			CFrame = ctx.at(-4, ctx.info.roofY + 2.5, 4) * CFrame.Angles(0, 0, math.rad(20)),
+			Color = Color3.fromRGB(190, 95, 60),
+		})
+	end,
+	deckchairs = function(folder, ctx)
+		local at = ctx.at
+		local colours = { Color3.fromRGB(240, 70, 70), Color3.fromRGB(70, 130, 240), Color3.fromRGB(70, 190, 110) }
+		for i, pos in { { 15, 1 }, { 19, -3 }, { 15, -5 } } do
 			local x, z = pos[1], pos[2]
-			Build.part(folder, {
-				Name = "ChairSeat",
-				Size = Vector3.new(2.4, 0.3, 2.2),
-				CFrame = at(x, 1.2, z),
-				Color = stripes[i],
-			})
-			Build.part(folder, {
+			part(folder, { Name = "ChairSeat", Size = Vector3.new(2.4, 0.3, 2.2), CFrame = at(x, 1.2, z), Color = colours[i] })
+			part(folder, {
 				Name = "ChairBack",
 				Size = Vector3.new(2.4, 2.6, 0.3),
 				CFrame = at(x, 2.2, z - 1.2) * CFrame.Angles(math.rad(-25), 0, 0),
-				Color = stripes[i],
+				Color = colours[i],
 			})
-			Build.part(folder, {
+			part(folder, {
 				Name = "ChairFrame",
 				Size = Vector3.new(2.6, 1.1, 0.2),
 				CFrame = at(x, 0.55, z + 0.9),
@@ -1657,83 +2510,273 @@ local builders: { [string]: Builder } = {
 			})
 		end
 	end,
-	dave = function(folder, at)
-		person(folder, at, -9.5, 8, Color3.fromRGB(60, 160, 220), "Dave")
+	fryer2 = function(folder, ctx)
+		fryer(folder, ctx, -15, -1.5, 1, Color3.fromRGB(255, 120, 170), true)
 	end,
-	bunting = function(folder, at)
-		local colours = {
-			Color3.fromRGB(255, 90, 90),
-			Color3.fromRGB(255, 220, 80),
-			Color3.fromRGB(90, 180, 255),
-			Color3.fromRGB(120, 220, 120),
-		}
+	dave = function(folder, ctx)
+		person(folder, ctx, -10, 9.5, Color3.fromRGB(60, 160, 220), "Dave", 1)
+	end,
+	bunting = function(folder, ctx)
+		local colours = { Color3.fromRGB(255, 90, 90), GOLD, Color3.fromRGB(90, 180, 255), Color3.fromRGB(120, 220, 120) }
 		for side = -1, 1, 2 do
-			Build.part(folder, {
-				Name = "Pole",
-				Size = Vector3.new(0.5, 12, 0.5),
-				CFrame = at(side * 11, 6, 16),
-				Color = Color3.new(1, 1, 1),
-			})
+			part(folder, { Name = "Pole", Size = Vector3.new(0.5, 12, 0.5), CFrame = ctx.at(side * 11, 6, 16), Color = WHITE })
 		end
 		for i = 0, 9 do
 			local x = -10 + i * 2.2
 			local sag = math.sin((i + 0.5) / 10 * math.pi) * 1.2
-			Build.part(folder, {
+			part(folder, {
 				Name = "Flag",
 				Size = Vector3.new(0.1, 1, 1),
-				CFrame = at(x, 11 - sag, 16) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(math.pi / 4, 0, 0),
+				CFrame = ctx.at(x, 11 - sag, 16) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(math.pi / 4, 0, 0),
 				Color = colours[(i % #colours) + 1],
 				CanCollide = false,
 			})
 		end
 	end,
-	kiosk = function(folder, at)
-		-- Milestone 1: the Kiosk itself arrives in milestone 2
-		local board = Build.part(folder, {
-			Name = "ComingSoon",
-			Size = Vector3.new(10, 4, 0.4),
-			CFrame = at(0, 3, -17) * CFrame.Angles(0, math.pi, 0),
-			Color = Color3.fromRGB(255, 210, 60),
+	kiosk = function() end, -- the Kiosk building itself (see Buildings)
+
+	-- Kiosk ----------------------------------------------------------------
+	peas = function(folder, ctx)
+		onCounter(folder, ctx, 1.2, "MushyPeas", Color3.fromRGB(110, 190, 60), 0.6)
+	end,
+	fryer3 = function(folder, ctx)
+		fryer(folder, ctx, -20.5, 4, 1, STEEL, false)
+		fryer(folder, ctx, -20.5, 0, 1, STEEL, false)
+	end,
+	curry = function(folder, ctx)
+		onCounter(folder, ctx, 2.3, "CurrySauce", Color3.fromRGB(230, 150, 30), 1)
+	end,
+	neonsign = function(folder, ctx)
+		local at = ctx.at
+		local y = ctx.info.roofY + 4.6
+		fish(folder, at(-3.5, y, 5.5), 1, Color3.fromRGB(80, 230, 255), Enum.Material.Neon)
+		fish(folder, at(3.5, y, 5.5) * CFrame.Angles(0, math.pi, 0), 1, Color3.fromRGB(255, 90, 200), Enum.Material.Neon)
+	end,
+	benches = function(folder, ctx)
+		bench(folder, ctx, -13, 14.5, Color3.fromRGB(170, 120, 70))
+		bench(folder, ctx, 20.5, 15.5, Color3.fromRGB(170, 120, 70))
+	end,
+	pat = function(folder, ctx)
+		person(folder, ctx, -13.5, 9.5, Color3.fromRGB(230, 90, 150), "Auntie Pat", 1)
+	end,
+	umbrellas = function(folder, ctx)
+		umbrella(folder, ctx, -13, 14.5, Color3.fromRGB(240, 80, 80))
+		umbrella(folder, ctx, 20.5, 15.5, Color3.fromRGB(80, 170, 240))
+	end,
+	eggs = function(folder, ctx)
+		local jar = part(folder, {
+			Name = "EggJar",
+			shape = "Cylinder",
+			Size = Vector3.new(1.4, 1.1, 1.1),
+			CFrame = ctx.at(3.4, 4.75, 8.8) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = Color3.fromRGB(220, 240, 200),
+			Material = Enum.Material.Glass,
+			Transparency = 0.4,
 		})
-		Build.label(board, Enum.NormalId.Front, "KIOSK UNDER CONSTRUCTION\nMind the cones!", Color3.fromRGB(40, 40, 40))
-		for i = -1, 1 do
-			Build.part(folder, {
-				Name = "Cone",
-				shape = "Cylinder",
-				Size = Vector3.new(1.6, 1, 1),
-				CFrame = at(i * 4, 0.8, -15) * CFrame.Angles(0, 0, math.pi / 2),
-				Color = Color3.fromRGB(255, 130, 30),
+		for i = 0, 2 do
+			part(folder, {
+				Name = "Egg",
+				shape = "Ball",
+				Size = Vector3.new(0.4, 0.5, 0.4),
+				CFrame = ctx.at(3.4, 4.45 + i * 0.3, 8.8),
+				Color = Color3.fromRGB(250, 245, 230),
 			})
 		end
+		local _ = jar
+	end,
+	fryer4 = function(folder, ctx)
+		fryer(folder, ctx, -20.5, -4.5, 1.15, Color3.fromRGB(240, 70, 60), true)
+	end,
+	baskets = function(folder, ctx)
+		local at = ctx.at
+		local x = ctx.info.halfWidth - 0.5
+		local y = ctx.info.roofY - 2.5
+		for _, side in { -1, 1 } do
+			part(folder, {
+				Name = "Basket",
+				shape = "Ball",
+				Size = Vector3.new(1.8, 1.4, 1.8),
+				CFrame = at(side * x, y, 8.5),
+				Color = Color3.fromRGB(80, 170, 70),
+			})
+			for i = 0, 3 do
+				part(folder, {
+					Name = "Flower",
+					shape = "Ball",
+					Size = Vector3.new(0.5, 0.5, 0.5),
+					CFrame = at(side * x + math.cos(i * 1.6) * 0.7, y + 0.6, 8.5 + math.sin(i * 1.6) * 0.7),
+					Color = if i % 2 == 0 then Color3.fromRGB(255, 100, 160) else GOLD,
+				})
+			end
+		end
+	end,
+	pebbles = function(folder, ctx)
+		local r = Random.new(42)
+		for i = 0, 11 do
+			for _, x in { -4.6, 4.6 } do
+				part(folder, {
+					Name = "Pebble",
+					shape = "Ball",
+					Size = Vector3.new(0.7, 0.4, 0.6) * r:NextNumber(0.8, 1.4),
+					CFrame = ctx.at(x + r:NextNumber(-0.3, 0.3), 0.25, 10 + i * 0.9),
+					Color = Color3.fromRGB(150 + r:NextInteger(0, 50), 150 + r:NextInteger(0, 40), 150),
+					CanCollide = false,
+				})
+			end
+		end
+	end,
+	shop = function() end, -- the Shop building itself (see Buildings)
+
+	-- Shop -----------------------------------------------------------------
+	gravy = function(folder, ctx)
+		onCounter(folder, ctx, -2.8, "GravyJug", Color3.fromRGB(120, 70, 40), 1.2)
+	end,
+	range = function(folder, ctx)
+		local at = ctx.at
+		part(folder, { Name = "Range", Size = Vector3.new(4, 4, 7), CFrame = at(-20.5, 2, -10.5), Color = STEEL })
+		for _, z in { -12.5, -10.5, -8.5 } do
+			local oil = part(folder, {
+				Name = "Oil",
+				Size = Vector3.new(3, 0.2, 1.5),
+				CFrame = at(-20.5, 4.05, z),
+				Color = OIL,
+				Material = Enum.Material.Neon,
+			})
+			steam(oil, 3)
+		end
+	end,
+	barry = function(folder, ctx)
+		person(folder, ctx, -17.5, 9.5, Color3.fromRGB(250, 250, 250), "Big Barry", 1.35)
+	end,
+	booths = function(folder, ctx)
+		local at = ctx.at
+		for _, x in { -6, 6 } do
+			part(folder, { Name = "BoothTable", Size = Vector3.new(4, 0.4, 2.4), CFrame = at(x, 2.6, -17), Color = WHITE })
+			part(folder, { Name = "TableLeg", Size = Vector3.new(0.4, 2.4, 0.4), CFrame = at(x, 1.2, -17), Color = STEEL })
+			for _, dz in { -2.2, 2.2 } do
+				part(folder, {
+					Name = "BoothSeat",
+					Size = Vector3.new(4, 1.6, 1.6),
+					CFrame = at(x, 0.8, -17 + dz),
+					Color = Color3.fromRGB(220, 50, 60),
+				})
+				part(folder, {
+					Name = "BoothBack",
+					Size = Vector3.new(4, 2.4, 0.5),
+					CFrame = at(x, 2.8, -17 + dz * 1.25),
+					Color = Color3.fromRGB(220, 50, 60),
+				})
+			end
+		end
+	end,
+	statue = function(folder, ctx)
+		local at = ctx.at
+		part(folder, {
+			Name = "Plinth",
+			Size = Vector3.new(4, 2, 4),
+			CFrame = at(19, 1, -16),
+			Color = Color3.fromRGB(200, 200, 205),
+			Material = Enum.Material.Marble,
+		})
+		-- a cod standing proudly on its tail
+		fish(folder, at(19, 6.5, -16) * CFrame.Angles(0, 0, math.rad(80)), 2, Color3.fromRGB(150, 160, 170), Enum.Material.Metal)
+	end,
+	lights = function(folder, ctx)
+		local w = ctx.info.halfWidth
+		local colours = { GOLD, Color3.fromRGB(255, 120, 160), Color3.fromRGB(120, 220, 255), WHITE }
+		local n = 14
+		for i = 0, n - 1 do
+			local x = -w + (2 * w) * (i + 0.5) / n
+			local sag = math.sin((i + 0.5) / n * math.pi) * 0.8
+			part(folder, {
+				Name = "Bulb",
+				shape = "Ball",
+				Size = Vector3.new(0.5, 0.5, 0.5),
+				CFrame = ctx.at(x, ctx.info.roofY - 0.8 - sag, 8),
+				Color = colours[(i % #colours) + 1],
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CastShadow = false,
+			})
+		end
+	end,
+	priya = function(folder, ctx)
+		person(folder, ctx, 7, 12.5, Color3.fromRGB(40, 40, 40), "Priya", 1)
+	end,
+	floor = function(folder, ctx)
+		for ix = 0, 3 do
+			for iz = 0, 6 do
+				part(folder, {
+					Name = "Tile",
+					Size = Vector3.new(2, 0.1, 2),
+					CFrame = ctx.at(-3 + ix * 2, 0.22, 10 + iz * 2),
+					Color = if (ix + iz) % 2 == 0 then Color3.fromRGB(30, 30, 30) else WHITE,
+					CanCollide = false,
+				})
+			end
+		end
+	end,
+	jukebox = function(folder, ctx)
+		local at = ctx.at
+		part(folder, {
+			Name = "Jukebox",
+			Size = Vector3.new(2.6, 4.5, 2),
+			CFrame = at(22, 2.25, -10),
+			Color = Color3.fromRGB(200, 60, 140),
+		})
+		local top = part(folder, {
+			Name = "JukeboxTop",
+			shape = "Cylinder",
+			Size = Vector3.new(2, 2.6, 2.6),
+			CFrame = at(22, 4.5, -10) * CFrame.Angles(0, math.pi / 2, 0),
+			Color = GOLD,
+			Material = Enum.Material.Neon,
+		})
+		local notes = Instance.new("Sparkles")
+		notes.SparkleColor = Color3.fromRGB(255, 150, 220)
+		notes.Parent = top
+	end,
+	megafryer = function(folder, ctx)
+		fryer(folder, ctx, -20, -16.5, 1.6, Color3.fromRGB(40, 40, 50), true)
+	end,
+	display = function(folder, ctx)
+		local at = ctx.at
+		part(folder, { Name = "Cabinet", Size = Vector3.new(3.6, 3, 1.6), CFrame = at(10.5, 1.5, 8.6), Color = STEEL })
+		part(folder, {
+			Name = "Glass",
+			Size = Vector3.new(3.6, 1.4, 1.6),
+			CFrame = at(10.5, 3.7, 8.6),
+			Color = Color3.fromRGB(200, 240, 255),
+			Material = Enum.Material.Glass,
+			Transparency = 0.5,
+		})
+		fish(folder, at(10.5, 3.4, 8.6), 0.6, Color3.fromRGB(230, 160, 60))
+	end,
+	goldsign = function(folder, ctx)
+		roofSign(folder, ctx, "COD ALMIGHTY", 8.5, 16, 3.6, Color3.fromRGB(40, 30, 10), GOLD)
+		fish(folder, ctx.at(0, ctx.info.roofY + 12.4, 6.8), 1.6, GOLD, Enum.Material.Neon)
 	end,
 }
 
 local UpgradeVisuals = {}
 
-local CRATE_SPOTS = {
-	{ -18, -6 },
-	{ -18, -12 },
-	{ 18, -12 },
-	{ -6, -2 },
-	{ 6, -2 },
-}
+-- True if an upgrade has its own look (otherwise it gets a labelled crate).
+function UpgradeVisuals.has(id: string): boolean
+	return builders[id] ~= nil
+end
 
 -- Build the look for one upgrade inside its own folder.
-function UpgradeVisuals.build(parent: Instance, plotCF: CFrame, id: string, name: string, index: number): Folder
+function UpgradeVisuals.build(parent: Instance, ctx: Ctx, id: string, name: string): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = id
-	local function at(x: number, y: number, z: number): CFrame
-		return plotCF * CFrame.new(x, y, z)
-	end
 	local builder = builders[id]
 	if builder then
-		builder(folder, at)
+		builder(folder, ctx)
 	else
-		local spot = CRATE_SPOTS[(index % #CRATE_SPOTS) + 1]
-		local crate = Build.part(folder, {
+		local crate = part(folder, {
 			Name = "Crate",
 			Size = Vector3.new(3, 3, 3),
-			CFrame = at(spot[1], 1.5, spot[2]),
+			CFrame = ctx.at(-20, 1.5, 14),
 			Color = Color3.fromRGB(200, 150, 90),
 			Material = Enum.Material.WoodPlanks,
 		})
@@ -1747,7 +2790,7 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -1960,15 +3003,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="18">
+  <Item class="StarterPlayer" referent="21">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="19">
+    <Item class="StarterPlayerScripts" referent="22">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="20">
+      <Item class="LocalScript" referent="23">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -1986,6 +3029,7 @@ local Hud = require(script.Hud)
 
 local hud = Hud.create(player:WaitForChild("PlayerGui") :: PlayerGui)
 require(script.TestMenu).start(hud.gui)
+require(script.Dialogs).start(hud.gui)
 
 local function update()
 	local cash = player:GetAttribute("Cash")
@@ -2030,7 +3074,152 @@ notify.OnClientEvent:Connect(function(kind: unknown, text: unknown)
 end)
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="21">
+        <Item class="ModuleScript" referent="24">
+          <Properties>
+            <string name="Name">Dialogs</string>
+            <string name="Source"><![CDATA[--!strict
+-- The "are you sure?" box for opening a new branch, and the red banner shown
+-- when this visit can't be saved. Big buttons for thumbs.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Dialogs = {}
+
+local FONT = Enum.Font.FredokaOne
+
+local function corner(parent: Instance, px: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, px)
+	c.Parent = parent
+end
+
+local function label(parent: Instance, text: string, size: UDim2, pos: UDim2, colour: Color3): TextLabel
+	local t = Instance.new("TextLabel")
+	t.Size = size
+	t.Position = pos
+	t.BackgroundTransparency = 1
+	t.Font = FONT
+	t.TextScaled = true
+	t.TextWrapped = true
+	t.TextColor3 = colour
+	t.Text = text
+	t.Parent = parent
+	return t
+end
+
+local function button(parent: Instance, text: string, colour: Color3, pos: UDim2): TextButton
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0.44, 0, 0, 60)
+	b.AnchorPoint = Vector2.new(0, 1)
+	b.Position = pos
+	b.BackgroundColor3 = colour
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = FONT
+	b.TextScaled = true
+	b.Text = text
+	corner(b, 14)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 10)
+	pad.PaddingBottom = UDim.new(0, 10)
+	pad.Parent = b
+	b.Parent = parent
+	return b
+end
+
+function Dialogs.start(gui: ScreenGui)
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local prompt = remotes:WaitForChild("BranchPrompt") :: RemoteEvent
+	local openBranch = remotes:WaitForChild("OpenBranch") :: RemoteEvent
+	local saveStatus = remotes:WaitForChild("SaveStatus") :: RemoteEvent
+
+	-- New branch confirmation -------------------------------------------------
+	local box = Instance.new("Frame")
+	box.Name = "BranchConfirm"
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.Size = UDim2.new(0.8, 0, 0, 300)
+	box.BackgroundColor3 = Color3.fromRGB(255, 250, 235)
+	box.Visible = false
+	box.ZIndex = 10
+	box.Parent = gui
+	corner(box, 20)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 4
+	stroke.Color = Color3.fromRGB(255, 200, 40)
+	stroke.Parent = box
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(480, 300)
+	limit.Parent = box
+	local pad = Instance.new("UIPadding")
+	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+		(pad :: any)[side] = UDim.new(0, 16)
+	end
+	pad.Parent = box
+
+	label(box, "Open a New Branch?", UDim2.new(1, 0, 0, 44), UDim2.new(), Color3.fromRGB(200, 120, 0))
+	local body = label(
+		box,
+		"",
+		UDim2.new(1, 0, 0, 120),
+		UDim2.new(0, 0, 0, 52),
+		Color3.fromRGB(50, 50, 60)
+	)
+	local yes = button(box, "Yes, open it!", Color3.fromRGB(70, 180, 90), UDim2.new(0, 0, 1, 0))
+	local no = button(box, "Not yet", Color3.fromRGB(110, 110, 130), UDim2.new(0.56, 0, 1, 0))
+
+	local function answer(ok: boolean)
+		box.Visible = false
+		openBranch:FireServer(ok)
+	end
+	yes.Activated:Connect(function()
+		answer(true)
+	end)
+	no.Activated:Connect(function()
+		answer(false)
+	end)
+	prompt.OnClientEvent:Connect(function(bonus: unknown)
+		if type(bonus) ~= "number" then
+			return
+		end
+		body.Text = "You'll start again with a rusty van and £15, and lose your upgrades. "
+			.. "But you'll earn +"
+			.. math.floor(bonus)
+			.. "% on everything, for good."
+		box.Visible = true
+	end)
+
+	-- Save problem banner (stays until they leave) ------------------------------
+	local banner = Instance.new("TextLabel")
+	banner.Name = "SaveBanner"
+	banner.AnchorPoint = Vector2.new(0.5, 1)
+	banner.Position = UDim2.new(0.5, 0, 1, -12)
+	banner.Size = UDim2.new(0.5, 0, 0, 70) -- clear of the thumbstick and jump button
+	banner.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+	banner.TextColor3 = Color3.new(1, 1, 1)
+	banner.Font = FONT
+	banner.TextScaled = true
+	banner.TextWrapped = true
+	banner.Visible = false
+	banner.Parent = gui
+	corner(banner, 12)
+	local bpad = Instance.new("UIPadding")
+	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+		(bpad :: any)[side] = UDim.new(0, 6)
+	end
+	bpad.Parent = banner
+	saveStatus.OnClientEvent:Connect(function(message: unknown)
+		if type(message) == "string" then
+			banner.Text = "⚠ " .. message
+			banner.Visible = true
+		end
+	end)
+end
+
+return Dialogs
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="25">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -2188,7 +3377,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="22">
+        <Item class="ModuleScript" referent="26">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
@@ -2242,6 +3431,11 @@ function TestMenu.start(gui: ScreenGui)
 	local localErrors: { string } = {}
 	LogService.MessageOut:Connect(function(message, messageType)
 		if messageType == Enum.MessageType.MessageError then
+			for _, ignored in Config.IgnoredErrors do
+				if string.find(message, ignored, 1, true) then
+					return
+				end
+			end
 			table.insert(localErrors, DateTime.now():FormatUniversalTime("HH:mm:ss", "en-gb") .. " DEVICE ERROR: " .. message)
 			while #localErrors > Config.TestMenu.MaxErrors do
 				table.remove(localErrors, 1)
@@ -2305,6 +3499,24 @@ function TestMenu.start(gui: ScreenGui)
 		end)
 		order += 1
 	end
+	local resetButton = button(list, "Reset my save", Color3.fromRGB(230, 140, 40), order)
+	order += 1
+	local armed = false
+	resetButton.Activated:Connect(function()
+		if not armed then
+			-- first tap only asks; a second tap within 4 seconds does it
+			armed = true
+			resetButton.Text = "Tap again to wipe EVERYTHING"
+			task.delay(4, function()
+				armed = false
+				resetButton.Text = "Reset my save"
+			end)
+			return
+		end
+		armed = false
+		resetButton.Text = "Reset my save"
+		action:FireServer("resetSave", "confirmed")
+	end)
 	local errorsButton = button(list, "Show recent errors", Color3.fromRGB(225, 80, 70), order)
 	order += 1
 	local close = button(list, "Close", Color3.fromRGB(90, 90, 110), order)
@@ -2369,7 +3581,7 @@ return TestMenu
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="23">
+  <Item class="Workspace" referent="27">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

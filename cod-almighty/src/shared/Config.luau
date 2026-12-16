@@ -111,17 +111,42 @@ Config.Upgrades = {
 	{ id = "goldsign", name = "Golden Fish Sign", stage = "Shop", kind = "sign", cost = 936000, income = 260 },
 } :: { Upgrade }
 
--- Milestone switch: only stages listed here get buttons in this build.
-Config.EnabledStages = { Van = true } :: { [string]: boolean }
+-- Stages switched on in this build.
+Config.EnabledStages = { Van = true, Kiosk = true, Shop = true } :: { [string]: boolean }
+
+-- New branches -------------------------------------------------------------
+-- Unlocks once every Shop upgrade is bought. Resets cash and upgrades and
+-- adds Config.Economy.BranchBonus earnings for good.
+Config.Branch = {
+	Enabled = true,
+	ButtonName = "Open a New Branch",
+}
+
+-- Saving --------------------------------------------------------------------
+Config.Save = {
+	StoreName = "CodAlmighty_PlayerData_v1", -- changing this starts everyone afresh
+	DataVersion = 1, -- bump when the save layout changes, and add a migration
+	AutosaveSeconds = 60,
+	LockExpirySeconds = 240, -- a crashed server's lock is ignored after this
+	LoadAttempts = 7, -- tries while another server still holds the lock
+	LockRetrySeconds = 5,
+	ErrorRetries = 3, -- tries when Roblox's data stores have an error
+	ErrorRetrySeconds = 2,
+}
 
 -- Owner-only test menu. The server checks every request.
 -- The game's owner always gets it; add other tester UserIds here.
 Config.TestMenu = {
 	Enabled = true,
 	ExtraUserIds = {} :: { number },
-	CashAmounts = { 1000, 100000 },
+	CashAmounts = { 1000, 100000, 1000000 },
 	MaxErrors = 30, -- how many recent errors to keep
 	RequestsPerMinute = 30,
+}
+
+-- Messages the error list ignores (Roblox noise, not our game)
+Config.IgnoredErrors = {
+	"SurfaceAppearance", -- avatar textures that fail to load on some devices
 }
 
 -- Sounds and images: 0 means "not set yet", and the game stays silent / plain.

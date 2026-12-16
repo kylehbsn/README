@@ -26,6 +26,15 @@ Remotes.TestAction = event("TestAction")
 -- Server -> client: TestErrors(lines) for the test menu.
 Remotes.TestErrors = event("TestErrors")
 
+-- Server -> client: BranchPrompt(bonusPercent) asks "are you sure?".
+Remotes.BranchPrompt = event("BranchPrompt")
+
+-- Client -> server: OpenBranch(yes: boolean). Checked again on the server.
+Remotes.OpenBranch = event("OpenBranch")
+
+-- Server -> client: SaveStatus(message) when this visit can't be saved.
+Remotes.SaveStatus = event("SaveStatus")
+
 folder.Parent = ReplicatedStorage
 
 return Remotes

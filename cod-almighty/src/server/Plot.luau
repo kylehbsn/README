@@ -11,6 +11,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local Build = require(script.Parent.Build)
 local World = require(script.Parent.World)
 local UpgradeVisuals = require(script.Parent.UpgradeVisuals)
+local Buildings = require(script.Parent.Buildings)
 
 local Plot = {}
 Plot.__index = Plot
@@ -23,6 +24,8 @@ export type Plot = typeof(setmetatable(
 		owner: Player?,
 		upgradesFolder: Folder,
 		built: { [string]: Folder },
+		building: Folder?,
+		builtStage: string?,
 		slots: { BasePart },
 		slotLabels: { TextLabel },
 		tillPad: BasePart,
@@ -55,71 +58,6 @@ local function playerFromHit(hit: BasePart): Player?
 	return Players:GetPlayerFromCharacter(character)
 end
 
-local function buildVan(self: Plot, parent: Instance)
-	local cream = Build.rgb(Config.Colours.VanCream)
-	local rust = Build.rgb(Config.Colours.VanRust)
-	local function at(x, y, z)
-		return self:at(x, y, z)
-	end
-	Build.part(parent, { Name = "VanBody", Size = Vector3.new(14, 7, 7), CFrame = at(0, 4.5, 4), Color = cream })
-	Build.part(parent, {
-		Name = "VanRoof",
-		Size = Vector3.new(14.4, 0.5, 7.4),
-		CFrame = at(0, 8.25, 4),
-		Color = Color3.fromRGB(120, 200, 220),
-	})
-	Build.part(parent, {
-		Name = "VanCab",
-		Size = Vector3.new(3, 5, 6.6),
-		CFrame = at(8.5, 3.5, 4),
-		Color = Color3.fromRGB(120, 200, 220),
-	})
-	Build.part(parent, {
-		Name = "Windscreen",
-		Size = Vector3.new(0.2, 2, 5.6),
-		CFrame = at(10.05, 4.5, 4),
-		Color = Color3.fromRGB(170, 220, 255),
-		Material = Enum.Material.Glass,
-		Transparency = 0.3,
-	})
-	for _, w in { { -4.5, 0.4 }, { -4.5, 7.6 }, { 7.5, 0.4 }, { 7.5, 7.6 } } do
-		Build.part(parent, {
-			Name = "Wheel",
-			shape = "Cylinder",
-			Size = Vector3.new(0.8, 2.2, 2.2),
-			CFrame = at(w[1], 1.1, w[2]) * CFrame.Angles(0, math.pi / 2, 0),
-			Color = Color3.fromRGB(40, 40, 40),
-		})
-	end
-	-- rust patches, because it has seen things
-	for _, r in { { -5.5, 2.2, 1.2 }, { 5, 6.8, 0.8 }, { -2, 1.6, 0.9 }, { 4.5, 2, 1.3 } } do
-		Build.part(parent, {
-			Name = "Rust",
-			Size = Vector3.new(r[3] * 1.6, r[3], 0.1),
-			CFrame = at(r[1], r[2], 7.55),
-			Color = rust,
-		})
-	end
-	Build.part(parent, {
-		Name = "Hatch",
-		Size = Vector3.new(8, 3.5, 0.1),
-		CFrame = at(0, 5, 7.55),
-		Color = Color3.fromRGB(60, 45, 40),
-	})
-	Build.part(parent, {
-		Name = "Awning",
-		Size = Vector3.new(9, 0.3, 2.4),
-		CFrame = at(0, 7.2, 8.6) * CFrame.Angles(math.rad(-15), 0, 0),
-		Color = Color3.fromRGB(230, 70, 70),
-	})
-	Build.part(parent, {
-		Name = "Counter",
-		Size = Vector3.new(8, 0.3, 2),
-		CFrame = at(0, 3.9, 8.5),
-		Color = Color3.fromRGB(170, 120, 70),
-	})
-end
-
 function Plot.new(index: number): Plot
 	local cf = World.plotCFrame(index)
 	local model = Instance.new("Model")
@@ -142,7 +80,6 @@ function Plot.new(index: number): Plot
 		Color = Build.rgb(Config.Colours.Plot),
 		Material = Enum.Material.Grass,
 	})
-	buildVan(self, model)
 
 	-- A-board menu
 	local menu = Build.part(model, {
@@ -257,6 +194,7 @@ function Plot.new(index: number): Plot
 	upgrades.Name = "Upgrades"
 	upgrades.Parent = model
 	self.upgradesFolder = upgrades
+	self:setStage("Van")
 
 	model.Parent = workspace
 	return self
@@ -304,17 +242,54 @@ function Plot.release(self: Plot)
 	end
 	self.tillLabel.Text = "Till: £0"
 	self.menuLabel.Text = "MENU\nChips"
+	self:setStage("Van")
+end
+
+-- Swap the main building. All upgrade props are rebuilt to fit it.
+function Plot.setStage(self: Plot, stage: string)
+	if self.builtStage == stage then
+		return
+	end
+	if self.building then
+		self.building:Destroy()
+	end
+	for id, folder in self.built do
+		folder:Destroy()
+		self.built[id] = nil
+	end
+	self.building = Buildings.build(self.model, function(x, y, z)
+		return self:at(x, y, z)
+	end, stage)
+	self.builtStage = stage
+end
+
+function Plot.ctx(self: Plot): UpgradeVisuals.Ctx
+	return {
+		at = function(x, y, z)
+			return self:at(x, y, z)
+		end,
+		info = Buildings.Info[self.builtStage or "Van"],
+	}
 end
 
 -- Returns the ids that were newly built (so the caller can celebrate).
 function Plot.refresh(self: Plot, state: Economy.State): { string }
 	local fresh = {}
+	self:setStage(Economy.currentStage(state))
+	-- forget props for things no longer owned (after a new branch)
+	for id, folder in self.built do
+		if not state.owned[id] then
+			folder:Destroy()
+			self.built[id] = nil
+		end
+	end
 	-- props for owned upgrades
 	local menu = { "MENU", "Chips" }
-	for i, u in Config.Upgrades do
+	local ctx = self:ctx()
+	for _, u in Config.Upgrades do
 		if state.owned[u.id] then
 			if not self.built[u.id] then
-				self.built[u.id] = UpgradeVisuals.build(self.upgradesFolder, self.cf, u.id, u.name, i)
+				self.built[u.id] = UpgradeVisuals.build(self.upgradesFolder, ctx, u.id, u.name)
 				table.insert(fresh, u.id)
 			end
 			if u.kind == "menu" then
@@ -328,13 +303,25 @@ function Plot.refresh(self: Plot, state: Economy.State): { string }
 	return fresh
 end
 
+Plot.BRANCH_ID = "__branch"
+
 function Plot.refreshButtons(self: Plot, state: Economy.State)
 	local available = Economy.available(state)
+	local branch = Economy.canOpenBranch(state)
 	for i, slot in self.slots do
 		local u = available[i]
 		local label = self.slotLabels[i]
 		local gui = label.Parent :: BillboardGui
-		if u then
+		if branch and i == 2 then
+			-- the middle button becomes the new-branch button
+			local bonus = math.floor((state.branches + 1) * Config.Economy.BranchBonus * 100 + 0.5)
+			slot:SetAttribute("UpgradeId", Plot.BRANCH_ID)
+			slot.Transparency = 0.1
+			slot.CanTouch = true
+			slot.Color = Color3.fromRGB(255, 200, 40)
+			label.Text = Config.Branch.ButtonName .. "\nEarn +" .. bonus .. "% for good"
+			gui.Enabled = true
+		elseif u then
 			local canAfford = state.cash >= u.cost
 			slot:SetAttribute("UpgradeId", u.id)
 			slot.Transparency = 0.15

@@ -38,3 +38,5 @@ globals:
     any: true
   DateTime:
     any: true
+  warn:
+    any: true

@@ -12,6 +12,11 @@ local ErrorLog = {}
 local entries: { string } = {}
 
 local function add(kind: string, message: string)
+	for _, ignored in Config.IgnoredErrors do
+		if string.find(message, ignored, 1, true) then
+			return
+		end
+	end
 	local line = DateTime.now():FormatUniversalTime("HH:mm:ss", "en-gb") .. " " .. kind .. ": " .. message
 	table.insert(entries, line)
 	while #entries > Config.TestMenu.MaxErrors do

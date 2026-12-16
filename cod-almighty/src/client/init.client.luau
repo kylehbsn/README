@@ -13,6 +13,7 @@ local Hud = require(script.Hud)
 
 local hud = Hud.create(player:WaitForChild("PlayerGui") :: PlayerGui)
 require(script.TestMenu).start(hud.gui)
+require(script.Dialogs).start(hud.gui)
 
 local function update()
 	local cash = player:GetAttribute("Cash")

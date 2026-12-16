@@ -1,0 +1,201 @@
+--!strict
+-- The main building for each stage: rusty Van -> Kiosk -> proper Shop.
+-- All three share the same front line (z = 7.5) and serving counter spot,
+-- so the queue, till and buttons never move. Plot space: +Z faces the sea.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
+local Build = require(script.Parent.Build)
+
+export type At = (x: number, y: number, z: number) -> CFrame
+
+-- Where things attach for each stage (used by upgrade props).
+export type Info = {
+	roofY: number, -- top of the roof
+	halfWidth: number, -- half the width of the front
+	frontZ: number, -- the front face
+}
+
+local Buildings = {}
+
+Buildings.Info = {
+	Van = { roofY = 8.5, halfWidth = 7, frontZ = 7.5 },
+	Kiosk = { roofY = 10, halfWidth = 10, frontZ = 7.5 },
+	Shop = { roofY = 15.5, halfWidth = 12, frontZ = 7.5 },
+} :: { [string]: Info }
+
+local WHITE = Color3.new(1, 1, 1)
+
+local function stripes(folder: Instance, at: At, width: number, y: number, z: number, a: Color3, b: Color3)
+	local n = math.floor(width / 2)
+	local w = width / n
+	for i = 0, n - 1 do
+		Build.part(folder, {
+			Name = "Awning",
+			Size = Vector3.new(w, 0.3, 2.6),
+			CFrame = at(-width / 2 + w * (i + 0.5), y, z) * CFrame.Angles(math.rad(-18), 0, 0),
+			Color = if i % 2 == 0 then a else b,
+			CanCollide = false,
+		})
+	end
+end
+
+local function counter(folder: Instance, at: At, width: number)
+	Build.part(folder, {
+		Name = "Counter",
+		Size = Vector3.new(width, 0.3, 2),
+		CFrame = at(0, 3.9, 8.5),
+		Color = Color3.fromRGB(170, 120, 70),
+	})
+end
+
+local function van(folder: Instance, at: At)
+	local cream = Build.rgb(Config.Colours.VanCream)
+	local rust = Build.rgb(Config.Colours.VanRust)
+	local teal = Color3.fromRGB(120, 200, 220)
+	Build.part(folder, { Name = "VanBody", Size = Vector3.new(14, 7, 7), CFrame = at(0, 4.5, 4), Color = cream })
+	Build.part(folder, { Name = "VanRoof", Size = Vector3.new(14.4, 0.5, 7.4), CFrame = at(0, 8.25, 4), Color = teal })
+	Build.part(folder, { Name = "VanCab", Size = Vector3.new(3, 5, 6.6), CFrame = at(8.5, 3.5, 4), Color = teal })
+	Build.part(folder, {
+		Name = "Windscreen",
+		Size = Vector3.new(0.2, 2, 5.6),
+		CFrame = at(10.05, 4.5, 4),
+		Color = Color3.fromRGB(170, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.3,
+	})
+	for _, w in { { -4.5, 0.4 }, { -4.5, 7.6 }, { 7.5, 0.4 }, { 7.5, 7.6 } } do
+		Build.part(folder, {
+			Name = "Wheel",
+			shape = "Cylinder",
+			Size = Vector3.new(0.8, 2.2, 2.2),
+			CFrame = at(w[1], 1.1, w[2]) * CFrame.Angles(0, math.pi / 2, 0),
+			Color = Color3.fromRGB(40, 40, 40),
+		})
+	end
+	-- rust patches, because it has seen things
+	for _, r in { { -5.5, 2.2, 1.2 }, { 5, 6.8, 0.8 }, { -2, 1.6, 0.9 }, { 4.5, 2, 1.3 } } do
+		Build.part(folder, {
+			Name = "Rust",
+			Size = Vector3.new(r[3] * 1.6, r[3], 0.1),
+			CFrame = at(r[1], r[2], 7.55),
+			Color = rust,
+		})
+	end
+	Build.part(folder, {
+		Name = "Hatch",
+		Size = Vector3.new(8, 3.5, 0.1),
+		CFrame = at(0, 5, 7.55),
+		Color = Color3.fromRGB(60, 45, 40),
+	})
+	Build.part(folder, {
+		Name = "Awning",
+		Size = Vector3.new(9, 0.3, 2.4),
+		CFrame = at(0, 7.2, 8.6) * CFrame.Angles(math.rad(-15), 0, 0),
+		Color = Color3.fromRGB(230, 70, 70),
+		CanCollide = false,
+	})
+	counter(folder, at, 8)
+end
+
+local function kiosk(folder: Instance, at: At)
+	local blue = Color3.fromRGB(70, 150, 230)
+	-- body: 20 wide, 10 deep, 9.5 tall, front at z = 7.5
+	Build.part(folder, { Name = "Body", Size = Vector3.new(20, 9.5, 10), CFrame = at(0, 4.75, 2.5), Color = WHITE })
+	Build.part(folder, { Name = "Base", Size = Vector3.new(20.4, 1.5, 10.4), CFrame = at(0, 0.75, 2.5), Color = blue })
+	Build.part(folder, { Name = "Roof", Size = Vector3.new(21, 0.5, 11), CFrame = at(0, 9.75, 2.5), Color = blue })
+	-- corner posts
+	for _, x in { -10, 10 } do
+		Build.part(folder, { Name = "Post", Size = Vector3.new(0.8, 9.5, 0.8), CFrame = at(x, 4.75, 7.5), Color = blue })
+	end
+	Build.part(folder, {
+		Name = "Hatch",
+		Size = Vector3.new(14, 3.8, 0.1),
+		CFrame = at(0, 5.3, 7.55),
+		Color = Color3.fromRGB(60, 45, 40),
+	})
+	stripes(folder, at, 16, 7.9, 8.8, Color3.fromRGB(230, 70, 70), WHITE)
+	-- side window
+	Build.part(folder, {
+		Name = "SideWindow",
+		Size = Vector3.new(0.1, 3, 5),
+		CFrame = at(10.05, 5.5, 2.5),
+		Color = Color3.fromRGB(170, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.3,
+	})
+	counter(folder, at, 14)
+end
+
+local function shop(folder: Instance, at: At)
+	local brick = Color3.fromRGB(190, 85, 70)
+	local cream = Color3.fromRGB(250, 240, 215)
+	local navy = Color3.fromRGB(30, 60, 120)
+	local glass = Color3.fromRGB(170, 220, 255)
+	-- body: 24 wide, 11.5 deep, 15 tall, front at z = 7.5
+	Build.part(folder, {
+		Name = "Body",
+		Size = Vector3.new(24, 15, 11.5),
+		CFrame = at(0, 7.5, 1.75),
+		Color = brick,
+		Material = Enum.Material.Brick,
+	})
+	Build.part(folder, { Name = "Parapet", Size = Vector3.new(25, 1, 12.5), CFrame = at(0, 15, 1.75), Color = cream })
+	-- shopfront panel
+	Build.part(folder, { Name = "Shopfront", Size = Vector3.new(24, 7.5, 0.3), CFrame = at(0, 3.75, 7.6), Color = navy })
+	Build.part(folder, {
+		Name = "Hatch",
+		Size = Vector3.new(10, 3.8, 0.1),
+		CFrame = at(0, 5.3, 7.8),
+		Color = Color3.fromRGB(60, 45, 40),
+	})
+	for _, x in { -8.5, 8.5 } do
+		Build.part(folder, {
+			Name = "Window",
+			Size = Vector3.new(5, 4.5, 0.1),
+			CFrame = at(x, 4.2, 7.8),
+			Color = glass,
+			Material = Enum.Material.Glass,
+			Transparency = 0.25,
+		})
+	end
+	-- upstairs windows with white frames
+	for _, x in { -7, 0, 7 } do
+		Build.part(folder, { Name = "Frame", Size = Vector3.new(3.4, 3.4, 0.2), CFrame = at(x, 11, 7.55), Color = cream })
+		Build.part(folder, {
+			Name = "UpWindow",
+			Size = Vector3.new(2.8, 2.8, 0.1),
+			CFrame = at(x, 11, 7.7),
+			Color = glass,
+			Material = Enum.Material.Glass,
+			Transparency = 0.2,
+		})
+	end
+	stripes(folder, at, 24, 8, 8.9, navy, WHITE)
+	-- chimney with a puff of smoke
+	Build.part(folder, { Name = "Chimney", Size = Vector3.new(2, 4, 2), CFrame = at(-8, 17, -1), Color = brick })
+	local smoke = Instance.new("Smoke")
+	smoke.Size = 2
+	smoke.RiseVelocity = 3
+	smoke.Opacity = 0.15
+	smoke.Color = Color3.fromRGB(230, 230, 230)
+	smoke.Parent = folder:FindFirstChild("Chimney")
+	counter(folder, at, 16)
+end
+
+local builders: { [string]: (Instance, At) -> () } = {
+	Van = van,
+	Kiosk = kiosk,
+	Shop = shop,
+}
+
+function Buildings.build(parent: Instance, at: At, stage: string): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = "Building_" .. stage
+	local builder = builders[stage] or van
+	builder(folder, at)
+	folder.Parent = parent
+	return folder
+end
+
+return Buildings

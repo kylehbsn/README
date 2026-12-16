@@ -49,6 +49,11 @@ function TestMenu.start(gui: ScreenGui)
 	local localErrors: { string } = {}
 	LogService.MessageOut:Connect(function(message, messageType)
 		if messageType == Enum.MessageType.MessageError then
+			for _, ignored in Config.IgnoredErrors do
+				if string.find(message, ignored, 1, true) then
+					return
+				end
+			end
 			table.insert(localErrors, DateTime.now():FormatUniversalTime("HH:mm:ss", "en-gb") .. " DEVICE ERROR: " .. message)
 			while #localErrors > Config.TestMenu.MaxErrors do
 				table.remove(localErrors, 1)
@@ -112,6 +117,24 @@ function TestMenu.start(gui: ScreenGui)
 		end)
 		order += 1
 	end
+	local resetButton = button(list, "Reset my save", Color3.fromRGB(230, 140, 40), order)
+	order += 1
+	local armed = false
+	resetButton.Activated:Connect(function()
+		if not armed then
+			-- first tap only asks; a second tap within 4 seconds does it
+			armed = true
+			resetButton.Text = "Tap again to wipe EVERYTHING"
+			task.delay(4, function()
+				armed = false
+				resetButton.Text = "Reset my save"
+			end)
+			return
+		end
+		armed = false
+		resetButton.Text = "Reset my save"
+		action:FireServer("resetSave", "confirmed")
+	end)
 	local errorsButton = button(list, "Show recent errors", Color3.fromRGB(225, 80, 70), order)
 	order += 1
 	local close = button(list, "Close", Color3.fromRGB(90, 90, 110), order)

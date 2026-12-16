@@ -1,5 +1,5 @@
 --!strict
--- Glues players, plots, customers and the economy together.
+-- Glues players, plots, customers, saving and the economy together.
 -- The server decides everything: the client only shows what it is told.
 
 local Players = game:GetService("Players")
@@ -13,6 +13,8 @@ local Customers = require(script.Parent.Customers)
 local Remotes = require(script.Parent.Remotes)
 local TestMenu = require(script.Parent.TestMenu)
 local ErrorLog = require(script.Parent.ErrorLog)
+local Saves = require(script.Parent.Saves)
+local RateLimit = require(script.Parent.RateLimit)
 
 type Session = {
 	player: Player,
@@ -21,6 +23,7 @@ type Session = {
 	queue: Customers.Queue?,
 	lastPay: number,
 	lastTooDear: number,
+	branchOffered: boolean,
 	connections: { RBXScriptConnection },
 }
 
@@ -28,6 +31,14 @@ local Tycoon = {}
 
 local plots: { Plot.Plot } = {}
 local sessions: { [Player]: Session } = {}
+
+local SAVE_MESSAGES = {
+	locked = "Your chippy is still open on another server. Your progress is safe, but this visit WON'T be saved. Please leave and rejoin in a minute or two.",
+	error = "Roblox couldn't load your save just now. Your old progress is safe, but this visit WON'T be saved. Please rejoin later.",
+	corrupt = "Your save looks damaged, so we haven't touched it. This visit WON'T be saved. Please tell the game owner.",
+	newer = "Your save is from a newer version of the game. This visit WON'T be saved. Please rejoin to get the latest version.",
+	["lost-lock"] = "Your chippy was opened on another server, so this one has stopped saving. Please rejoin.",
+}
 
 local function notify(player: Player, kind: string, text: string)
 	Remotes.Notify:FireClient(player, kind, text)
@@ -39,6 +50,8 @@ local function publish(s: Session)
 	p:SetAttribute("Till", math.floor(s.state.till))
 	p:SetAttribute("Income", Economy.incomePerSecond(s.state))
 	p:SetAttribute("Stage", Economy.currentStage(s.state))
+	p:SetAttribute("Branches", s.state.branches)
+	p:SetAttribute("TotalEarned", math.floor(s.state.totalEarned))
 end
 
 local function freePlot(): Plot.Plot?
@@ -55,16 +68,28 @@ local function onButton(player: Player, id: string)
 	if not s then
 		return
 	end
+	if id == Plot.BRANCH_ID then
+		if Economy.canOpenBranch(s.state) and not s.branchOffered then
+			s.branchOffered = true
+			local next = s.state.branches + 1
+			Remotes.BranchPrompt:FireClient(player, math.floor(next * Config.Economy.BranchBonus * 100 + 0.5))
+		end
+		return
+	end
 	local ok, reason = Economy.buy(s.state, id)
 	if ok then
 		local u = Economy.getUpgrade(id)
 		s.plot:refresh(s.state)
 		publish(s)
 		if u then
-			notify(player, "buy", "Bought " .. u.name .. "!")
-			if u.kind == "stage" and u.unlocks and not Config.EnabledStages[u.unlocks] then
-				notify(player, "info", "The " .. u.unlocks .. " arrives in the next update. Champion!")
+			if u.kind == "stage" and u.unlocks then
+				notify(player, "buy", "Welcome to your new " .. u.unlocks .. "! Get frying!")
+			else
+				notify(player, "buy", "Bought " .. u.name .. "!")
 			end
+		end
+		if Economy.canOpenBranch(s.state) then
+			notify(player, "info", "Shop complete! Step on the gold button to open a new branch.")
 		end
 	elseif reason == "cash" then
 		local now = os.clock()
@@ -89,6 +114,27 @@ local function onTill(player: Player)
 	end
 end
 
+local branchLimit = RateLimit.new(3, 10)
+
+-- The player said yes in the confirmation box. Check everything again.
+local function onOpenBranch(player: Player, confirmed: unknown)
+	local s = sessions[player]
+	if not s or not branchLimit(player) then
+		return
+	end
+	s.branchOffered = false
+	if confirmed ~= true then
+		return
+	end
+	if not Economy.openBranch(s.state) then
+		return
+	end
+	s.plot:refresh(s.state)
+	publish(s)
+	notify(player, "buy", "New branch open! You now earn +" .. math.floor(Economy.multiplier(s.state) * 100 - 100 + 0.5) .. "% for good.")
+	task.spawn(Saves.save, player, false) -- a big moment: save straight away
+end
+
 local function placeCharacter(plot: Plot.Plot, character: Model)
 	task.spawn(function()
 		local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -100,13 +146,24 @@ local function placeCharacter(plot: Plot.Plot, character: Model)
 end
 
 local function onPlayerAdded(player: Player)
+	notify(player, "info", "Opening your chippy...")
+	local loaded, reason = Saves.load(player)
+	if not player.Parent then
+		return -- left while loading
+	end
+	local state: Economy.State
+	if loaded then
+		state = loaded
+	else
+		state = Economy.newState()
+		Remotes.SaveStatus:FireClient(player, SAVE_MESSAGES[reason or "error"] or SAVE_MESSAGES.error)
+	end
 	local plot = freePlot()
 	if not plot then
 		notify(player, "warn", "All the chippies are taken! Try another server.")
 		return
 	end
 	plot:assign(player)
-	local state = Economy.newState()
 
 	local s: Session = {
 		player = player,
@@ -115,6 +172,7 @@ local function onPlayerAdded(player: Player)
 		queue = nil,
 		lastPay = os.clock(),
 		lastTooDear = 0,
+		branchOffered = false,
 		connections = {},
 	}
 	sessions[player] = s
@@ -154,7 +212,11 @@ local function onPlayerAdded(player: Player)
 
 	plot:refresh(state)
 	publish(s)
-	notify(player, "info", "Welcome to Cod Almighty! Step on the green button to buy your first fryer.")
+	if state.stats.upgradesBought == 0 and state.branches == 0 then
+		notify(player, "info", "Welcome to Cod Almighty! Step on the green button to buy your first fryer.")
+	else
+		notify(player, "info", "Welcome back! Your chippy missed you.")
+	end
 end
 
 local function onPlayerRemoving(player: Player)
@@ -176,6 +238,7 @@ local function tick(dt: number)
 	local now = os.clock()
 	for _, s in sessions do
 		Economy.cook(s.state, dt)
+		s.state.stats.playSeconds += dt
 		if now - s.lastPay > Config.Economy.MaxUnpaidSeconds then
 			Economy.customerPays(s.state)
 			s.lastPay = now
@@ -201,9 +264,30 @@ local function giveCash(player: Player, amount: number): boolean
 	return true
 end
 
+-- Test menu: wipe this player's save and start again from scratch.
+local function resetSave(player: Player): boolean
+	local s = sessions[player]
+	if not s then
+		return false
+	end
+	local fresh = Economy.newState()
+	fresh.settings = s.state.settings
+	s.state = fresh
+	s.plot:refresh(fresh)
+	publish(s)
+	if Saves.isSaving(player) then
+		return Saves.replaceState(player, fresh)
+	end
+	return true
+end
+
 function Tycoon.start()
 	ErrorLog.start()
-	TestMenu.start({ giveCash = giveCash })
+	Saves.setLostLockHandler(function(player)
+		Remotes.SaveStatus:FireClient(player, SAVE_MESSAGES["lost-lock"])
+	end)
+	Saves.start()
+	TestMenu.start({ giveCash = giveCash, resetSave = resetSave })
 	World.build()
 	for i = 1, Config.MaxPlayers do
 		local plot = Plot.new(i)
@@ -212,6 +296,7 @@ function Tycoon.start()
 		plots[i] = plot
 	end
 
+	Remotes.OpenBranch.OnServerEvent:Connect(onOpenBranch)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, p in Players:GetPlayers() do

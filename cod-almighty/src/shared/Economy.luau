@@ -10,7 +10,20 @@ export type State = {
 	pending: number, -- cooked and waiting for a customer to pay
 	owned: { [string]: boolean },
 	branches: number,
-	totalEarned: number,
+	totalEarned: number, -- lifetime, kept through branches (for the leaderboard)
+	stats: Stats,
+	settings: Settings,
+}
+
+export type Stats = {
+	upgradesBought: number,
+	playSeconds: number,
+	joins: number,
+}
+
+export type Settings = {
+	music: boolean,
+	sound: boolean,
 }
 
 local Economy = {}
@@ -33,6 +46,8 @@ function Economy.newState(): State
 		owned = {},
 		branches = 0,
 		totalEarned = 0,
+		stats = { upgradesBought = 0, playSeconds = 0, joins = 0 },
+		settings = { music = true, sound = true },
 	}
 end
 
@@ -116,7 +131,39 @@ function Economy.buy(state: State, id: string): (boolean, string?)
 	end
 	state.cash -= u.cost
 	state.owned[id] = true
+	state.stats.upgradesBought += 1
 	return true, nil
+end
+
+-- Every Shop upgrade bought: a new branch can be opened.
+function Economy.canOpenBranch(state: State): boolean
+	if not Config.Branch.Enabled then
+		return false
+	end
+	local last = Config.Stages[#Config.Stages]
+	if Economy.currentStage(state) ~= last then
+		return false
+	end
+	for _, u in Config.Upgrades do
+		if u.stage == last and not state.owned[u.id] then
+			return false
+		end
+	end
+	return true
+end
+
+-- Start again with a rusty van, but earn more for good. Keeps lifetime
+-- earnings, stats and settings.
+function Economy.openBranch(state: State): boolean
+	if not Economy.canOpenBranch(state) then
+		return false
+	end
+	state.branches += 1
+	state.cash = Config.Start.Cash
+	state.till = 0
+	state.pending = 0
+	state.owned = {}
+	return true
 end
 
 -- Kitchen cooks for dt seconds: money waits for a customer to pay it.
