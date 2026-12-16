@@ -1,0 +1,1994 @@
+<roblox version="4">
+  <Item class="Lighting" referent="0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <Color3 name="Ambient">
+        <R>0.55</R>
+        <G>0.55</G>
+        <B>0.6</B>
+      </Color3>
+      <float name="Brightness">2.5</float>
+      <float name="ClockTime">14.5</float>
+      <bool name="GlobalShadows">true</bool>
+      <Color3 name="OutdoorAmbient">
+        <R>0.6</R>
+        <G>0.6</G>
+        <B>0.65</B>
+      </Color3>
+    </Properties>
+  </Item>
+  <Item class="Players" referent="1">
+    <Properties>
+      <string name="Name">Players</string>
+      <bool name="CharacterAutoLoads">true</bool>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="2">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="3">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">Config</string>
+          <string name="Source"><![CDATA[--!strict
+-- Cod Almighty: every number you might want to change lives here.
+-- Cash is shown as £. Times are in seconds.
+
+local Config = {}
+
+Config.GameName = "Cod Almighty"
+Config.MaxPlayers = 6
+
+-- Starting state ---------------------------------------------------------
+Config.Start = {
+	Cash = 15, -- enough that the first upgrade comes within about 15 seconds
+	BaseIncome = 1, -- £ per second from the rusty van with no upgrades
+}
+
+-- Economy ----------------------------------------------------------------
+Config.Economy = {
+	TickSeconds = 1, -- how often the kitchen adds money
+	MaxUnpaidSeconds = 10, -- if no customer has paid for this long, money goes into the till anyway
+	BranchBonus = 0.25, -- +25% earnings per branch (used from milestone 2)
+	VisibleButtons = 3, -- how many next upgrade buttons show at once
+}
+
+-- Customers (all visual: money is worked out by the server economy) --------
+Config.Customers = {
+	MaxPerPlot = 4, -- cap so cheap phones stay smooth
+	SpawnInterval = { Van = 3.5, Kiosk = 2.5, Shop = 1.8 },
+	WalkSpeed = 10, -- studs per second
+	ServeSeconds = 1.2,
+}
+
+-- Buttons and till --------------------------------------------------------
+Config.Touch = {
+	ButtonCooldown = 0.6, -- per player
+	TillCooldown = 0.5,
+	MaxTouchDistance = 12, -- studs from the pad centre, stops odd touches
+}
+
+-- Stages, in order --------------------------------------------------------
+Config.Stages = { "Van", "Kiosk", "Shop" }
+
+-- Upgrades ---------------------------------------------------------------
+-- Bought in list order within each stage, a few at a time (VisibleButtons).
+-- The "stage" kind moves you to the next stage and only appears last.
+-- income = extra £ per second.
+export type Upgrade = {
+	id: string,
+	name: string,
+	stage: string,
+	kind: string,
+	cost: number,
+	income: number,
+	unlocks: string?,
+}
+
+Config.Upgrades = {
+	-- Van (milestone 1) --------------------------------------------------
+	{ id = "fryer1", name = "Second-hand Fryer", stage = "Van", kind = "fryer", cost = 20, income = 2 },
+	{ id = "shakers", name = "Salt & Vinegar Shakers", stage = "Van", kind = "decor", cost = 60, income = 2 },
+	{ id = "cod", name = "Battered Cod", stage = "Van", kind = "menu", cost = 120, income = 4 },
+	{ id = "vansign", name = "Hand-painted Sign", stage = "Van", kind = "sign", cost = 220, income = 4 },
+	{ id = "sausage", name = "Sausages", stage = "Van", kind = "menu", cost = 380, income = 6 },
+	{ id = "deckchairs", name = "Stripy Deckchairs", stage = "Van", kind = "seating", cost = 600, income = 6 },
+	{ id = "fryer2", name = "Sparkly Fryer", stage = "Van", kind = "fryer", cost = 900, income = 10 },
+	{ id = "dave", name = "Helper: Dave", stage = "Van", kind = "staff", cost = 1300, income = 10 },
+	{ id = "bunting", name = "Bunting", stage = "Van", kind = "decor", cost = 1800, income = 10 },
+	{
+		id = "kiosk",
+		name = "Upgrade to Kiosk",
+		stage = "Van",
+		kind = "stage",
+		cost = 2600,
+		income = 20,
+		unlocks = "Kiosk",
+	},
+
+	-- Kiosk (built in milestone 2) ------------------------------------------
+	{ id = "peas", name = "Mushy Peas", stage = "Kiosk", kind = "menu", cost = 3500, income = 18 },
+	{ id = "fryer3", name = "Twin Fryer", stage = "Kiosk", kind = "fryer", cost = 4600, income = 22 },
+	{ id = "curry", name = "Curry Sauce", stage = "Kiosk", kind = "menu", cost = 6000, income = 24 },
+	{ id = "neonsign", name = "Neon Fish Sign", stage = "Kiosk", kind = "sign", cost = 7800, income = 26 },
+	{ id = "benches", name = "Picnic Benches", stage = "Kiosk", kind = "seating", cost = 10000, income = 30 },
+	{ id = "pat", name = "Staff: Auntie Pat", stage = "Kiosk", kind = "staff", cost = 13000, income = 36 },
+	{ id = "umbrellas", name = "Beach Umbrellas", stage = "Kiosk", kind = "decor", cost = 16500, income = 40 },
+	{ id = "eggs", name = "Pickled Eggs", stage = "Kiosk", kind = "menu", cost = 21000, income = 44 },
+	{ id = "fryer4", name = "Turbo Fryer", stage = "Kiosk", kind = "fryer", cost = 26500, income = 52 },
+	{ id = "baskets", name = "Hanging Baskets", stage = "Kiosk", kind = "decor", cost = 33000, income = 56 },
+	{ id = "pebbles", name = "Pebble Path", stage = "Kiosk", kind = "decor", cost = 41000, income = 60 },
+	{
+		id = "shop",
+		name = "Upgrade to Shop",
+		stage = "Kiosk",
+		kind = "stage",
+		cost = 52000,
+		income = 90,
+		unlocks = "Shop",
+	},
+
+	-- Shop (built in milestone 2) -------------------------------------------
+	{ id = "gravy", name = "Gravy", stage = "Shop", kind = "menu", cost = 78000, income = 90 },
+	{ id = "range", name = "Industrial Range", stage = "Shop", kind = "fryer", cost = 98400, income = 110 },
+	{ id = "barry", name = "Chef: Big Barry", stage = "Shop", kind = "staff", cost = 124800, income = 120 },
+	{ id = "booths", name = "Booth Seating", stage = "Shop", kind = "seating", cost = 156000, income = 130 },
+	{ id = "statue", name = "Giant Cod Statue", stage = "Shop", kind = "decor", cost = 198000, income = 140 },
+	{ id = "lights", name = "Fairy Lights", stage = "Shop", kind = "decor", cost = 246000, income = 150 },
+	{ id = "priya", name = "Waiter: Priya", stage = "Shop", kind = "staff", cost = 306000, income = 170 },
+	{ id = "floor", name = "Chequered Floor", stage = "Shop", kind = "decor", cost = 384000, income = 180 },
+	{ id = "jukebox", name = "Jukebox", stage = "Shop", kind = "decor", cost = 480000, income = 190 },
+	{ id = "megafryer", name = "Mega Fryer", stage = "Shop", kind = "fryer", cost = 600000, income = 220 },
+	{ id = "display", name = "Window Display", stage = "Shop", kind = "decor", cost = 744000, income = 230 },
+	{ id = "goldsign", name = "Golden Fish Sign", stage = "Shop", kind = "sign", cost = 936000, income = 260 },
+} :: { Upgrade }
+
+-- Milestone switch: only stages listed here get buttons in this build.
+Config.EnabledStages = { Van = true }
+
+-- Sounds and images: 0 means "not set yet", and the game stays silent / plain.
+Config.Sounds = {
+	Purchase = 0,
+	CashCollect = 0,
+}
+
+-- Colours (bright seaside palette), as { red, green, blue } from 0 to 255
+Config.Colours = {
+	Sand = { 241, 214, 151 },
+	Sea = { 64, 170, 214 },
+	Promenade = { 230, 230, 222 },
+	Plot = { 180, 222, 140 },
+	ButtonAfford = { 70, 205, 95 },
+	ButtonTooDear = { 225, 80, 70 },
+	Till = { 255, 200, 40 },
+	VanRust = { 176, 110, 70 },
+	VanCream = { 245, 236, 210 },
+}
+
+return Config
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="5">
+        <Properties>
+          <string name="Name">Economy</string>
+          <string name="Source"><![CDATA[--!strict
+-- Pure economy rules. No Roblox services here, so the same code runs in
+-- the game and in the offline tests.
+
+local Config = require("./Config")
+
+export type State = {
+	cash: number, -- banked money (safe from gulls)
+	till: number, -- collected from customers, not yet picked up
+	pending: number, -- cooked and waiting for a customer to pay
+	owned: { [string]: boolean },
+	branches: number,
+	totalEarned: number,
+}
+
+local Economy = {}
+
+local byId: { [string]: Config.Upgrade } = {}
+for _, u in Config.Upgrades do
+	assert(byId[u.id] == nil, "Duplicate upgrade id: " .. u.id)
+	byId[u.id] = u
+end
+
+function Economy.getUpgrade(id: string): Config.Upgrade?
+	return byId[id]
+end
+
+function Economy.newState(): State
+	return {
+		cash = Config.Start.Cash,
+		till = 0,
+		pending = 0,
+		owned = {},
+		branches = 0,
+		totalEarned = 0,
+	}
+end
+
+-- The stage you are on: the last stage whose unlocking upgrade you own.
+function Economy.currentStage(state: State): string
+	local stage = Config.Stages[1]
+	for _, u in Config.Upgrades do
+		if u.kind == "stage" and u.unlocks and state.owned[u.id] then
+			stage = u.unlocks
+		end
+	end
+	return stage
+end
+
+function Economy.multiplier(state: State): number
+	return 1 + Config.Economy.BranchBonus * state.branches
+end
+
+function Economy.incomePerSecond(state: State): number
+	local income = Config.Start.BaseIncome
+	for id in state.owned do
+		local u = byId[id]
+		if u then
+			income += u.income
+		end
+	end
+	return income * Economy.multiplier(state)
+end
+
+-- Upgrades that currently have a button: the next few unbought ones in this
+-- stage. The stage upgrade only appears once everything else is bought.
+function Economy.available(state: State): { Config.Upgrade }
+	local stage = Economy.currentStage(state)
+	local list = {}
+	if not Config.EnabledStages[stage] then
+		return list
+	end
+	local stageUpgrade: Config.Upgrade? = nil
+	local othersLeft = 0
+	for _, u in Config.Upgrades do
+		if u.stage == stage and not state.owned[u.id] then
+			if u.kind == "stage" then
+				stageUpgrade = u
+			else
+				othersLeft += 1
+				if #list < Config.Economy.VisibleButtons then
+					table.insert(list, u)
+				end
+			end
+		end
+	end
+	if othersLeft == 0 and stageUpgrade then
+		table.insert(list, stageUpgrade)
+	end
+	return list
+end
+
+function Economy.isAvailable(state: State, id: string): boolean
+	for _, u in Economy.available(state) do
+		if u.id == id then
+			return true
+		end
+	end
+	return false
+end
+
+-- Returns true, or false and a short reason. Changes state only on success.
+function Economy.buy(state: State, id: string): (boolean, string?)
+	local u = byId[id]
+	if not u then
+		return false, "unknown"
+	end
+	if state.owned[id] then
+		return false, "owned"
+	end
+	if not Economy.isAvailable(state, id) then
+		return false, "locked"
+	end
+	if state.cash < u.cost then
+		return false, "cash"
+	end
+	state.cash -= u.cost
+	state.owned[id] = true
+	return true, nil
+end
+
+-- Kitchen cooks for dt seconds: money waits for a customer to pay it.
+function Economy.cook(state: State, dt: number)
+	if dt > 0 then
+		state.pending += Economy.incomePerSecond(state) * dt
+	end
+end
+
+-- A customer pays: everything cooked so far goes into the till.
+function Economy.customerPays(state: State): number
+	local amount = math.floor(state.pending)
+	state.pending -= amount
+	state.till += amount
+	state.totalEarned += amount
+	return amount
+end
+
+-- Player touches the till: till moves to banked cash.
+function Economy.collectTill(state: State): number
+	local amount = state.till
+	state.till = 0
+	state.cash += amount
+	return amount
+end
+
+function Economy.formatCash(n: number): string
+	n = math.floor(n)
+	local s = tostring(math.abs(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	if out:sub(1, 1) == "," then
+		out = out:sub(2)
+	end
+	return (if n < 0 then "-£" else "£") .. out
+end
+
+return Economy
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="6">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="7">
+      <Properties>
+        <string name="Name">Server</string>
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[--!strict
+-- Cod Almighty server entry point.
+local Tycoon = require(script.Tycoon)
+Tycoon.start()
+]]></string>
+      </Properties>
+      <Item class="ModuleScript" referent="8">
+        <Properties>
+          <string name="Name">Build</string>
+          <string name="Source"><![CDATA[--!strict
+-- Small helpers for building chunky low-poly things out of plain parts.
+
+local Build = {}
+
+export type PartProps = { [string]: any }
+
+function Build.rgb(c: { number }): Color3
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+-- Make an anchored part. props can set any Part property, plus:
+--   shape = "Ball" | "Cylinder" | "Wedge"
+function Build.part(parent: Instance, props: PartProps): BasePart
+	local p: BasePart
+	if props.shape == "Wedge" then
+		p = Instance.new("WedgePart")
+	else
+		local part = Instance.new("Part")
+		if props.shape == "Ball" then
+			part.Shape = Enum.PartType.Ball
+		elseif props.shape == "Cylinder" then
+			part.Shape = Enum.PartType.Cylinder
+		end
+		p = part
+	end
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	for k, v in props do
+		if k ~= "shape" then
+			(p :: any)[k] = v
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+-- A text label painted on one face of a part.
+function Build.label(part: BasePart, face: Enum.NormalId, text: string, colour: Color3?, bg: Color3?): TextLabel
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0.3
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = if bg then 0 else 1
+	t.BackgroundColor3 = bg or Color3.new(1, 1, 1)
+	t.TextColor3 = colour or Color3.new(1, 1, 1)
+	t.TextScaled = true
+	t.Font = Enum.Font.FredokaOne
+	t.Text = text
+	t.Parent = gui
+	gui.Parent = part
+	return t
+end
+
+-- A floating billboard above a part. Returns the label.
+function Build.billboard(adornee: BasePart, text: string, height: number, sizeX: number?, sizeY: number?): TextLabel
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromScale(sizeX or 8, sizeY or 3)
+	bb.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	bb.AlwaysOnTop = false
+	bb.MaxDistance = 90
+	bb.LightInfluence = 0
+	bb.Adornee = adornee
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.TextScaled = true
+	t.Font = Enum.Font.FredokaOne
+	t.TextColor3 = Color3.new(1, 1, 1)
+	t.TextStrokeTransparency = 0.2
+	t.Text = text
+	t.Parent = bb
+	bb.Parent = adornee
+	return t
+end
+
+-- Weld every BasePart in a model to its root so the whole thing moves together.
+function Build.weldTo(root: BasePart, parts: { BasePart })
+	for _, p in parts do
+		if p ~= root then
+			p.Anchored = false
+			p.Massless = true
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = root
+			w.Part1 = p
+			w.Parent = p
+		end
+	end
+end
+
+return Build
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="9">
+        <Properties>
+          <string name="Name">Customers</string>
+          <string name="Source"><![CDATA[--!strict
+-- Blocky NPC customers. They are only for show: the money they "pay" is the
+-- food the kitchen has cooked since the last customer (see Economy.cook).
+-- Customers are pooled and capped per plot so cheap phones stay smooth.
+
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Build = require(script.Parent.Build)
+
+local Customers = {}
+
+local SHIRTS = {
+	Color3.fromRGB(240, 90, 90),
+	Color3.fromRGB(90, 160, 240),
+	Color3.fromRGB(250, 200, 70),
+	Color3.fromRGB(120, 200, 110),
+	Color3.fromRGB(200, 120, 220),
+	Color3.fromRGB(255, 150, 70),
+}
+local SKINS = {
+	Color3.fromRGB(255, 220, 190),
+	Color3.fromRGB(230, 185, 145),
+	Color3.fromRGB(190, 135, 95),
+	Color3.fromRGB(120, 80, 55),
+}
+local HATS = {
+	Color3.fromRGB(255, 255, 255),
+	Color3.fromRGB(240, 70, 70),
+	Color3.fromRGB(60, 120, 220),
+}
+
+local ROOT_HEIGHT = 3 -- body centre above the ground
+
+type Npc = {
+	model: Model,
+	root: BasePart,
+	tag: TextLabel,
+	busy: boolean,
+}
+
+-- One shared pool for the whole server.
+local pool: { Npc } = {}
+local storage = Instance.new("Folder")
+storage.Name = "CustomerPool"
+
+local function makeNpc(): Npc
+	local model = Instance.new("Model")
+	model.Name = "Customer"
+	local root = Build.part(model, {
+		Name = "Root",
+		Size = Vector3.new(2.4, 2.2, 1.2),
+		CFrame = CFrame.new(0, ROOT_HEIGHT, 0),
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+	})
+	local legs = Build.part(model, {
+		Name = "Legs",
+		Size = Vector3.new(2, 1.9, 1),
+		CFrame = CFrame.new(0, 0.95, 0),
+		Color = Color3.fromRGB(50, 60, 90),
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	})
+	local head = Build.part(model, {
+		Name = "Head",
+		shape = "Ball",
+		Size = Vector3.new(1.8, 1.8, 1.8),
+		CFrame = CFrame.new(0, 5, 0),
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	})
+	local hat = Build.part(model, {
+		Name = "Hat",
+		Size = Vector3.new(1.9, 0.5, 1.9),
+		CFrame = CFrame.new(0, 5.9, 0),
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	})
+	Build.weldTo(root, { legs, head, hat })
+	model.PrimaryPart = root
+	local tag = Build.billboard(head, "", 2.5, 4, 1.5)
+	tag.TextColor3 = Color3.fromRGB(120, 255, 120);
+	(tag.Parent :: BillboardGui).Enabled = false
+	model.Parent = storage
+	return { model = model, root = root, tag = tag, busy = false }
+end
+
+local function takeNpc(): Npc
+	for _, npc in pool do
+		if not npc.busy then
+			npc.busy = true
+			return npc
+		end
+	end
+	local npc = makeNpc()
+	npc.busy = true
+	table.insert(pool, npc)
+	return npc
+end
+
+local function dress(npc: Npc)
+	local r = Random.new()
+	npc.root.Color = SHIRTS[r:NextInteger(1, #SHIRTS)];
+	(npc.model:FindFirstChild("Head") :: BasePart).Color = SKINS[r:NextInteger(1, #SKINS)]
+	local hat = npc.model:FindFirstChild("Hat") :: BasePart
+	local showHat = r:NextNumber() < 0.5
+	hat.Transparency = if showHat then 0 else 1
+	hat.Color = HATS[r:NextInteger(1, #HATS)]
+end
+
+local function releaseNpc(npc: Npc)
+	(npc.tag.Parent :: BillboardGui).Enabled = false
+	npc.model.Parent = storage
+	npc.busy = false
+end
+
+-- Walk in a straight line, facing where we go. Yields until there.
+local function walkTo(npc: Npc, ground: Vector3)
+	local target = ground + Vector3.new(0, ROOT_HEIGHT, 0)
+	local from = npc.root.Position
+	local flat = Vector3.new(target.X - from.X, 0, target.Z - from.Z)
+	local dist = flat.Magnitude
+	if dist < 0.05 then
+		return
+	end
+	local look = CFrame.lookAt(from, from + flat)
+	npc.root.CFrame = look
+	local tween = TweenService:Create(
+		npc.root,
+		TweenInfo.new(dist / Config.Customers.WalkSpeed, Enum.EasingStyle.Linear),
+		{ CFrame = CFrame.lookAt(target, target + flat) }
+	)
+	tween:Play()
+	tween.Completed:Wait()
+end
+
+-- A queue for one plot. `getPoints` gives world ground points:
+--   spawn, entry, exitVia, exit and queue spots (first is at the hatch).
+export type PlotPoints = {
+	spawn: Vector3,
+	entry: Vector3, -- on the promenade, in line with the hatch
+	exitVia: Vector3, -- just off the queue, so leavers do not clip props
+	exit: Vector3,
+	queue: { Vector3 },
+}
+
+export type Queue = {
+	running: boolean,
+	line: { Npc },
+	points: PlotPoints,
+	onPay: () -> number,
+	stop: (self: Queue) -> (),
+}
+
+local function indexOf(list: { Npc }, npc: Npc): number?
+	return table.find(list, npc)
+end
+
+local function runCustomer(q: Queue, npc: Npc)
+	dress(npc)
+	npc.root.CFrame = CFrame.new(q.points.spawn + Vector3.new(0, ROOT_HEIGHT, 0))
+	npc.model.Parent = workspace
+	table.insert(q.line, npc)
+	walkTo(npc, q.points.entry)
+	while q.running do
+		local i = indexOf(q.line, npc)
+		if not i then
+			break
+		end
+		walkTo(npc, q.points.queue[math.min(i, #q.points.queue)])
+		if not q.running then
+			break
+		end
+		if indexOf(q.line, npc) == 1 then
+			task.wait(Config.Customers.ServeSeconds)
+			if not q.running then
+				break
+			end
+			local paid = q.onPay()
+			if paid > 0 then
+				npc.tag.Text = "+£" .. paid;
+				(npc.tag.Parent :: BillboardGui).Enabled = true
+			end
+			table.remove(q.line, 1)
+			break
+		end
+		task.wait(0.3)
+	end
+	local i = indexOf(q.line, npc)
+	if i then
+		table.remove(q.line, i)
+	end
+	if q.running then
+		walkTo(npc, q.points.exitVia)
+		walkTo(npc, q.points.exit)
+	end
+	releaseNpc(npc)
+end
+
+-- Start customers for a plot. `stageOf` says how busy it should be.
+function Customers.start(points: PlotPoints, onPay: () -> number, stageOf: () -> string): Queue
+	local q: Queue = {
+		running = true,
+		line = {},
+		points = points,
+		onPay = onPay,
+		stop = function(self: Queue)
+			self.running = false
+		end,
+	}
+	task.spawn(function()
+		while q.running do
+			if #q.line < Config.Customers.MaxPerPlot then
+				task.spawn(runCustomer, q, takeNpc())
+			end
+			local interval = Config.Customers.SpawnInterval[stageOf()] or Config.Customers.SpawnInterval.Van
+			task.wait(interval)
+		end
+	end)
+	return q
+end
+
+storage.Parent = ServerStorage
+
+return Customers
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="10">
+        <Properties>
+          <string name="Name">Plot</string>
+          <string name="Source"><![CDATA[--!strict
+-- One player's plot: the rusty van, the till, the upgrade buttons and the
+-- props for whatever they have bought. Plot space: van in the middle,
+-- serving hatch facing +Z (the promenade and the sea).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Build = require(script.Parent.Build)
+local World = require(script.Parent.World)
+local UpgradeVisuals = require(script.Parent.UpgradeVisuals)
+
+local Plot = {}
+Plot.__index = Plot
+
+export type Plot = typeof(setmetatable(
+	{} :: {
+		index: number,
+		cf: CFrame,
+		model: Model,
+		owner: Player?,
+		upgradesFolder: Folder,
+		built: { [string]: Folder },
+		slots: { BasePart },
+		slotLabels: { TextLabel },
+		tillPad: BasePart,
+		tillLabel: TextLabel,
+		ownerLabel: TextLabel,
+		menuLabel: TextLabel,
+		onButton: ((Player, string) -> ())?,
+		onTill: ((Player) -> ())?,
+	},
+	Plot
+))
+
+local BUTTON_X = { -12, 0, 12 }
+local BUTTON_Z = -10
+
+function Plot.at(self: Plot, x: number, y: number, z: number): CFrame
+	return self.cf * CFrame.new(x, y, z)
+end
+
+-- Ground points (world space) customers walk between.
+function Plot.point(self: Plot, x: number, z: number): Vector3
+	return (self.cf * CFrame.new(x, 0, z)).Position
+end
+
+local function playerFromHit(hit: BasePart): Player?
+	local character = hit:FindFirstAncestorOfClass("Model")
+	if not character then
+		return nil
+	end
+	return Players:GetPlayerFromCharacter(character)
+end
+
+local function buildVan(self: Plot, parent: Instance)
+	local cream = Build.rgb(Config.Colours.VanCream)
+	local rust = Build.rgb(Config.Colours.VanRust)
+	local function at(x, y, z)
+		return self:at(x, y, z)
+	end
+	Build.part(parent, { Name = "VanBody", Size = Vector3.new(14, 7, 7), CFrame = at(0, 4.5, 4), Color = cream })
+	Build.part(parent, {
+		Name = "VanRoof",
+		Size = Vector3.new(14.4, 0.5, 7.4),
+		CFrame = at(0, 8.25, 4),
+		Color = Color3.fromRGB(120, 200, 220),
+	})
+	Build.part(parent, {
+		Name = "VanCab",
+		Size = Vector3.new(3, 5, 6.6),
+		CFrame = at(8.5, 3.5, 4),
+		Color = Color3.fromRGB(120, 200, 220),
+	})
+	Build.part(parent, {
+		Name = "Windscreen",
+		Size = Vector3.new(0.2, 2, 5.6),
+		CFrame = at(10.05, 4.5, 4),
+		Color = Color3.fromRGB(170, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.3,
+	})
+	for _, w in { { -4.5, 0.4 }, { -4.5, 7.6 }, { 7.5, 0.4 }, { 7.5, 7.6 } } do
+		Build.part(parent, {
+			Name = "Wheel",
+			shape = "Cylinder",
+			Size = Vector3.new(0.8, 2.2, 2.2),
+			CFrame = at(w[1], 1.1, w[2]) * CFrame.Angles(0, math.pi / 2, 0),
+			Color = Color3.fromRGB(40, 40, 40),
+		})
+	end
+	-- rust patches, because it has seen things
+	for _, r in { { -5.5, 2.2, 1.2 }, { 5, 6.8, 0.8 }, { -2, 1.6, 0.9 }, { 4.5, 2, 1.3 } } do
+		Build.part(parent, {
+			Name = "Rust",
+			Size = Vector3.new(r[3] * 1.6, r[3], 0.1),
+			CFrame = at(r[1], r[2], 7.55),
+			Color = rust,
+		})
+	end
+	Build.part(parent, {
+		Name = "Hatch",
+		Size = Vector3.new(8, 3.5, 0.1),
+		CFrame = at(0, 5, 7.55),
+		Color = Color3.fromRGB(60, 45, 40),
+	})
+	Build.part(parent, {
+		Name = "Awning",
+		Size = Vector3.new(9, 0.3, 2.4),
+		CFrame = at(0, 7.2, 8.6) * CFrame.Angles(math.rad(-15), 0, 0),
+		Color = Color3.fromRGB(230, 70, 70),
+	})
+	Build.part(parent, {
+		Name = "Counter",
+		Size = Vector3.new(8, 0.3, 2),
+		CFrame = at(0, 3.9, 8.5),
+		Color = Color3.fromRGB(170, 120, 70),
+	})
+end
+
+function Plot.new(index: number): Plot
+	local cf = World.plotCFrame(index)
+	local model = Instance.new("Model")
+	model.Name = "Plot" .. index
+
+	local self = setmetatable({
+		index = index,
+		cf = cf,
+		model = model,
+		owner = nil,
+		built = {},
+		slots = {},
+		slotLabels = {},
+	}, Plot) :: any
+
+	Build.part(model, {
+		Name = "Floor",
+		Size = Vector3.new(World.PlotSize.X, 0.2, World.PlotSize.Z),
+		CFrame = cf * CFrame.new(0, 0.1, 0),
+		Color = Build.rgb(Config.Colours.Plot),
+		Material = Enum.Material.Grass,
+	})
+	buildVan(self, model)
+
+	-- A-board menu
+	local menu = Build.part(model, {
+		Name = "MenuBoard",
+		Size = Vector3.new(3.2, 4, 0.3),
+		CFrame = self:at(-5.5, 2, 13) * CFrame.Angles(0, math.pi, 0),
+		Color = Color3.fromRGB(30, 30, 30),
+	})
+	self.menuLabel = Build.label(menu, Enum.NormalId.Front, "MENU\nChips", Color3.new(1, 1, 1))
+
+	-- Till and the golden collect pad
+	Build.part(model, {
+		Name = "TillStand",
+		Size = Vector3.new(4, 3, 2),
+		CFrame = self:at(15, 1.5, 7.5),
+		Color = Color3.fromRGB(170, 120, 70),
+	})
+	Build.part(model, {
+		Name = "Till",
+		Size = Vector3.new(2.4, 1.4, 1.6),
+		CFrame = self:at(15, 3.7, 7.5),
+		Color = Build.rgb(Config.Colours.Till),
+	})
+	local pad = Build.part(model, {
+		Name = "TillPad",
+		Size = Vector3.new(5, 0.3, 4),
+		CFrame = self:at(15, 0.25, 11),
+		Color = Build.rgb(Config.Colours.Till),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+	})
+	self.tillPad = pad
+	self.tillLabel = Build.billboard(pad, "Till: £0", 6, 9, 2.6)
+	local lastTill: { [Player]: number } = {}
+	pad.Touched:Connect(function(hit)
+		local player = playerFromHit(hit)
+		if not player or player ~= self.owner or not self.onTill then
+			return
+		end
+		if (hit.Position - pad.Position).Magnitude > Config.Touch.MaxTouchDistance then
+			return
+		end
+		local now = os.clock()
+		if (lastTill[player] or 0) + Config.Touch.TillCooldown > now then
+			return
+		end
+		lastTill[player] = now
+		self.onTill(player)
+	end)
+	Players.PlayerRemoving:Connect(function(p)
+		lastTill[p] = nil
+	end)
+
+	-- Upgrade buttons: three pads reused for whatever is next
+	local lastPress: { [Player]: number } = {}
+	for i, x in BUTTON_X do
+		local slot = Build.part(model, {
+			Name = "Button" .. i,
+			Size = Vector3.new(6, 0.4, 6),
+			CFrame = self:at(x, 0.3, BUTTON_Z),
+			Color = Build.rgb(Config.Colours.ButtonAfford),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Transparency = 1,
+			CanTouch = false,
+		})
+		local label = Build.billboard(slot, "", 4.5, 9, 3)
+		label.Parent.Enabled = false
+		self.slots[i] = slot
+		self.slotLabels[i] = label
+		slot.Touched:Connect(function(hit)
+			local player = playerFromHit(hit)
+			if not player or player ~= self.owner or not self.onButton then
+				return
+			end
+			if (hit.Position - slot.Position).Magnitude > Config.Touch.MaxTouchDistance then
+				return
+			end
+			local id = slot:GetAttribute("UpgradeId")
+			if type(id) ~= "string" then
+				return
+			end
+			local now = os.clock()
+			if (lastPress[player] or 0) + Config.Touch.ButtonCooldown > now then
+				return
+			end
+			lastPress[player] = now
+			self.onButton(player, id)
+		end)
+	end
+	Players.PlayerRemoving:Connect(function(p)
+		lastPress[p] = nil
+	end)
+
+	-- Owner sign at the entrance
+	local post = Build.part(model, {
+		Name = "OwnerSign",
+		Size = Vector3.new(8, 2.4, 0.4),
+		CFrame = self:at(-17, 5, 19) * CFrame.Angles(0, math.pi, 0),
+		Color = Color3.fromRGB(255, 255, 255),
+	})
+	Build.part(model, {
+		Name = "OwnerPost",
+		Size = Vector3.new(0.5, 4, 0.5),
+		CFrame = self:at(-17, 2, 19),
+		Color = Color3.fromRGB(40, 150, 140),
+	})
+	self.ownerLabel = Build.label(post, Enum.NormalId.Front, "Free plot", Color3.fromRGB(30, 90, 170))
+
+	local upgrades = Instance.new("Folder")
+	upgrades.Name = "Upgrades"
+	upgrades.Parent = model
+	self.upgradesFolder = upgrades
+
+	model.Parent = workspace
+	return self
+end
+
+-- Where the owner appears when they spawn.
+function Plot.spawnCFrame(self: Plot): CFrame
+	return self:at(6, 4, 16) * CFrame.Angles(0, 0, 0)
+end
+
+function Plot.assign(self: Plot, player: Player)
+	self.owner = player
+	self.ownerLabel.Text = player.DisplayName .. "'s Chippy"
+	self.model:SetAttribute("OwnerUserId", player.UserId)
+end
+
+-- Clear everything the last owner bought so the plot is fresh.
+function Plot.release(self: Plot)
+	self.owner = nil
+	self.ownerLabel.Text = "Free plot"
+	self.model:SetAttribute("OwnerUserId", nil)
+	for id, folder in self.built do
+		folder:Destroy()
+		self.built[id] = nil
+	end
+	for i, slot in self.slots do
+		slot:SetAttribute("UpgradeId", nil)
+		slot.Transparency = 1
+		slot.CanTouch = false
+		local label = self.slotLabels[i];
+		(label.Parent :: BillboardGui).Enabled = false
+	end
+	self.tillLabel.Text = "Till: £0"
+	self.menuLabel.Text = "MENU\nChips"
+end
+
+-- Returns the ids that were newly built (so the caller can celebrate).
+function Plot.refresh(self: Plot, state: Economy.State): { string }
+	local fresh = {}
+	-- props for owned upgrades
+	local menu = { "MENU", "Chips" }
+	for i, u in Config.Upgrades do
+		if state.owned[u.id] then
+			if not self.built[u.id] then
+				self.built[u.id] = UpgradeVisuals.build(self.upgradesFolder, self.cf, u.id, u.name, i)
+				table.insert(fresh, u.id)
+			end
+			if u.kind == "menu" then
+				table.insert(menu, u.name)
+			end
+		end
+	end
+	self.menuLabel.Text = table.concat(menu, "\n")
+	self:refreshButtons(state)
+	self:refreshTill(state)
+	return fresh
+end
+
+function Plot.refreshButtons(self: Plot, state: Economy.State)
+	local available = Economy.available(state)
+	for i, slot in self.slots do
+		local u = available[i]
+		local label = self.slotLabels[i]
+		local gui = label.Parent :: BillboardGui
+		if u then
+			local canAfford = state.cash >= u.cost
+			slot:SetAttribute("UpgradeId", u.id)
+			slot.Transparency = 0.15
+			slot.CanTouch = true
+			slot.Color = Build.rgb(if canAfford then Config.Colours.ButtonAfford else Config.Colours.ButtonTooDear)
+			label.Text = u.name .. "\n" .. Economy.formatCash(u.cost)
+			gui.Enabled = true
+		else
+			slot:SetAttribute("UpgradeId", nil)
+			slot.Transparency = 1
+			slot.CanTouch = false
+			gui.Enabled = false
+		end
+	end
+end
+
+function Plot.refreshTill(self: Plot, state: Economy.State)
+	self.tillLabel.Text = "Till: " .. Economy.formatCash(state.till) .. "\nStep here to collect"
+end
+
+return Plot
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
+          <string name="Name">Remotes</string>
+          <string name="Source"><![CDATA[--!strict
+-- RemoteEvents live in ReplicatedStorage.Remotes. The server creates them.
+-- Milestone 1 only sends messages server -> client; the client never asks
+-- the server for anything yet, so there is nothing to cheat with.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = {}
+
+local folder = Instance.new("Folder")
+folder.Name = "Remotes"
+
+local function event(name: string): RemoteEvent
+	local e = Instance.new("RemoteEvent")
+	e.Name = name
+	e.Parent = folder
+	return e
+end
+
+-- Notify:FireClient(player, kind, text)
+--   kind: "buy" | "cash" | "info" | "warn"
+Remotes.Notify = event("Notify")
+
+folder.Parent = ReplicatedStorage
+
+return Remotes
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">Tycoon</string>
+          <string name="Source"><![CDATA[--!strict
+-- Glues players, plots, customers and the economy together.
+-- The server decides everything: the client only shows what it is told.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local World = require(script.Parent.World)
+local Plot = require(script.Parent.Plot)
+local Customers = require(script.Parent.Customers)
+local Remotes = require(script.Parent.Remotes)
+
+type Session = {
+	player: Player,
+	state: Economy.State,
+	plot: Plot.Plot,
+	queue: Customers.Queue?,
+	lastPay: number,
+	lastTooDear: number,
+	connections: { RBXScriptConnection },
+}
+
+local Tycoon = {}
+
+local plots: { Plot.Plot } = {}
+local sessions: { [Player]: Session } = {}
+
+local function notify(player: Player, kind: string, text: string)
+	Remotes.Notify:FireClient(player, kind, text)
+end
+
+local function publish(s: Session)
+	local p = s.player
+	p:SetAttribute("Cash", math.floor(s.state.cash))
+	p:SetAttribute("Till", math.floor(s.state.till))
+	p:SetAttribute("Income", Economy.incomePerSecond(s.state))
+	p:SetAttribute("Stage", Economy.currentStage(s.state))
+end
+
+local function freePlot(): Plot.Plot?
+	for _, plot in plots do
+		if plot.owner == nil then
+			return plot
+		end
+	end
+	return nil
+end
+
+local function onButton(player: Player, id: string)
+	local s = sessions[player]
+	if not s then
+		return
+	end
+	local ok, reason = Economy.buy(s.state, id)
+	if ok then
+		local u = Economy.getUpgrade(id)
+		s.plot:refresh(s.state)
+		publish(s)
+		if u then
+			notify(player, "buy", "Bought " .. u.name .. "!")
+			if u.kind == "stage" and u.unlocks and not Config.EnabledStages[u.unlocks] then
+				notify(player, "info", "The " .. u.unlocks .. " arrives in the next update. Champion!")
+			end
+		end
+	elseif reason == "cash" then
+		local now = os.clock()
+		if now - s.lastTooDear > 3 then
+			s.lastTooDear = now
+			notify(player, "warn", "Not enough cash yet. Pop to the till!")
+		end
+	end
+end
+
+local function onTill(player: Player)
+	local s = sessions[player]
+	if not s then
+		return
+	end
+	local amount = Economy.collectTill(s.state)
+	if amount > 0 then
+		s.plot:refreshButtons(s.state)
+		s.plot:refreshTill(s.state)
+		publish(s)
+		notify(player, "cash", "+" .. Economy.formatCash(amount))
+	end
+end
+
+local function placeCharacter(plot: Plot.Plot, character: Model)
+	task.defer(function()
+		if character.Parent then
+			character:PivotTo(plot:spawnCFrame())
+		end
+	end)
+end
+
+local function onPlayerAdded(player: Player)
+	local plot = freePlot()
+	if not plot then
+		notify(player, "warn", "All the chippies are taken! Try another server.")
+		return
+	end
+	plot:assign(player)
+	local state = Economy.newState()
+
+	local s: Session = {
+		player = player,
+		state = state,
+		plot = plot,
+		queue = nil,
+		lastPay = os.clock(),
+		lastTooDear = 0,
+		connections = {},
+	}
+	sessions[player] = s
+
+	local points = {
+		spawn = plot:point(-34, 28),
+		entry = plot:point(0, 27),
+		exitVia = plot:point(5, 25),
+		exit = plot:point(34, 28),
+		queue = {
+			plot:point(0, 10.5),
+			plot:point(0, 13.5),
+			plot:point(0, 16.5),
+			plot:point(0, 19.5),
+			plot:point(0, 22.5),
+		},
+	}
+	s.queue = Customers.start(points, function()
+		local paid = Economy.customerPays(s.state)
+		s.lastPay = os.clock()
+		s.plot:refreshTill(s.state)
+		publish(s)
+		return paid
+	end, function()
+		return Economy.currentStage(s.state)
+	end)
+
+	table.insert(
+		s.connections,
+		player.CharacterAdded:Connect(function(character)
+			placeCharacter(plot, character)
+		end)
+	)
+	if player.Character then
+		placeCharacter(plot, player.Character)
+	end
+
+	plot:refresh(state)
+	publish(s)
+	notify(player, "info", "Welcome to Cod Almighty! Step on the green button to buy your first fryer.")
+end
+
+local function onPlayerRemoving(player: Player)
+	local s = sessions[player]
+	if not s then
+		return
+	end
+	sessions[player] = nil
+	if s.queue then
+		s.queue:stop()
+	end
+	for _, c in s.connections do
+		c:Disconnect()
+	end
+	s.plot:release()
+end
+
+local function tick(dt: number)
+	local now = os.clock()
+	for _, s in sessions do
+		Economy.cook(s.state, dt)
+		if now - s.lastPay > Config.Economy.MaxUnpaidSeconds then
+			Economy.customerPays(s.state)
+			s.lastPay = now
+		end
+		s.plot:refreshButtons(s.state)
+		s.plot:refreshTill(s.state)
+		publish(s)
+	end
+end
+
+function Tycoon.start()
+	World.build()
+	for i = 1, Config.MaxPlayers do
+		local plot = Plot.new(i)
+		plot.onButton = onButton
+		plot.onTill = onTill
+		plots[i] = plot
+	end
+
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, p in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, p)
+	end
+
+	task.spawn(function()
+		local last = os.clock()
+		while true do
+			task.wait(Config.Economy.TickSeconds)
+			local now = os.clock()
+			tick(now - last)
+			last = now
+		end
+	end)
+end
+
+return Tycoon
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="13">
+        <Properties>
+          <string name="Name">UpgradeVisuals</string>
+          <string name="Source"><![CDATA[--!strict
+-- What each upgrade looks like once bought. Positions are in plot space:
+-- the van sits at the middle, serving hatch facing +Z (towards the sea).
+-- Upgrades with no builder yet get a simple labelled crate.
+
+local Build = require(script.Parent.Build)
+
+type Builder = (folder: Instance, at: (x: number, y: number, z: number) -> CFrame) -> ()
+
+local STEEL = Color3.fromRGB(190, 195, 205)
+local OIL = Color3.fromRGB(255, 200, 60)
+
+local function fryer(folder: Instance, at, x: number, z: number, colour: Color3, sparkly: boolean)
+	Build.part(folder, { Name = "FryerBody", Size = Vector3.new(4, 3.5, 3), CFrame = at(x, 1.75, z), Color = colour })
+	Build.part(folder, {
+		Name = "Oil",
+		Size = Vector3.new(3.2, 0.2, 2.2),
+		CFrame = at(x, 3.55, z),
+		Color = OIL,
+		Material = Enum.Material.Neon,
+	})
+	-- chip basket handle
+	Build.part(folder, { Name = "Handle", Size = Vector3.new(0.3, 0.3, 2), CFrame = at(x, 4, z + 1.6), Color = STEEL })
+	local steam = Instance.new("ParticleEmitter")
+	steam.Rate = 4
+	steam.Lifetime = NumberRange.new(1, 1.6)
+	steam.Speed = NumberRange.new(2, 3)
+	steam.Size = NumberSequence.new(0.6, 1.6)
+	steam.Transparency = NumberSequence.new(0.4, 1)
+	steam.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	steam.LightEmission = 0.2
+	steam.Parent = folder:FindFirstChild("Oil")
+	if sparkly then
+		local s = Instance.new("Sparkles")
+		s.SparkleColor = Color3.fromRGB(255, 240, 120)
+		s.Parent = folder:FindFirstChild("FryerBody")
+	end
+end
+
+local function person(folder: Instance, at, x: number, z: number, shirt: Color3, name: string)
+	Build.part(folder, { Name = "Legs", Size = Vector3.new(2, 2, 1), CFrame = at(x, 1, z), Color = Color3.fromRGB(50, 60, 90) })
+	Build.part(folder, { Name = "Body", Size = Vector3.new(2.4, 2.2, 1.2), CFrame = at(x, 3.1, z), Color = shirt })
+	Build.part(folder, {
+		Name = "Apron",
+		Size = Vector3.new(1.8, 2, 0.1),
+		CFrame = at(x, 2.9, z + 0.65),
+		Color = Color3.new(1, 1, 1),
+	})
+	local head = Build.part(folder, {
+		Name = "Head",
+		shape = "Ball",
+		Size = Vector3.new(1.8, 1.8, 1.8),
+		CFrame = at(x, 5.1, z),
+		Color = Color3.fromRGB(240, 195, 160),
+	})
+	Build.part(folder, {
+		Name = "Hat",
+		Size = Vector3.new(1.9, 0.6, 1.9),
+		CFrame = at(x, 6, z),
+		Color = Color3.new(1, 1, 1),
+	})
+	local tag = Build.billboard(head, name, 2.2, 5, 1.4)
+	tag.TextColor3 = Color3.fromRGB(255, 240, 200)
+end
+
+local function fish(folder: Instance, at, x: number, y: number, z: number, scale: number, colour: Color3)
+	Build.part(folder, {
+		Name = "FishBody",
+		shape = "Ball",
+		Size = Vector3.new(4, 2, 1) * scale,
+		CFrame = at(x, y, z),
+		Color = colour,
+	})
+	Build.part(folder, {
+		Name = "FishTail",
+		shape = "Wedge",
+		Size = Vector3.new(0.6, 1.8, 1.4) * scale,
+		CFrame = at(x + 2.4 * scale, y, z) * CFrame.Angles(0, math.pi / 2, 0),
+		Color = colour,
+	})
+	Build.part(folder, {
+		Name = "FishEye",
+		shape = "Ball",
+		Size = Vector3.new(0.4, 0.4, 0.4) * scale,
+		CFrame = at(x - 1.3 * scale, y + 0.3 * scale, z + 0.45 * scale),
+		Color = Color3.new(0, 0, 0),
+	})
+end
+
+local builders: { [string]: Builder } = {
+	fryer1 = function(folder, at)
+		fryer(folder, at, -12, 4, Color3.fromRGB(150, 150, 150), false)
+	end,
+	fryer2 = function(folder, at)
+		fryer(folder, at, -12, -1.5, Color3.fromRGB(255, 120, 170), true)
+	end,
+	shakers = function(folder, at)
+		Build.part(folder, {
+			Name = "Salt",
+			shape = "Cylinder",
+			Size = Vector3.new(0.9, 0.5, 0.5),
+			CFrame = at(-1.5, 4.5, 8.8) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = Color3.new(1, 1, 1),
+		})
+		Build.part(folder, {
+			Name = "Vinegar",
+			shape = "Cylinder",
+			Size = Vector3.new(1.4, 0.5, 0.5),
+			CFrame = at(-0.6, 4.75, 8.8) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = Color3.fromRGB(150, 80, 40),
+			Transparency = 0.2,
+		})
+	end,
+	cod = function(folder, at)
+		fish(folder, at, 2, 11.2, 4, 1.2, Color3.fromRGB(230, 160, 60))
+	end,
+	sausage = function(folder, at)
+		Build.part(folder, {
+			Name = "Sausage",
+			shape = "Cylinder",
+			Size = Vector3.new(3, 0.8, 0.8),
+			CFrame = at(-4, 11, 4) * CFrame.Angles(0, 0, math.rad(20)),
+			Color = Color3.fromRGB(190, 95, 60),
+		})
+	end,
+	vansign = function(folder, at)
+		local board = Build.part(folder, {
+			Name = "Sign",
+			Size = Vector3.new(12, 2.4, 0.4),
+			CFrame = at(0, 10.2, 7.2),
+			Color = Color3.fromRGB(30, 90, 170),
+		})
+		Build.label(board, Enum.NormalId.Front, "COD ALMIGHTY", Color3.fromRGB(255, 230, 90))
+		-- Front face of a part is -Z, so face the sign towards the sea
+		board.CFrame = board.CFrame * CFrame.Angles(0, math.pi, 0)
+	end,
+	deckchairs = function(folder, at)
+		local stripes = { Color3.fromRGB(240, 70, 70), Color3.fromRGB(70, 130, 240), Color3.fromRGB(70, 190, 110) }
+		for i, pos in { { 15, 1 }, { 19, -3 }, { 15, -7 } } do
+			local x, z = pos[1], pos[2]
+			Build.part(folder, {
+				Name = "ChairSeat",
+				Size = Vector3.new(2.4, 0.3, 2.2),
+				CFrame = at(x, 1.2, z),
+				Color = stripes[i],
+			})
+			Build.part(folder, {
+				Name = "ChairBack",
+				Size = Vector3.new(2.4, 2.6, 0.3),
+				CFrame = at(x, 2.2, z - 1.2) * CFrame.Angles(math.rad(-25), 0, 0),
+				Color = stripes[i],
+			})
+			Build.part(folder, {
+				Name = "ChairFrame",
+				Size = Vector3.new(2.6, 1.1, 0.2),
+				CFrame = at(x, 0.55, z + 0.9),
+				Color = Color3.fromRGB(170, 120, 70),
+			})
+		end
+	end,
+	dave = function(folder, at)
+		person(folder, at, -9.5, 8, Color3.fromRGB(60, 160, 220), "Dave")
+	end,
+	bunting = function(folder, at)
+		local colours = {
+			Color3.fromRGB(255, 90, 90),
+			Color3.fromRGB(255, 220, 80),
+			Color3.fromRGB(90, 180, 255),
+			Color3.fromRGB(120, 220, 120),
+		}
+		for side = -1, 1, 2 do
+			Build.part(folder, {
+				Name = "Pole",
+				Size = Vector3.new(0.5, 12, 0.5),
+				CFrame = at(side * 11, 6, 16),
+				Color = Color3.new(1, 1, 1),
+			})
+		end
+		for i = 0, 9 do
+			local x = -10 + i * 2.2
+			local sag = math.sin((i + 0.5) / 10 * math.pi) * 1.2
+			Build.part(folder, {
+				Name = "Flag",
+				Size = Vector3.new(0.1, 1, 1),
+				CFrame = at(x, 11 - sag, 16) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(math.pi / 4, 0, 0),
+				Color = colours[(i % #colours) + 1],
+				CanCollide = false,
+			})
+		end
+	end,
+	kiosk = function(folder, at)
+		-- Milestone 1: the Kiosk itself arrives in milestone 2
+		local board = Build.part(folder, {
+			Name = "ComingSoon",
+			Size = Vector3.new(10, 4, 0.4),
+			CFrame = at(0, 3, -17) * CFrame.Angles(0, math.pi, 0),
+			Color = Color3.fromRGB(255, 210, 60),
+		})
+		Build.label(board, Enum.NormalId.Front, "KIOSK UNDER CONSTRUCTION\nMind the cones!", Color3.fromRGB(40, 40, 40))
+		for i = -1, 1 do
+			Build.part(folder, {
+				Name = "Cone",
+				shape = "Cylinder",
+				Size = Vector3.new(1.6, 1, 1),
+				CFrame = at(i * 4, 0.8, -15) * CFrame.Angles(0, 0, math.pi / 2),
+				Color = Color3.fromRGB(255, 130, 30),
+			})
+		end
+	end,
+}
+
+local UpgradeVisuals = {}
+
+local CRATE_SPOTS = {
+	{ -18, -6 },
+	{ -18, -12 },
+	{ 18, -12 },
+	{ -6, -2 },
+	{ 6, -2 },
+}
+
+-- Build the look for one upgrade inside its own folder.
+function UpgradeVisuals.build(parent: Instance, plotCF: CFrame, id: string, name: string, index: number): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = id
+	local function at(x: number, y: number, z: number): CFrame
+		return plotCF * CFrame.new(x, y, z)
+	end
+	local builder = builders[id]
+	if builder then
+		builder(folder, at)
+	else
+		local spot = CRATE_SPOTS[(index % #CRATE_SPOTS) + 1]
+		local crate = Build.part(folder, {
+			Name = "Crate",
+			Size = Vector3.new(3, 3, 3),
+			CFrame = at(spot[1], 1.5, spot[2]),
+			Color = Color3.fromRGB(200, 150, 90),
+			Material = Enum.Material.WoodPlanks,
+		})
+		Build.billboard(crate, name, 3, 6, 1.5)
+	end
+	folder.Parent = parent
+	return folder
+end
+
+return UpgradeVisuals
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">World</string>
+          <string name="Source"><![CDATA[--!strict
+-- Builds the seafront: sand, sea, promenade, beach huts, bunting and the
+-- six empty plot pads. Everything is made from plain parts at start-up.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
+local Build = require(script.Parent.Build)
+
+local World = {}
+
+World.PlotSpacing = 64
+World.PlotSize = Vector3.new(48, 1, 40)
+
+-- Plot i (1..6) centre. Plots sit behind the promenade, facing the sea (+Z).
+function World.plotCFrame(i: number): CFrame
+	local x = (i - (Config.MaxPlayers + 1) / 2) * World.PlotSpacing
+	return CFrame.new(x, 0, -20)
+end
+
+local HUT_COLOURS = {
+	Color3.fromRGB(255, 120, 150),
+	Color3.fromRGB(110, 200, 255),
+	Color3.fromRGB(255, 220, 80),
+	Color3.fromRGB(140, 220, 120),
+	Color3.fromRGB(190, 140, 255),
+	Color3.fromRGB(255, 160, 80),
+}
+
+local function beachHut(parent: Instance, pos: Vector3, colour: Color3)
+	Build.part(parent, {
+		Name = "Hut",
+		Size = Vector3.new(6, 7, 6),
+		CFrame = CFrame.new(pos + Vector3.new(0, 3.5, 0)),
+		Color = colour,
+	})
+	Build.part(parent, {
+		Name = "Door",
+		Size = Vector3.new(2.6, 5, 0.3),
+		CFrame = CFrame.new(pos + Vector3.new(0, 2.5, -3.05)),
+		Color = Color3.new(1, 1, 1),
+	})
+	-- pitched roof: two wedges
+	for side = -1, 1, 2 do
+		Build.part(parent, {
+			Name = "Roof",
+			shape = "Wedge",
+			Size = Vector3.new(7, 2.5, 3.5),
+			CFrame = CFrame.new(pos + Vector3.new(0, 8.25, side * 1.75))
+				* CFrame.Angles(0, if side == 1 then 0 else math.pi, 0),
+			Color = Color3.fromRGB(250, 250, 250),
+		})
+	end
+end
+
+local function bunting(parent: Instance, a: Vector3, b: Vector3, flags: number)
+	local colours = HUT_COLOURS
+	for i = 0, flags - 1 do
+		local t = (i + 0.5) / flags
+		local sag = math.sin(t * math.pi) * 1.5
+		local pos = a:Lerp(b, t) - Vector3.new(0, sag + 0.7, 0)
+		Build.part(parent, {
+			Name = "Flag",
+			Size = Vector3.new(0.1, 1, 1),
+			-- a diamond hanging in the line of the string
+			CFrame = CFrame.lookAt(pos, pos + (b - a).Unit) * CFrame.Angles(math.pi / 4, 0, 0),
+			Color = colours[(i % #colours) + 1],
+			CanCollide = false,
+			CastShadow = false,
+		})
+	end
+end
+
+function World.build(): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = "Seafront"
+
+	local length = Config.MaxPlayers * World.PlotSpacing + 120
+
+	-- Back street behind the plots
+	Build.part(folder, {
+		Name = "Street",
+		Size = Vector3.new(length, 1, 40),
+		CFrame = CFrame.new(0, -0.5, -60),
+		Color = Color3.fromRGB(120, 120, 130),
+	})
+	-- Strip the plots sit on
+	Build.part(folder, {
+		Name = "PlotStrip",
+		Size = Vector3.new(length, 1, 40),
+		CFrame = CFrame.new(0, -0.5, -20),
+		Color = Color3.fromRGB(200, 200, 190),
+	})
+	-- Promenade
+	Build.part(folder, {
+		Name = "Promenade",
+		Size = Vector3.new(length, 1, 16),
+		CFrame = CFrame.new(0, -0.5, 8),
+		Color = Build.rgb(Config.Colours.Promenade),
+		Material = Enum.Material.Concrete,
+	})
+	-- Railings at the front of the promenade
+	Build.part(folder, {
+		Name = "Railing",
+		Size = Vector3.new(length, 0.4, 0.4),
+		CFrame = CFrame.new(0, 3, 16),
+		Color = Color3.fromRGB(40, 150, 140),
+	})
+	for x = -length / 2 + 4, length / 2 - 4, 8 do
+		Build.part(folder, {
+			Name = "RailPost",
+			Size = Vector3.new(0.4, 3, 0.4),
+			CFrame = CFrame.new(x, 1.5, 16),
+			Color = Color3.fromRGB(40, 150, 140),
+		})
+	end
+	-- Beach (slightly lower) with steps down
+	Build.part(folder, {
+		Name = "Beach",
+		Size = Vector3.new(length, 1, 50),
+		CFrame = CFrame.new(0, -2.5, 41),
+		Color = Build.rgb(Config.Colours.Sand),
+		Material = Enum.Material.Sand,
+	})
+	for i = 1, 3 do
+		Build.part(folder, {
+			Name = "Step",
+			Size = Vector3.new(12, 1, 2),
+			CFrame = CFrame.new(0, -0.5 - (i * 0.67), 16 + i * 2),
+			Color = Build.rgb(Config.Colours.Promenade),
+		})
+	end
+	-- Sea
+	Build.part(folder, {
+		Name = "Sea",
+		Size = Vector3.new(length + 400, 2, 300),
+		CFrame = CFrame.new(0, -3.5, 216),
+		Color = Build.rgb(Config.Colours.Sea),
+		Material = Enum.Material.Glass,
+		Transparency = 0.15,
+		CanCollide = false,
+	})
+	-- Invisible wall so nobody wanders into the sea
+	Build.part(folder, {
+		Name = "SeaWall",
+		Size = Vector3.new(length, 20, 1),
+		CFrame = CFrame.new(0, 8, 66),
+		Transparency = 1,
+	})
+
+	-- Beach huts along the sand
+	local huts = Instance.new("Folder")
+	huts.Name = "BeachHuts"
+	huts.Parent = folder
+	local n = 0
+	for x = -length / 2 + 20, length / 2 - 20, 16 do
+		n += 1
+		if math.abs(x) > 10 then -- leave the steps clear
+			beachHut(huts, Vector3.new(x, -2, 52), HUT_COLOURS[(n % #HUT_COLOURS) + 1])
+		end
+	end
+
+	-- Lamp posts with bunting along the promenade
+	local deco = Instance.new("Folder")
+	deco.Name = "Bunting"
+	deco.Parent = folder
+	local prev: Vector3? = nil
+	for x = -length / 2 + 10, length / 2 - 10, 24 do
+		Build.part(deco, {
+			Name = "Lamp",
+			Size = Vector3.new(0.6, 10, 0.6),
+			CFrame = CFrame.new(x, 5, 14.5),
+			Color = Color3.fromRGB(40, 150, 140),
+		})
+		Build.part(deco, {
+			Name = "LampTop",
+			shape = "Ball",
+			Size = Vector3.new(1.6, 1.6, 1.6),
+			CFrame = CFrame.new(x, 10.5, 14.5),
+			Color = Color3.fromRGB(255, 250, 220),
+			Material = Enum.Material.Neon,
+		})
+		local top = Vector3.new(x, 9.6, 14.5)
+		if prev then
+			bunting(deco, prev, top, 8)
+		end
+		prev = top
+	end
+
+	-- Spawn on the promenade
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "Spawn"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(10, 1, 6)
+	spawn.CFrame = CFrame.new(0, -0.4, 8)
+	spawn.Color = Color3.fromRGB(255, 220, 80)
+	spawn.Material = Enum.Material.SmoothPlastic
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Parent = folder
+
+	folder.Parent = workspace
+	return folder
+end
+
+return World
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="15">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="16">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="17">
+        <Properties>
+          <string name="Name">Client</string>
+          <string name="Source"><![CDATA[--!strict
+-- Cod Almighty client: shows cash, till and earnings, and pops up messages.
+-- It only displays what the server says. It never decides money.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Economy = require(ReplicatedStorage.Shared.Economy)
+
+local player = Players.LocalPlayer
+local Hud = require(script.Hud)
+
+local hud = Hud.create(player:WaitForChild("PlayerGui") :: PlayerGui)
+
+local function update()
+	local cash = player:GetAttribute("Cash")
+	local till = player:GetAttribute("Till")
+	local income = player:GetAttribute("Income")
+	local stage = player:GetAttribute("Stage")
+	hud.cash.Text = Economy.formatCash(if type(cash) == "number" then cash else 0)
+	hud.till.Text = "Till: " .. Economy.formatCash(if type(till) == "number" then till else 0)
+	hud.income.Text = "+" .. Economy.formatCash(if type(income) == "number" then income else 0) .. "/s"
+	hud.stage.Text = if type(stage) == "string" then stage else "Van"
+end
+
+for _, name in { "Cash", "Till", "Income", "Stage" } do
+	player:GetAttributeChangedSignal(name):Connect(update)
+end
+update()
+
+-- Toasts --------------------------------------------------------------------
+local COLOURS = {
+	buy = Color3.fromRGB(70, 205, 95),
+	cash = Color3.fromRGB(255, 200, 40),
+	info = Color3.fromRGB(60, 150, 230),
+	warn = Color3.fromRGB(225, 80, 70),
+}
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local notify = remotes:WaitForChild("Notify") :: RemoteEvent
+
+notify.OnClientEvent:Connect(function(kind: unknown, text: unknown)
+	if type(kind) ~= "string" or type(text) ~= "string" then
+		return
+	end
+	hud.toast(text, COLOURS[kind] or COLOURS.info)
+	if kind == "cash" then
+		-- little bounce on the cash display
+		local s = hud.cash:FindFirstChildOfClass("UIScale")
+		if s then
+			s.Scale = 1.15
+			TweenService:Create(s, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		end
+	end
+end)
+]]></string>
+        </Properties>
+        <Item class="ModuleScript" referent="18">
+          <Properties>
+            <string name="Name">Hud</string>
+            <string name="Source"><![CDATA[--!strict
+-- The on-screen display. Built in code so it is easy to tweak.
+-- Phone first: everything sits top-centre, away from the thumbstick
+-- (bottom-left) and jump button (bottom-right).
+
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+
+local Hud = {}
+
+export type Hud = {
+	gui: ScreenGui,
+	cash: TextLabel,
+	till: TextLabel,
+	income: TextLabel,
+	stage: TextLabel,
+	toast: (text: string, colour: Color3) -> (),
+}
+
+local FONT = Enum.Font.FredokaOne
+
+local function corner(parent: Instance, px: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, px)
+	c.Parent = parent
+end
+
+local function stroke(parent: Instance, thickness: number)
+	local s = Instance.new("UIStroke")
+	s.Thickness = thickness
+	s.Color = Color3.fromRGB(30, 40, 60)
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+end
+
+local function text(parent: Instance, name: string, size: UDim2, pos: UDim2, colour: Color3): TextLabel
+	local t = Instance.new("TextLabel")
+	t.Name = name
+	t.Size = size
+	t.Position = pos
+	t.BackgroundTransparency = 1
+	t.Font = FONT
+	t.TextScaled = true
+	t.TextColor3 = colour
+	t.TextStrokeTransparency = 0.4
+	t.Text = ""
+	t.Parent = parent
+	return t
+end
+
+function Hud.create(playerGui: PlayerGui): Hud
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "CodHud"
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+	-- Top panel
+	local panel = Instance.new("Frame")
+	panel.Name = "Panel"
+	panel.AnchorPoint = Vector2.new(0.5, 0)
+	panel.Position = UDim2.new(0.5, 0, 0, 6)
+	panel.Size = UDim2.new(0.5, 0, 0, 78)
+	panel.BackgroundColor3 = Color3.fromRGB(255, 250, 235)
+	panel.Parent = gui
+	corner(panel, 18)
+	stroke(panel, 3)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(250, 0)
+	limit.MaxSize = Vector2.new(420, math.huge)
+	limit.Parent = panel
+
+	local cash = text(panel, "Cash", UDim2.new(0.62, 0, 0.62, 0), UDim2.new(0.04, 0, 0.04, 0), Color3.fromRGB(40, 170, 70))
+	cash.TextXAlignment = Enum.TextXAlignment.Left
+	local scale = Instance.new("UIScale")
+	scale.Parent = cash
+
+	local income = text(panel, "Income", UDim2.new(0.34, 0, 0.36, 0), UDim2.new(0.62, 0, 0.08, 0), Color3.fromRGB(60, 120, 200))
+	income.TextXAlignment = Enum.TextXAlignment.Right
+	local stage = text(panel, "Stage", UDim2.new(0.34, 0, 0.3, 0), UDim2.new(0.62, 0, 0.5, 0), Color3.fromRGB(230, 120, 40))
+	stage.TextXAlignment = Enum.TextXAlignment.Right
+	local till = text(panel, "Till", UDim2.new(0.6, 0, 0.28, 0), UDim2.new(0.04, 0, 0.66, 0), Color3.fromRGB(200, 140, 0))
+	till.TextXAlignment = Enum.TextXAlignment.Left
+
+	-- Toast stack under the panel
+	local toasts = Instance.new("Frame")
+	toasts.Name = "Toasts"
+	toasts.AnchorPoint = Vector2.new(0.5, 0)
+	toasts.Position = UDim2.new(0.5, 0, 0, 92)
+	toasts.Size = UDim2.new(0.7, 0, 0, 160)
+	toasts.BackgroundTransparency = 1
+	toasts.Parent = gui
+	local tl = Instance.new("UISizeConstraint")
+	tl.MaxSize = Vector2.new(520, math.huge)
+	tl.Parent = toasts
+	local layout = Instance.new("UIListLayout")
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = toasts
+
+	local order = 0
+	local function toast(message: string, colour: Color3)
+		-- keep at most 3 on screen
+		local live = {}
+		for _, c in toasts:GetChildren() do
+			if c:IsA("TextLabel") then
+				table.insert(live, c)
+			end
+		end
+		table.sort(live, function(a, b)
+			return a.LayoutOrder < b.LayoutOrder
+		end)
+		while #live >= 3 do
+			table.remove(live, 1):Destroy()
+		end
+		order += 1
+		local t = text(toasts, "Toast", UDim2.new(1, 0, 0, 40), UDim2.new(), Color3.new(1, 1, 1))
+		t.LayoutOrder = order
+		t.BackgroundTransparency = 0.05
+		t.BackgroundColor3 = colour
+		t.Text = message
+		corner(t, 12)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 10)
+		pad.PaddingRight = UDim.new(0, 10)
+		pad.PaddingTop = UDim.new(0, 4)
+		pad.PaddingBottom = UDim.new(0, 4)
+		pad.Parent = t
+		task.delay(2.6, function()
+			if t.Parent then
+				TweenService:Create(t, TweenInfo.new(0.4), { BackgroundTransparency = 1, TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			end
+		end)
+		Debris:AddItem(t, 3.1)
+	end
+
+	gui.Parent = playerGui
+	return {
+		gui = gui,
+		cash = cash,
+		till = till,
+		income = income,
+		stage = stage,
+		toast = toast,
+	}
+end
+
+return Hud
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Workspace" referent="19">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <float name="Gravity">196.2</float>
+      <bool name="NeedsPivotMigration">false</bool>
+    </Properties>
+  </Item>
+</roblox>

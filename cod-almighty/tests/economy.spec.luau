@@ -1,0 +1,159 @@
+--!strict
+local Test = require("./Test")
+local Config = require("../src/shared/Config")
+local Economy = require("../src/shared/Economy")
+
+local it, eq, ok = Test.it, Test.eq, Test.ok
+
+it("new players start with starting cash and nothing owned", function()
+	local s = Economy.newState()
+	eq(s.cash, Config.Start.Cash)
+	eq(s.till, 0)
+	eq(next(s.owned), nil)
+	eq(Economy.currentStage(s), "Van")
+end)
+
+it("has at least 30 purchases with unique ids and positive prices", function()
+	ok(#Config.Upgrades >= 30, "only " .. #Config.Upgrades)
+	local seen = {}
+	for _, u in Config.Upgrades do
+		ok(not seen[u.id], "duplicate " .. u.id)
+		seen[u.id] = true
+		ok(u.cost > 0 and u.income > 0, u.id .. " needs cost and income")
+	end
+end)
+
+it("milestone 1 has exactly 10 Van upgrades, ending with the Kiosk", function()
+	local van = {}
+	for _, u in Config.Upgrades do
+		if u.stage == "Van" then
+			table.insert(van, u)
+		end
+	end
+	eq(#van, 10, "van upgrades")
+	eq(van[#van].id, "kiosk")
+end)
+
+it("prices rise within each stage", function()
+	local last: { [string]: number } = {}
+	for _, u in Config.Upgrades do
+		ok((last[u.stage] or 0) < u.cost, u.id .. " should cost more than the one before")
+		last[u.stage] = u.cost
+	end
+end)
+
+it("shows three buttons at a time, cheapest first", function()
+	local s = Economy.newState()
+	local a = Economy.available(s)
+	eq(#a, 3)
+	eq(a[1].id, "fryer1")
+	eq(a[2].id, "shakers")
+	eq(a[3].id, "cod")
+end)
+
+it("refuses to buy without enough cash and changes nothing", function()
+	local s = Economy.newState()
+	s.cash = 10
+	local done, why = Economy.buy(s, "fryer1")
+	eq(done, false)
+	eq(why, "cash")
+	eq(s.cash, 10)
+	eq(s.owned.fryer1, nil)
+end)
+
+it("buys an upgrade, takes the price and adds income", function()
+	local s = Economy.newState()
+	s.cash = 100
+	local before = Economy.incomePerSecond(s)
+	local done = Economy.buy(s, "fryer1")
+	eq(done, true)
+	eq(s.cash, 80)
+	eq(Economy.incomePerSecond(s), before + 2)
+end)
+
+it("cannot buy the same thing twice", function()
+	local s = Economy.newState()
+	s.cash = 1000
+	eq(Economy.buy(s, "fryer1"), true)
+	local done, why = Economy.buy(s, "fryer1")
+	eq(done, false)
+	eq(why, "owned")
+	eq(s.cash, 980)
+end)
+
+it("cannot buy unknown or locked upgrades", function()
+	local s = Economy.newState()
+	s.cash = 1e9
+	eq((Economy.buy(s, "not-a-thing")), false)
+	eq((Economy.buy(s, "bunting")), false, "bunting is not showing yet")
+	eq((Economy.buy(s, "kiosk")), false, "kiosk only after all van items")
+	eq((Economy.buy(s, "peas")), false, "kiosk items locked in the van")
+	eq(s.cash, 1e9)
+end)
+
+it("the Kiosk button appears only after every other Van item", function()
+	local s = Economy.newState()
+	s.cash = 1e9
+	for _, u in Config.Upgrades do
+		if u.stage == "Van" and u.kind ~= "stage" then
+			eq(Economy.buy(s, u.id), true, "buy " .. u.id)
+		end
+	end
+	local a = Economy.available(s)
+	eq(#a, 1)
+	eq(a[1].id, "kiosk")
+	eq(Economy.buy(s, "kiosk"), true)
+	eq(Economy.currentStage(s), "Kiosk")
+end)
+
+it("no buttons for stages not switched on yet", function()
+	local s = Economy.newState()
+	s.owned.kiosk = true
+	local saved = Config.EnabledStages.Kiosk
+	Config.EnabledStages.Kiosk = nil
+	eq(#Economy.available(s), 0)
+	Config.EnabledStages.Kiosk = saved
+end)
+
+it("money flows kitchen -> customer -> till -> bank", function()
+	local s = Economy.newState()
+	s.cash = 0
+	Economy.cook(s, 10) -- £1/s for 10s
+	eq(s.till, 0, "nothing in the till until a customer pays")
+	eq(Economy.customerPays(s), 10)
+	eq(s.till, 10)
+	eq(s.totalEarned, 10)
+	eq(Economy.collectTill(s), 10)
+	eq(s.till, 0)
+	eq(s.cash, 10)
+end)
+
+it("customers only pay whole pounds and keep the change for next time", function()
+	local s = Economy.newState()
+	Economy.cook(s, 2.5)
+	eq(Economy.customerPays(s), 2)
+	Economy.cook(s, 0.5)
+	eq(Economy.customerPays(s), 1)
+end)
+
+it("ignores negative cooking time", function()
+	local s = Economy.newState()
+	Economy.cook(s, -100)
+	eq(s.pending, 0)
+end)
+
+it("branches add 25% each", function()
+	local s = Economy.newState()
+	s.branches = 2
+	eq(Economy.incomePerSecond(s), Config.Start.BaseIncome * 1.5)
+end)
+
+it("formats cash the British way", function()
+	eq(Economy.formatCash(0), "£0")
+	eq(Economy.formatCash(999), "£999")
+	eq(Economy.formatCash(1000), "£1,000")
+	eq(Economy.formatCash(1234567.9), "£1,234,567")
+	eq(Economy.formatCash(-2500), "-£2,500")
+end)
+
+return nil

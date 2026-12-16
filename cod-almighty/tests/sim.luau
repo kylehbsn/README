@@ -1,0 +1,83 @@
+--!strict
+-- Economy pacing simulation. Run with:  lune run tests/sim
+-- A pretend player who walks to the till, collects, walks to the cheapest
+-- button and buys. All stages are switched on here so we can see the
+-- whole run, even the bits not built yet.
+
+local Config = require("../src/shared/Config")
+local Economy = require("../src/shared/Economy")
+
+local WALK_TO_TILL = 4 -- seconds
+local WALK_TO_BUTTON = 4
+
+for _, stage in Config.Stages do
+	Config.EnabledStages[stage] = true
+end
+
+local function simulate(cashMultiplier: number): { [string]: number }
+	local s = Economy.newState()
+	local t = 0
+	local nextCustomer = 6 -- first customer needs about 6s to walk up
+	local times: { [string]: number } = {}
+
+	local function advance(seconds: number)
+		local step = 0.5
+		local done = 0
+		while done < seconds do
+			local dt = math.min(step, seconds - done)
+			Economy.cook(s, dt * cashMultiplier)
+			t += dt
+			done += dt
+			if t >= nextCustomer then
+				Economy.customerPays(s)
+				nextCustomer = t + (Config.Customers.SpawnInterval[Economy.currentStage(s)] or 3)
+			end
+		end
+	end
+
+	while true do
+		local options = Economy.available(s)
+		if #options == 0 then
+			break
+		end
+		local cheapest = options[1]
+		for _, u in options do
+			if u.cost < cheapest.cost then
+				cheapest = u
+			end
+		end
+		-- wait until the till plus the bank covers it (check every second)
+		while s.cash + s.till < cheapest.cost do
+			advance(1)
+		end
+		if s.cash < cheapest.cost then
+			advance(WALK_TO_TILL)
+			Economy.collectTill(s)
+		end
+		advance(WALK_TO_BUTTON)
+		assert(Economy.buy(s, cheapest.id), "could not buy " .. cheapest.id)
+		times[cheapest.id] = t
+	end
+	times.__end = t
+	return times
+end
+
+local function mins(sec: number): string
+	if sec < 120 then
+		return string.format("%ds", math.floor(sec + 0.5))
+	end
+	return string.format("%.1f min", sec / 60)
+end
+
+local lastId = Config.Upgrades[#Config.Upgrades].id
+print("Milestone            Target        Free play    With 2x Cash")
+local free, double = simulate(1), simulate(2)
+local rows = {
+	{ "First upgrade", "under 20s", "fryer1" },
+	{ "Kiosk", "about 5 min", "kiosk" },
+	{ "Shop", "about 20 min", "shop" },
+	{ "Shop complete", "60-90 min", lastId },
+}
+for _, r in rows do
+	print(string.format("%-20s %-13s %-12s %s", r[1], r[2], mins(free[r[3]]), mins(double[r[3]])))
+end

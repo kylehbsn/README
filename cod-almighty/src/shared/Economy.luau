@@ -1,0 +1,156 @@
+--!strict
+-- Pure economy rules. No Roblox services here, so the same code runs in
+-- the game and in the offline tests.
+
+local Config = require("./Config")
+
+export type State = {
+	cash: number, -- banked money (safe from gulls)
+	till: number, -- collected from customers, not yet picked up
+	pending: number, -- cooked and waiting for a customer to pay
+	owned: { [string]: boolean },
+	branches: number,
+	totalEarned: number,
+}
+
+local Economy = {}
+
+local byId: { [string]: Config.Upgrade } = {}
+for _, u in Config.Upgrades do
+	assert(byId[u.id] == nil, "Duplicate upgrade id: " .. u.id)
+	byId[u.id] = u
+end
+
+function Economy.getUpgrade(id: string): Config.Upgrade?
+	return byId[id]
+end
+
+function Economy.newState(): State
+	return {
+		cash = Config.Start.Cash,
+		till = 0,
+		pending = 0,
+		owned = {},
+		branches = 0,
+		totalEarned = 0,
+	}
+end
+
+-- The stage you are on: the last stage whose unlocking upgrade you own.
+function Economy.currentStage(state: State): string
+	local stage = Config.Stages[1]
+	for _, u in Config.Upgrades do
+		if u.kind == "stage" and u.unlocks and state.owned[u.id] then
+			stage = u.unlocks
+		end
+	end
+	return stage
+end
+
+function Economy.multiplier(state: State): number
+	return 1 + Config.Economy.BranchBonus * state.branches
+end
+
+function Economy.incomePerSecond(state: State): number
+	local income = Config.Start.BaseIncome
+	for id in state.owned do
+		local u = byId[id]
+		if u then
+			income += u.income
+		end
+	end
+	return income * Economy.multiplier(state)
+end
+
+-- Upgrades that currently have a button: the next few unbought ones in this
+-- stage. The stage upgrade only appears once everything else is bought.
+function Economy.available(state: State): { Config.Upgrade }
+	local stage = Economy.currentStage(state)
+	local list = {}
+	if not Config.EnabledStages[stage] then
+		return list
+	end
+	local stageUpgrade: Config.Upgrade? = nil
+	local othersLeft = 0
+	for _, u in Config.Upgrades do
+		if u.stage == stage and not state.owned[u.id] then
+			if u.kind == "stage" then
+				stageUpgrade = u
+			else
+				othersLeft += 1
+				if #list < Config.Economy.VisibleButtons then
+					table.insert(list, u)
+				end
+			end
+		end
+	end
+	if othersLeft == 0 and stageUpgrade then
+		table.insert(list, stageUpgrade)
+	end
+	return list
+end
+
+function Economy.isAvailable(state: State, id: string): boolean
+	for _, u in Economy.available(state) do
+		if u.id == id then
+			return true
+		end
+	end
+	return false
+end
+
+-- Returns true, or false and a short reason. Changes state only on success.
+function Economy.buy(state: State, id: string): (boolean, string?)
+	local u = byId[id]
+	if not u then
+		return false, "unknown"
+	end
+	if state.owned[id] then
+		return false, "owned"
+	end
+	if not Economy.isAvailable(state, id) then
+		return false, "locked"
+	end
+	if state.cash < u.cost then
+		return false, "cash"
+	end
+	state.cash -= u.cost
+	state.owned[id] = true
+	return true, nil
+end
+
+-- Kitchen cooks for dt seconds: money waits for a customer to pay it.
+function Economy.cook(state: State, dt: number)
+	if dt > 0 then
+		state.pending += Economy.incomePerSecond(state) * dt
+	end
+end
+
+-- A customer pays: everything cooked so far goes into the till.
+function Economy.customerPays(state: State): number
+	local amount = math.floor(state.pending)
+	state.pending -= amount
+	state.till += amount
+	state.totalEarned += amount
+	return amount
+end
+
+-- Player touches the till: till moves to banked cash.
+function Economy.collectTill(state: State): number
+	local amount = state.till
+	state.till = 0
+	state.cash += amount
+	return amount
+end
+
+function Economy.formatCash(n: number): string
+	n = math.floor(n)
+	local s = tostring(math.abs(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	if out:sub(1, 1) == "," then
+		out = out:sub(2)
+	end
+	return (if n < 0 then "-£" else "£") .. out
+end
+
+return Economy
