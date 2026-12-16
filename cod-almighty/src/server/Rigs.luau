@@ -72,9 +72,23 @@ function Rigs.init()
 		bc:Destroy()
 	end
 	local head = model:FindFirstChild("Head")
-	if head and not head:FindFirstChildWhichIsA("Decal") then
+	if head and head:IsA("BasePart") then
+		-- Strip whatever face Roblox gave the default head (it can come with
+		-- extra eyebrow/expression bits that show as stray lines), then add
+		-- exactly one plain smile.
+		for _, d in head:GetChildren() do
+			if d:IsA("Decal") or d:IsA("SurfaceAppearance") or d:IsA("FaceControls") or d:IsA("WrapTarget") then
+				d:Destroy()
+			end
+		end
+		if head:IsA("MeshPart") then
+			pcall(function()
+				head.TextureID = ""
+			end)
+		end
 		local face = Instance.new("Decal")
 		face.Name = "face"
+		face.Face = Enum.NormalId.Front
 		face.Texture = "rbxasset://textures/face.png" -- Roblox's built-in smile
 		face.Parent = head
 	end
@@ -160,6 +174,21 @@ function Rigs.attach(model: Model, partName: string, piece: BasePart, offset: CF
 	weld.Part1 = piece
 	weld.Parent = piece
 	piece.Parent = model
+end
+
+-- Round shapes for hats and hair, so nothing boxy pokes through the
+-- rounded head. Returns the extra turn a cylinder needs to stand upright.
+-- For "cylinder", size is (height, diameter, diameter).
+function Rigs.shape(p: Part, kind: string?): CFrame
+	if kind == "cylinder" then
+		p.Shape = Enum.PartType.Cylinder
+		return CFrame.Angles(0, 0, math.pi / 2)
+	elseif kind == "dome" then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+	end
+	return CFrame.identity
 end
 
 -- Size of a body part (for fitting hats to heads).

@@ -188,7 +188,7 @@ local function makeRigNpc(): Npc?
 	local root = model.PrimaryPart :: BasePart
 	local head = model:FindFirstChild("Head") :: BasePart
 	local hs = Rigs.size(model, "Head")
-	local function piece(name: string, size: Vector3, colour: Color3, onPart: string, offset: CFrame, hidden: boolean, material: Enum.Material?)
+	local function piece(name: string, size: Vector3, colour: Color3, onPart: string, offset: CFrame, hidden: boolean, material: Enum.Material?, kind: string?)
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Size = size
@@ -198,12 +198,15 @@ local function makeRigNpc(): Npc?
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.CastShadow = false
 		p.Transparency = if hidden then 1 else 0
-		Rigs.attach(model, onPart, p, offset)
+		Rigs.attach(model, onPart, p, offset * Rigs.shape(p, kind))
 	end
-	piece("Hat", Vector3.new(hs.X * 1.15, hs.Y * 0.28, hs.Z * 1.15), HATS[1], "Head", CFrame.new(0, hs.Y * 0.52, 0), true)
-	piece("Hair", Vector3.new(hs.X * 1.06, hs.Y * 0.32, hs.Z * 1.06), HAIRS[1], "Head", CFrame.new(0, hs.Y * 0.42, hs.Z * 0.06), true)
-	piece("VipHat", Vector3.new(hs.X * 0.8, hs.Y * 0.95, hs.Z * 0.8), Color3.fromRGB(25, 25, 30), "Head", CFrame.new(0, hs.Y * 1.0, 0), true)
-	piece("VipBand", Vector3.new(hs.X * 0.86, hs.Y * 0.18, hs.Z * 0.86), Color3.fromRGB(255, 200, 40), "Head", CFrame.new(0, hs.Y * 0.64, 0), true, Enum.Material.Neon)
+	-- all round, and sitting on top of the head so nothing cuts across the face
+	-- flat cap, tipped forward a touch
+	piece("Hat", Vector3.new(hs.Y * 0.2, hs.X * 1.12, hs.Z * 1.12), HATS[1], "Head", CFrame.new(0, hs.Y * 0.5, hs.Z * 0.02) * CFrame.Angles(math.rad(-8), 0, 0), true, nil, "cylinder")
+	-- hair: a dome over the top and back of the head
+	piece("Hair", Vector3.new(hs.X * 1.06, hs.Y * 0.55, hs.Z * 1.08), HAIRS[1], "Head", CFrame.new(0, hs.Y * 0.36, hs.Z * 0.08), true, nil, "dome")
+	piece("VipHat", Vector3.new(hs.Y * 0.95, hs.X * 0.8, hs.Z * 0.8), Color3.fromRGB(25, 25, 30), "Head", CFrame.new(0, hs.Y * 0.95, 0), true, nil, "cylinder")
+	piece("VipBand", Vector3.new(hs.Y * 0.16, hs.X * 0.84, hs.Z * 0.84), Color3.fromRGB(255, 200, 40), "Head", CFrame.new(0, hs.Y * 0.6, 0), true, Enum.Material.Neon, "cylinder")
 	local cone = Instance.new("WedgePart")
 	cone.Name = "Cone"
 	cone.Size = Vector3.new(0.5, 0.8, 0.5)

@@ -78,7 +78,7 @@ local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt
 	model.Name = name
 	local hs = Rigs.size(model, "Head")
 	local ts = Rigs.size(model, "UpperTorso")
-	local function piece(size: Vector3, colour: Color3, onPart: string, offset: CFrame)
+	local function piece(size: Vector3, colour: Color3, onPart: string, offset: CFrame, kind: string?)
 		local p = Instance.new("Part")
 		p.Size = size
 		p.Color = colour
@@ -86,13 +86,15 @@ local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.CastShadow = false
-		Rigs.attach(model, onPart, p, offset)
+		Rigs.attach(model, onPart, p, offset * Rigs.shape(p, kind))
 	end
 	if style == "guard" then
-		piece(Vector3.new(hs.X * 0.9, hs.Y * 0.18, 0.1), Color3.fromRGB(15, 15, 20), "Head", CFrame.new(0, hs.Y * 0.08, -hs.Z * 0.5))
+		piece(Vector3.new(hs.X * 0.9, hs.Y * 0.18, 0.1), Color3.fromRGB(15, 15, 20), "Head", CFrame.new(0, hs.Y * 0.08, -hs.Z * 0.5 - 0.03))
 	else
 		-- chef's hat and apron
-		piece(Vector3.new(hs.X * 0.95, hs.Y * 0.9, hs.Z * 0.95), WHITE, "Head", CFrame.new(0, hs.Y * 0.85, 0))
+		-- chef's hat: a band, then a puffy top, sitting on the head
+		piece(Vector3.new(hs.Y * 0.5, hs.X * 0.92, hs.Z * 0.92), WHITE, "Head", CFrame.new(0, hs.Y * 0.62, 0), "cylinder")
+		piece(Vector3.new(hs.X * 1.15, hs.Y * 0.6, hs.Z * 1.15), WHITE, "Head", CFrame.new(0, hs.Y * 0.98, 0), "dome")
 		piece(Vector3.new(ts.X * 0.75, ts.Y * 1.3, 0.1), WHITE, "UpperTorso", CFrame.new(0, -ts.Y * 0.25, -ts.Z * 0.5 - 0.05))
 	end
 	local head = model:FindFirstChild("Head") :: BasePart
