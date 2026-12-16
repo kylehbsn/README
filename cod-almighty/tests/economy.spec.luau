@@ -148,6 +148,16 @@ it("branches add 25% each", function()
 	eq(Economy.incomePerSecond(s), Config.Start.BaseIncome * 1.5)
 end)
 
+it("shows earnings with pence so the branch bonus is visible", function()
+	local s = Economy.newState()
+	s.branches = 1
+	eq(Economy.formatRate(Economy.incomePerSecond(s)), "£1.25")
+	eq(Economy.formatRate(1), "£1")
+	eq(Economy.formatRate(2.5), "£2.50")
+	eq(Economy.formatRate(87.555), "£87.55")
+	eq(Economy.formatRate(1234.5), "£1,234")
+end)
+
 it("formats cash the British way", function()
 	eq(Economy.formatCash(0), "£0")
 	eq(Economy.formatCash(999), "£999")

@@ -200,4 +200,12 @@ function Economy.formatCash(n: number): string
 	return (if n < 0 then "-£" else "£") .. out
 end
 
+-- Earnings per second keep their pence when small (£1.25), so bonuses show.
+function Economy.formatRate(n: number): string
+	if n >= 100 or n == math.floor(n) then
+		return Economy.formatCash(n)
+	end
+	return string.format("£%.2f", math.floor(n * 100) / 100)
+end
+
 return Economy

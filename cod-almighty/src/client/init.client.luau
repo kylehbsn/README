@@ -22,7 +22,7 @@ local function update()
 	local stage = player:GetAttribute("Stage")
 	hud.cash.Text = Economy.formatCash(if type(cash) == "number" then cash else 0)
 	hud.till.Text = "Till: " .. Economy.formatCash(if type(till) == "number" then till else 0)
-	hud.income.Text = "+" .. Economy.formatCash(if type(income) == "number" then income else 0) .. "/s"
+	hud.income.Text = "+" .. Economy.formatRate(if type(income) == "number" then income else 0) .. "/s"
 	hud.stage.Text = if type(stage) == "string" then stage else "Van"
 end
 
