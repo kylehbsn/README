@@ -1,8 +1,8 @@
 # Cod Almighty
 
-A daft British seaside chippy tycoon for Roblox. Start with a rusty chip van, fry your way up to a proper shop, and (soon) fight off the seagulls.
+A daft British seaside chippy tycoon for Roblox. Start with a rusty chip van, fry your way up to a proper shop, and fight off the seagulls.
 
-**Status: milestone 3 of 5.** Six plots, 34 upgrades across three stages (Van, Kiosk, Shop), new branches, saving, seagull raids, Friday Night Rush, a tutorial, a daily reward and a leaderboard.
+**Status: milestone 4 of 5.** Six plots, 34 upgrades across three stages (Van, Kiosk, Shop), new branches, saving, seagull raids, Friday Night Rush, a tutorial, a daily reward, a leaderboard, a shop for paid items, settings with music and sound toggles, and some confetti.
 
 ## Play it
 
@@ -10,13 +10,14 @@ The game is published (private) to your Roblox place. Open the **Roblox app**, g
 
 ## Owner test menu
 
-Only the game's owner sees the purple **TEST** button on the left edge. The server checks every tap, so nobody else can use it.
+Only the game's owner sees the purple **TEST** button on the left edge, under SHOP and SETTINGS. The server checks every tap, so nobody else can use it.
 
 - **Give £1,000 / £100,000 / £1,000,000**: adds cash to your bank
 - **Show recent errors**: the last 30 server errors and warnings, plus errors from your own device
 - **Reset my save**: tap twice to wipe your progress back to a rusty van
 - **Start a gull raid**: gulls head for your till after the warning
 - **Start a rush**: double cash for the whole server for 3 minutes (adds 3 minutes if one is running)
+- **Pretend I own all passes**: switches every pass's effect on (or back off) so you can test them before they exist. Tap again to turn it off
 
 ## How to play
 
@@ -31,6 +32,15 @@ Only the game's owner sees the purple **TEST** button on the left edge. The serv
 - **Friday Night Rush**: every 15 minutes the whole server earns double for 3 minutes, with extra customers.
 - **Daily reward**: worth 2 minutes of your earnings, plus 20% for each day in a row (up to 7).
 - **Leaderboard**: lifetime earnings on the board by the promenade and in the Roblox player list.
+
+## Paid items
+
+All optional. Each one's ID is in `src/shared/Config.luau` and starts at 0. An item with ID 0 shows **Coming soon** in the shop and can't be bought.
+
+- **Game passes**: 2x Cash, Auto-collect, Golden Chippy (gold crown, sparkles and a gold chat tag), Seagull Bodyguard (Big Ron chases every gull off within a few seconds)
+- **Developer products**: Server Rush, plus three cash packs (Bag of Chips, Fish Supper, Family Feast). Pack sizes grow with your earnings, and the shop shows the exact amount before you buy
+- Prices shown in the game come live from Roblox, so whatever you set on the Creator Dashboard is what players see
+- Passes work the moment they're bought and every time you rejoin. Each pack purchase is granted once, and only confirmed to Roblox after it's saved
 
 ## Changing numbers
 
@@ -51,7 +61,7 @@ Tools: [Rojo](https://rojo.space) 7, StyLua, Selene, Lune, luau-lsp.
 
 - `src/shared`: Config, the economy rules and the save logic (used by the server, the client and the tests)
 - `src/server`: world, plots, customers, upgrades and the main game logic
-- `src/client`: the on-screen display
+- `src/client`: the on-screen display, shop, settings, sounds and test menu
 - `tests`: Lune tests and the economy simulation
 
 All art is built from plain Roblox parts. There are no Toolbox models, brands or borrowed music.
