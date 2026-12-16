@@ -47,6 +47,9 @@ type Npc = {
 	root: BasePart,
 	tag: TextLabel,
 	busy: boolean,
+	vip: string?, -- name, if this one is a VIP
+	prompt: ProximityPrompt,
+	onServe: ((player: Player) -> ())?,
 }
 
 -- One shared pool for the whole server.
@@ -106,6 +109,8 @@ local function makeNpc(): Npc
 		table.insert(parts, bit("Eye", { shape = "Ball", Size = Vector3.new(0.28, 0.28, 0.28), CFrame = CFrame.new(side * 0.35, 5.2, -0.82), Color = Color3.fromRGB(20, 20, 30) }))
 	end
 	table.insert(parts, bit("Smile", { Size = Vector3.new(0.6, 0.12, 0.1), CFrame = CFrame.new(0, 4.6, -0.86), Color = Color3.fromRGB(120, 40, 40) }))
+	table.insert(parts, bit("VipHat", { Size = Vector3.new(1.3, 1.5, 1.3), CFrame = CFrame.new(0, 6.5, 0), Color = Color3.fromRGB(25, 25, 30), Transparency = 1 }))
+	table.insert(parts, bit("VipBand", { Size = Vector3.new(1.4, 0.35, 1.4), CFrame = CFrame.new(0, 5.95, 0), Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Neon, Transparency = 1 }))
 	table.insert(parts, bit("Hair", { Size = Vector3.new(1.9, 0.6, 1.9), CFrame = CFrame.new(0, 5.75, 0.1) }))
 	-- a cone of chips, only shown once they've been served
 	table.insert(parts, bit("Cone", { shape = "Wedge", Size = Vector3.new(0.6, 0.9, 0.6), CFrame = CFrame.new(1.55, 2.3, -0.7) * CFrame.Angles(math.pi, 0, 0), Color = Color3.fromRGB(240, 80, 70), Transparency = 1 }))
@@ -115,8 +120,30 @@ local function makeNpc(): Npc
 	local tag = Build.billboard(head, "", 2.5, 4, 1.5)
 	tag.TextColor3 = Color3.fromRGB(120, 255, 120);
 	(tag.Parent :: BillboardGui).Enabled = false
+	local sparkles = Instance.new("Sparkles")
+	sparkles.SparkleColor = Color3.fromRGB(255, 210, 60)
+	sparkles.Enabled = false
+	sparkles.Parent = root
+	-- VIPs are served with a prompt (tap on phones, F on keyboard, Y on a controller)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Serve"
+	prompt.ObjectText = "VIP"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = Config.Vip.PromptDistance
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	prompt.Enabled = false
+	prompt.Parent = root
 	model.Parent = storage
-	return { model = model, root = root, tag = tag, busy = false }
+	local npc: Npc = { model = model, root = root, tag = tag, busy = false, vip = nil, prompt = prompt, onServe = nil }
+	prompt.Triggered:Connect(function(player)
+		local fn = npc.onServe
+		if fn then
+			fn(player)
+		end
+	end)
+	return npc
 end
 
 local function takeNpc(): Npc
@@ -149,6 +176,21 @@ local function dress(npc: Npc)
 		end
 	end
 	Customers.showChips(npc, false)
+	local isVip = npc.vip ~= nil
+	for _, name in { "VipHat", "VipBand" } do
+		(npc.model:FindFirstChild(name) :: BasePart).Transparency = if isVip then 0 else 1
+	end
+	if isVip then
+		hat.Transparency = 1
+	end
+	(npc.root:FindFirstChildOfClass("Sparkles") :: Sparkles).Enabled = isVip
+	if isVip then
+		npc.tag.Text = "⭐ " .. (npc.vip :: string)
+		npc.tag.TextColor3 = Color3.fromRGB(255, 215, 60);
+		(npc.tag.Parent :: BillboardGui).Enabled = true
+	else
+		npc.tag.TextColor3 = Color3.fromRGB(120, 255, 120)
+	end
 end
 
 function Customers.showChips(npc: Npc, on: boolean)
@@ -162,6 +204,9 @@ end
 
 local function releaseNpc(npc: Npc)
 	(npc.tag.Parent :: BillboardGui).Enabled = false
+	npc.prompt.Enabled = false
+	npc.onServe = nil
+	npc.vip = nil
 	npc.model.Parent = storage
 	npc.busy = false
 end
@@ -201,8 +246,47 @@ export type Queue = {
 	line: { Npc },
 	points: PlotPoints,
 	onPay: () -> number,
+	-- a VIP was served by `player`; returns the tip shown above their head
+	onVip: ((player: Player, name: string) -> number)?,
+	pendingVip: string?,
+	callVip: (self: Queue, name: string) -> (),
 	stop: (self: Queue) -> (),
 }
+
+-- At the hatch, a VIP waits a while to be served. Returns once served or
+-- out of patience.
+local function waitForService(q: Queue, npc: Npc)
+	local name = npc.vip :: string
+	local served = false
+	npc.prompt.ObjectText = name
+	npc.prompt.Enabled = true
+	npc.onServe = function(player: Player)
+		if served or not q.running then
+			return
+		end
+		-- belt and braces: they must really be standing close by
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root or (root.Position - npc.root.Position).Magnitude > Config.Vip.PromptDistance + 6 then
+			return
+		end
+		served = true
+		npc.prompt.Enabled = false
+		local tip = if q.onVip then q.onVip(player, name) else 0
+		npc.tag.Text = "Tip +£" .. tip .. "! Splendid!"
+	end
+	local deadline = os.clock() + Config.Vip.PatienceSeconds
+	while not served and q.running and os.clock() < deadline do
+		npc.tag.Text = "⭐ " .. name .. ": serve me! " .. math.ceil(deadline - os.clock())
+		task.wait(0.25)
+	end
+	npc.prompt.Enabled = false
+	npc.onServe = nil
+	if not served then
+		npc.tag.Text = "Hmph! Too slow."
+		npc.tag.TextColor3 = Color3.fromRGB(255, 140, 120)
+	end
+end
 
 local function indexOf(list: { Npc }, npc: Npc): number?
 	return table.find(list, npc)
@@ -224,13 +308,16 @@ local function runCustomer(q: Queue, npc: Npc)
 			break
 		end
 		if indexOf(q.line, npc) == 1 then
+			if npc.vip then
+				waitForService(q, npc)
+			end
 			task.wait(Config.Customers.ServeSeconds)
 			if not q.running then
 				break
 			end
 			local paid = q.onPay()
 			Customers.showChips(npc, true)
-			if paid > 0 then
+			if paid > 0 and not npc.vip then
 				npc.tag.Text = "+£" .. paid;
 				(npc.tag.Parent :: BillboardGui).Enabled = true
 			end
@@ -257,6 +344,11 @@ function Customers.start(points: PlotPoints, onPay: () -> number, intervalOf: ()
 		line = {},
 		points = points,
 		onPay = onPay,
+		onVip = nil,
+		pendingVip = nil,
+		callVip = function(self: Queue, name: string)
+			self.pendingVip = name
+		end,
 		stop = function(self: Queue)
 			self.running = false
 		end,
@@ -264,7 +356,10 @@ function Customers.start(points: PlotPoints, onPay: () -> number, intervalOf: ()
 	task.spawn(function()
 		while q.running do
 			if #q.line < Config.Customers.MaxPerPlot then
-				task.spawn(runCustomer, q, takeNpc())
+				local npc = takeNpc()
+				npc.vip = q.pendingVip
+				q.pendingVip = nil
+				task.spawn(runCustomer, q, npc)
 			end
 			task.wait(intervalOf())
 		end

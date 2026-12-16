@@ -50,6 +50,12 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			table.insert(owned, u.id)
 		end
 	end
+	local goals = {}
+	for _, g in Config.Goals.List do
+		if state.goals[g.id] then
+			table.insert(goals, g.id)
+		end
+	end
 	return {
 		cash = math.floor(state.cash),
 		till = math.floor(state.till),
@@ -61,11 +67,13 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			playSeconds = math.floor(state.stats.playSeconds),
 			joins = state.stats.joins,
 			gullsShooed = state.stats.gullsShooed,
+			vipsServed = state.stats.vipsServed,
 			tutorialDone = state.stats.tutorialDone,
 		},
 		settings = { music = state.settings.music, sound = state.settings.sound },
 		daily = { lastDay = state.daily.lastDay, streak = state.daily.streak },
 		receipts = table.clone(state.receipts),
+		goals = goals,
 	}
 end
 
@@ -102,6 +110,7 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 	state.stats.playSeconds = num(stats.playSeconds, 0)
 	state.stats.joins = math.floor(num(stats.joins, 0))
 	state.stats.gullsShooed = math.floor(num(stats.gullsShooed, 0))
+	state.stats.vipsServed = math.floor(num(stats.vipsServed, 0))
 	state.stats.tutorialDone = bool(stats.tutorialDone, false)
 	local daily: { [string]: any } = if type(data.daily) == "table" then data.daily :: any else {}
 	state.daily.lastDay = if type(daily.lastDay) == "number" and daily.lastDay == daily.lastDay
@@ -112,6 +121,13 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 		for _, id in data.receipts do
 			if type(id) == "string" then
 				table.insert(state.receipts, id)
+			end
+		end
+	end
+	if type(data.goals) == "table" then
+		for _, id in data.goals do
+			if type(id) == "string" then
+				state.goals[id] = true
 			end
 		end
 	end
@@ -138,6 +154,13 @@ function SaveLogic.migrate(record: { [string]: any }): { [string]: any }
 		-- v3 remembers developer product receipts
 		data.receipts = {}
 		record.version = 3
+	end
+	if record.version < 4 then
+		-- v4 adds VIP customers and goals
+		data.stats = if type(data.stats) == "table" then table.clone(data.stats) else {}
+		data.stats.vipsServed = 0
+		data.goals = {}
+		record.version = 4
 	end
 	record.version = Config.Save.DataVersion
 	return record

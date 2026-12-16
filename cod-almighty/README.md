@@ -32,6 +32,8 @@ Only the game's owner sees the purple **TEST** button on the left edge, under SH
 - Your progress saves automatically every minute, when you leave and when the server shuts down.
 - **Seagulls** raid every 1 to 2 minutes (not in your first 2 minutes). Tap them, press the big **SHOO!** button, or press X on a controller. Ignore them and they nick a little from your uncollected till, never your bank. Help on other people's plots to share the bonus.
 - **Friday Night Rush**: every 15 minutes the whole server earns double for 3 minutes, with extra customers.
+- **VIP customers**: every minute or two a VIP (gold hat, sparkles) joins your queue. Walk up and tap **Serve** within 12 seconds for a tip. Anyone can serve; helpers share the tip.
+- **Goals**: tap **GOALS** for a list of targets. Each pays out by itself when done.
 - **Daily reward**: worth 2 minutes of your earnings, plus 20% for each day in a row (up to 7).
 - **Leaderboard**: lifetime earnings on the board by the promenade and in the Roblox player list.
 

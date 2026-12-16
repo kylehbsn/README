@@ -58,6 +58,9 @@ Remotes.TutorialDone = event("TutorialDone")
 -- Client -> server: GetShop() returns what the shop shows (rate limited).
 Remotes.GetShop = func("GetShop")
 
+-- Client -> server: GetGoals() returns the goal list with progress (rate limited).
+Remotes.GetGoals = func("GetGoals")
+
 -- Client -> server: Buy(key). Checked, then Roblox shows its own prompt.
 Remotes.Buy = event("Buy")
 

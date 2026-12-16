@@ -150,6 +150,8 @@ After any update, refresh old servers at **Configurations → Server management 
 - [ ] Shop complete → gold **Open a New Branch** button → it asks first → you're back to a van with +25%.
 - [ ] Gulls: the warning shows, then gulls arrive. Tapping one gives "+£", and ignoring one takes a little from the till only.
 - [ ] Rush: the countdown shows, and TEST → Start a rush gives a gold banner and double £/s.
+- [ ] VIPs: a "⭐ … is in your queue" message appears, and a VIP with a gold hat walks up. Tapping **Serve** at the hatch gives a tip. Waiting 12 seconds makes them say "Hmph! Too slow."
+- [ ] Goals: **GOALS** shows progress bars, and finishing one (e.g. your first upgrade) pops "🎯 Goal done" and adds cash.
 - [ ] Daily reward: after TEST → Reset my save, the pop-up shows and Claim adds cash.
 - [ ] The tutorial shows after a reset, and Skip works.
 - [ ] Settings: Music and Sound switch ON/OFF and stay that way after rejoining.

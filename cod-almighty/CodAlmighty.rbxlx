@@ -195,6 +195,57 @@ Config.Daily = {
 }
 
 -- Leaderboard board on the promenade
+-- VIP customers: now and then a special customer joins your queue. Walk
+-- up and tap Serve before they lose patience for a tip. Anyone can serve;
+-- a helper on someone else's plot splits the tip like gull bonuses.
+Config.Vip = {
+	Enabled = true,
+	MinInterval = 60, -- seconds between VIPs on one plot
+	MaxInterval = 120,
+	GraceSeconds = 60, -- no VIPs in a new player's first minute
+	PatienceSeconds = 12, -- how long they wait at the hatch to be served
+	TipSeconds = 6, -- tip = this many seconds of your earnings...
+	TipMin = 20, -- ...and at least £20
+	HelperShare = 0.5,
+	PromptDistance = 14,
+	Names = {
+		"The Mayor",
+		"A Very Posh Lady",
+		"Grandad Bert",
+		"A Hungry Pirate",
+		"The Vicar",
+		"Lifeguard Lou",
+		"A Famous Food Critic",
+		"The Ice Cream Man (on his day off)",
+	},
+}
+
+-- Goals: one-off targets with a cash reward worth some seconds of your
+-- earnings (so they stay worth having at every stage). Claimed goals are
+-- saved and never pay twice. stat is one of: upgradesBought, gullsShooed,
+-- vipsServed, branches, totalEarned, stage (1 Van, 2 Kiosk, 3 Shop).
+export type GoalDef = { id: string, text: string, stat: string, target: number, seconds: number }
+Config.Goals = {
+	MinReward = 25,
+	List = {
+		{ id = "first", text = "Buy your first upgrade", stat = "upgradesBought", target = 1, seconds = 15 },
+		{ id = "up10", text = "Buy 10 upgrades", stat = "upgradesBought", target = 10, seconds = 20 },
+		{ id = "shoo5", text = "Shoo 5 seagulls", stat = "gullsShooed", target = 5, seconds = 30 },
+		{ id = "kiosk", text = "Open your Kiosk", stat = "stage", target = 2, seconds = 30 },
+		{ id = "vip3", text = "Serve 3 VIPs", stat = "vipsServed", target = 3, seconds = 30 },
+		{ id = "up25", text = "Buy 25 upgrades", stat = "upgradesBought", target = 25, seconds = 30 },
+		{ id = "shop", text = "Open your Shop", stat = "stage", target = 3, seconds = 45 },
+		{ id = "shoo25", text = "Shoo 25 seagulls", stat = "gullsShooed", target = 25, seconds = 45 },
+		{ id = "vip15", text = "Serve 15 VIPs", stat = "vipsServed", target = 15, seconds = 45 },
+		{ id = "million", text = "Earn £1,000,000 in total", stat = "totalEarned", target = 1000000, seconds = 60 },
+		{ id = "branch1", text = "Open your first branch", stat = "branches", target = 1, seconds = 90 },
+		{ id = "shoo100", text = "Shoo 100 seagulls", stat = "gullsShooed", target = 100, seconds = 60 },
+		{ id = "vip50", text = "Serve 50 VIPs", stat = "vipsServed", target = 50, seconds = 60 },
+		{ id = "branch3", text = "Open 3 branches", stat = "branches", target = 3, seconds = 90 },
+		{ id = "hundredmillion", text = "Earn £100,000,000 in total", stat = "totalEarned", target = 100000000, seconds = 90 },
+	} :: { GoalDef },
+}
+
 Config.Leaderboard = {
 	RefreshSeconds = 5,
 	Rows = 6,
@@ -303,7 +354,7 @@ Config.Purchases = {
 -- Saving --------------------------------------------------------------------
 Config.Save = {
 	StoreName = "CodAlmighty_PlayerData_v1", -- changing this starts everyone afresh
-	DataVersion = 3, -- bump when the save layout changes, and add a migration
+	DataVersion = 4, -- bump when the save layout changes, and add a migration
 	AutosaveSeconds = 60,
 	LockExpirySeconds = 240, -- a crashed server's lock is ignored after this
 	LoadAttempts = 7, -- tries while another server still holds the lock
@@ -374,6 +425,7 @@ export type State = {
 	settings: Settings,
 	daily: Daily,
 	receipts: { string }, -- recent developer product PurchaseIds (newest last)
+	goals: { [string]: boolean }, -- goals already claimed
 }
 
 export type Daily = {
@@ -386,6 +438,7 @@ export type Stats = {
 	playSeconds: number,
 	joins: number,
 	gullsShooed: number,
+	vipsServed: number,
 	tutorialDone: boolean,
 }
 
@@ -414,10 +467,18 @@ function Economy.newState(): State
 		owned = {},
 		branches = 0,
 		totalEarned = 0,
-		stats = { upgradesBought = 0, playSeconds = 0, joins = 0, gullsShooed = 0, tutorialDone = false },
+		stats = {
+			upgradesBought = 0,
+			playSeconds = 0,
+			joins = 0,
+			gullsShooed = 0,
+			vipsServed = 0,
+			tutorialDone = false,
+		},
 		settings = { music = true, sound = true },
 		daily = { lastDay = -1, streak = 0 },
 		receipts = {},
+		goals = {},
 	}
 end
 
@@ -561,6 +622,48 @@ end
 function Economy.shooBonus(ownerState: State): number
 	local g = Config.Gulls
 	return math.max(g.ShooBonusMin, math.floor(Economy.incomePerSecond(ownerState) * g.ShooBonusSeconds))
+end
+
+-- VIP tip: a few seconds of the owner's earnings.
+function Economy.vipTip(ownerState: State): number
+	local v = Config.Vip
+	return math.max(v.TipMin, math.floor(Economy.incomePerSecond(ownerState) * v.TipSeconds))
+end
+
+-- Goals ---------------------------------------------------------------------
+function Economy.goalProgress(state: State, goal: Config.GoalDef): number
+	local stat = goal.stat
+	if stat == "stage" then
+		if state.branches > 0 then
+			return #Config.Stages -- you've done every stage at least once
+		end
+		return table.find(Config.Stages, Economy.currentStage(state)) or 1
+	elseif stat == "branches" then
+		return state.branches
+	elseif stat == "totalEarned" then
+		return state.totalEarned
+	end
+	local v = (state.stats :: any)[stat]
+	return if type(v) == "number" then v else 0
+end
+
+function Economy.goalReward(state: State, goal: Config.GoalDef): number
+	return math.max(Config.Goals.MinReward, math.floor(Economy.incomePerSecond(state) * goal.seconds))
+end
+
+-- Pays out every goal that's done but not yet claimed. Returns what was
+-- claimed (in list order) so the server can say so.
+function Economy.claimGoals(state: State): { { goal: Config.GoalDef, amount: number } }
+	local claimed = {}
+	for _, goal in Config.Goals.List do
+		if not state.goals[goal.id] and Economy.goalProgress(state, goal) >= goal.target then
+			local amount = Economy.goalReward(state, goal)
+			state.goals[goal.id] = true
+			state.cash += amount
+			table.insert(claimed, { goal = goal, amount = amount })
+		end
+	end
+	return claimed
 end
 
 -- Daily reward -------------------------------------------------------------
@@ -816,6 +919,12 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			table.insert(owned, u.id)
 		end
 	end
+	local goals = {}
+	for _, g in Config.Goals.List do
+		if state.goals[g.id] then
+			table.insert(goals, g.id)
+		end
+	end
 	return {
 		cash = math.floor(state.cash),
 		till = math.floor(state.till),
@@ -827,11 +936,13 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			playSeconds = math.floor(state.stats.playSeconds),
 			joins = state.stats.joins,
 			gullsShooed = state.stats.gullsShooed,
+			vipsServed = state.stats.vipsServed,
 			tutorialDone = state.stats.tutorialDone,
 		},
 		settings = { music = state.settings.music, sound = state.settings.sound },
 		daily = { lastDay = state.daily.lastDay, streak = state.daily.streak },
 		receipts = table.clone(state.receipts),
+		goals = goals,
 	}
 end
 
@@ -868,6 +979,7 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 	state.stats.playSeconds = num(stats.playSeconds, 0)
 	state.stats.joins = math.floor(num(stats.joins, 0))
 	state.stats.gullsShooed = math.floor(num(stats.gullsShooed, 0))
+	state.stats.vipsServed = math.floor(num(stats.vipsServed, 0))
 	state.stats.tutorialDone = bool(stats.tutorialDone, false)
 	local daily: { [string]: any } = if type(data.daily) == "table" then data.daily :: any else {}
 	state.daily.lastDay = if type(daily.lastDay) == "number" and daily.lastDay == daily.lastDay
@@ -878,6 +990,13 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 		for _, id in data.receipts do
 			if type(id) == "string" then
 				table.insert(state.receipts, id)
+			end
+		end
+	end
+	if type(data.goals) == "table" then
+		for _, id in data.goals do
+			if type(id) == "string" then
+				state.goals[id] = true
 			end
 		end
 	end
@@ -904,6 +1023,13 @@ function SaveLogic.migrate(record: { [string]: any }): { [string]: any }
 		-- v3 remembers developer product receipts
 		data.receipts = {}
 		record.version = 3
+	end
+	if record.version < 4 then
+		-- v4 adds VIP customers and goals
+		data.stats = if type(data.stats) == "table" then table.clone(data.stats) else {}
+		data.stats.vipsServed = 0
+		data.goals = {}
+		record.version = 4
 	end
 	record.version = Config.Save.DataVersion
 	return record
@@ -1568,6 +1694,9 @@ type Npc = {
 	root: BasePart,
 	tag: TextLabel,
 	busy: boolean,
+	vip: string?, -- name, if this one is a VIP
+	prompt: ProximityPrompt,
+	onServe: ((player: Player) -> ())?,
 }
 
 -- One shared pool for the whole server.
@@ -1627,6 +1756,8 @@ local function makeNpc(): Npc
 		table.insert(parts, bit("Eye", { shape = "Ball", Size = Vector3.new(0.28, 0.28, 0.28), CFrame = CFrame.new(side * 0.35, 5.2, -0.82), Color = Color3.fromRGB(20, 20, 30) }))
 	end
 	table.insert(parts, bit("Smile", { Size = Vector3.new(0.6, 0.12, 0.1), CFrame = CFrame.new(0, 4.6, -0.86), Color = Color3.fromRGB(120, 40, 40) }))
+	table.insert(parts, bit("VipHat", { Size = Vector3.new(1.3, 1.5, 1.3), CFrame = CFrame.new(0, 6.5, 0), Color = Color3.fromRGB(25, 25, 30), Transparency = 1 }))
+	table.insert(parts, bit("VipBand", { Size = Vector3.new(1.4, 0.35, 1.4), CFrame = CFrame.new(0, 5.95, 0), Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Neon, Transparency = 1 }))
 	table.insert(parts, bit("Hair", { Size = Vector3.new(1.9, 0.6, 1.9), CFrame = CFrame.new(0, 5.75, 0.1) }))
 	-- a cone of chips, only shown once they've been served
 	table.insert(parts, bit("Cone", { shape = "Wedge", Size = Vector3.new(0.6, 0.9, 0.6), CFrame = CFrame.new(1.55, 2.3, -0.7) * CFrame.Angles(math.pi, 0, 0), Color = Color3.fromRGB(240, 80, 70), Transparency = 1 }))
@@ -1636,8 +1767,30 @@ local function makeNpc(): Npc
 	local tag = Build.billboard(head, "", 2.5, 4, 1.5)
 	tag.TextColor3 = Color3.fromRGB(120, 255, 120);
 	(tag.Parent :: BillboardGui).Enabled = false
+	local sparkles = Instance.new("Sparkles")
+	sparkles.SparkleColor = Color3.fromRGB(255, 210, 60)
+	sparkles.Enabled = false
+	sparkles.Parent = root
+	-- VIPs are served with a prompt (tap on phones, F on keyboard, Y on a controller)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Serve"
+	prompt.ObjectText = "VIP"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = Config.Vip.PromptDistance
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	prompt.Enabled = false
+	prompt.Parent = root
 	model.Parent = storage
-	return { model = model, root = root, tag = tag, busy = false }
+	local npc: Npc = { model = model, root = root, tag = tag, busy = false, vip = nil, prompt = prompt, onServe = nil }
+	prompt.Triggered:Connect(function(player)
+		local fn = npc.onServe
+		if fn then
+			fn(player)
+		end
+	end)
+	return npc
 end
 
 local function takeNpc(): Npc
@@ -1670,6 +1823,21 @@ local function dress(npc: Npc)
 		end
 	end
 	Customers.showChips(npc, false)
+	local isVip = npc.vip ~= nil
+	for _, name in { "VipHat", "VipBand" } do
+		(npc.model:FindFirstChild(name) :: BasePart).Transparency = if isVip then 0 else 1
+	end
+	if isVip then
+		hat.Transparency = 1
+	end
+	(npc.root:FindFirstChildOfClass("Sparkles") :: Sparkles).Enabled = isVip
+	if isVip then
+		npc.tag.Text = "⭐ " .. (npc.vip :: string)
+		npc.tag.TextColor3 = Color3.fromRGB(255, 215, 60);
+		(npc.tag.Parent :: BillboardGui).Enabled = true
+	else
+		npc.tag.TextColor3 = Color3.fromRGB(120, 255, 120)
+	end
 end
 
 function Customers.showChips(npc: Npc, on: boolean)
@@ -1683,6 +1851,9 @@ end
 
 local function releaseNpc(npc: Npc)
 	(npc.tag.Parent :: BillboardGui).Enabled = false
+	npc.prompt.Enabled = false
+	npc.onServe = nil
+	npc.vip = nil
 	npc.model.Parent = storage
 	npc.busy = false
 end
@@ -1722,8 +1893,47 @@ export type Queue = {
 	line: { Npc },
 	points: PlotPoints,
 	onPay: () -> number,
+	-- a VIP was served by `player`; returns the tip shown above their head
+	onVip: ((player: Player, name: string) -> number)?,
+	pendingVip: string?,
+	callVip: (self: Queue, name: string) -> (),
 	stop: (self: Queue) -> (),
 }
+
+-- At the hatch, a VIP waits a while to be served. Returns once served or
+-- out of patience.
+local function waitForService(q: Queue, npc: Npc)
+	local name = npc.vip :: string
+	local served = false
+	npc.prompt.ObjectText = name
+	npc.prompt.Enabled = true
+	npc.onServe = function(player: Player)
+		if served or not q.running then
+			return
+		end
+		-- belt and braces: they must really be standing close by
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root or (root.Position - npc.root.Position).Magnitude > Config.Vip.PromptDistance + 6 then
+			return
+		end
+		served = true
+		npc.prompt.Enabled = false
+		local tip = if q.onVip then q.onVip(player, name) else 0
+		npc.tag.Text = "Tip +£" .. tip .. "! Splendid!"
+	end
+	local deadline = os.clock() + Config.Vip.PatienceSeconds
+	while not served and q.running and os.clock() < deadline do
+		npc.tag.Text = "⭐ " .. name .. ": serve me! " .. math.ceil(deadline - os.clock())
+		task.wait(0.25)
+	end
+	npc.prompt.Enabled = false
+	npc.onServe = nil
+	if not served then
+		npc.tag.Text = "Hmph! Too slow."
+		npc.tag.TextColor3 = Color3.fromRGB(255, 140, 120)
+	end
+end
 
 local function indexOf(list: { Npc }, npc: Npc): number?
 	return table.find(list, npc)
@@ -1745,13 +1955,16 @@ local function runCustomer(q: Queue, npc: Npc)
 			break
 		end
 		if indexOf(q.line, npc) == 1 then
+			if npc.vip then
+				waitForService(q, npc)
+			end
 			task.wait(Config.Customers.ServeSeconds)
 			if not q.running then
 				break
 			end
 			local paid = q.onPay()
 			Customers.showChips(npc, true)
-			if paid > 0 then
+			if paid > 0 and not npc.vip then
 				npc.tag.Text = "+£" .. paid;
 				(npc.tag.Parent :: BillboardGui).Enabled = true
 			end
@@ -1778,6 +1991,11 @@ function Customers.start(points: PlotPoints, onPay: () -> number, intervalOf: ()
 		line = {},
 		points = points,
 		onPay = onPay,
+		onVip = nil,
+		pendingVip = nil,
+		callVip = function(self: Queue, name: string)
+			self.pendingVip = name
+		end,
 		stop = function(self: Queue)
 			self.running = false
 		end,
@@ -1785,7 +2003,10 @@ function Customers.start(points: PlotPoints, onPay: () -> number, intervalOf: ()
 	task.spawn(function()
 		while q.running do
 			if #q.line < Config.Customers.MaxPerPlot then
-				task.spawn(runCustomer, q, takeNpc())
+				local npc = takeNpc()
+				npc.vip = q.pendingVip
+				q.pendingVip = nil
+				task.spawn(runCustomer, q, npc)
 			end
 			task.wait(intervalOf())
 		end
@@ -2786,6 +3007,9 @@ Remotes.TutorialDone = event("TutorialDone")
 -- Client -> server: GetShop() returns what the shop shows (rate limited).
 Remotes.GetShop = func("GetShop")
 
+-- Client -> server: GetGoals() returns the goal list with progress (rate limited).
+Remotes.GetGoals = func("GetGoals")
+
 -- Client -> server: Buy(key). Checked, then Roblox shows its own prompt.
 Remotes.Buy = event("Buy")
 
@@ -3633,6 +3857,7 @@ type Session = {
 	lastTooDear: number,
 	branchOffered: boolean,
 	nextRaidAt: number,
+	nextVipAt: number,
 	dailyOffer: { today: number, amount: number }?,
 	lastAutoCollect: number,
 	connections: { RBXScriptConnection },
@@ -3679,6 +3904,10 @@ end
 local function nextRaidDelay(): number
 	local g = Config.Gulls
 	return Random.new():NextNumber(g.MinInterval, g.MaxInterval) + g.WarningSeconds + g.CircleSeconds
+end
+
+local function nextVipDelay(): number
+	return Random.new():NextNumber(Config.Vip.MinInterval, Config.Vip.MaxInterval)
 end
 
 local function today(): number
@@ -3789,6 +4018,40 @@ local function placeCharacter(plot: Plot.Plot, character: Model)
 	end)
 end
 
+-- Someone served a VIP on `owner`'s plot. A helper splits the tip.
+local function vipServed(owner: Player, server: Player, name: string): number
+	local o = sessions[owner]
+	if not o then
+		return 0
+	end
+	local tip = Economy.vipTip(o.state)
+	local helper = if server ~= owner then sessions[server] else nil
+	if helper then
+		local helperShare = math.floor(tip * Config.Vip.HelperShare)
+		helper.state.cash += helperShare
+		helper.state.stats.vipsServed += 1
+		o.state.cash += tip - helperShare
+		publish(helper)
+		publish(o)
+		notify(server, "cash", "You served " .. name .. " for " .. owner.DisplayName .. ": +" .. Economy.formatCash(helperShare))
+		notify(owner, "cash", server.DisplayName .. " served your VIP: +" .. Economy.formatCash(tip - helperShare))
+	else
+		o.state.cash += tip
+		o.state.stats.vipsServed += 1
+		o.plot:refreshButtons(o.state)
+		publish(o)
+		notify(owner, "cash", name .. " tipped you " .. Economy.formatCash(tip) .. "!")
+	end
+	return tip
+end
+
+-- Pay out any goals that are now done.
+local function checkGoals(s: Session)
+	for _, c in Economy.claimGoals(s.state) do
+		notify(s.player, "buy", "🎯 Goal done: " .. c.goal.text .. "! +" .. Economy.formatCash(c.amount))
+	end
+end
+
 -- Turn pass looks and effects on/off. Called on join and when a pass changes.
 local sparkleName = "GoldenChippySparkles"
 local function applyCharacterLook(player: Player, character: Model?)
@@ -3853,6 +4116,7 @@ local function onPlayerAdded(player: Player)
 		lastTooDear = 0,
 		branchOffered = false,
 		nextRaidAt = os.clock() + nextRaidDelay(),
+		nextVipAt = os.clock() + nextVipDelay(),
 		dailyOffer = nil,
 		lastAutoCollect = os.clock(),
 		connections = {},
@@ -3883,6 +4147,12 @@ local function onPlayerAdded(player: Player)
 			or Config.Customers.SpawnInterval.Van
 		return if Rush.isActive() then interval / Config.Rush.CustomerSpeedUp else interval
 	end)
+
+	if s.queue then
+		s.queue.onVip = function(server: Player, name: string): number
+			return vipServed(player, server, name)
+		end
+	end
 
 	table.insert(
 		s.connections,
@@ -3933,7 +4203,17 @@ local function tick(dt: number)
 				Gulls.raid(s.player, s.plot, Economy.currentStage(s.state))
 			end
 		end
+		if Config.Vip.Enabled and now >= s.nextVipAt then
+			s.nextVipAt = now + nextVipDelay()
+			if s.queue and s.state.stats.playSeconds >= Config.Vip.GraceSeconds then
+				local names = Config.Vip.Names
+				local name = names[Random.new():NextInteger(1, #names)]
+				s.queue:callVip(name)
+				notify(s.player, "info", "⭐ " .. name .. " is in your queue! Serve them at the hatch for a tip.")
+			end
+		end
 		s.state.stats.playSeconds += dt
+		checkGoals(s)
 		if now - s.lastPay > Config.Economy.MaxUnpaidSeconds then
 			Economy.customerPays(s.state)
 			s.lastPay = now
@@ -4146,6 +4426,24 @@ function Tycoon.start()
 	Remotes.ClaimDaily.OnServerEvent:Connect(onClaimDaily)
 	Remotes.TutorialDone.OnServerEvent:Connect(onTutorialDone)
 	Remotes.SetSetting.OnServerEvent:Connect(onSetSetting)
+	local goalsLimit = RateLimit.new(10, 10)
+	Remotes.GetGoals.OnServerInvoke = function(player: Player)
+		local s = sessions[player]
+		if not s or not goalsLimit(player) then
+			return {}
+		end
+		local list = {}
+		for _, g in Config.Goals.List do
+			table.insert(list, {
+				text = g.text,
+				progress = math.min(Economy.goalProgress(s.state, g), g.target),
+				target = g.target,
+				done = s.state.goals[g.id] == true,
+				reward = Economy.goalReward(s.state, g),
+			})
+		end
+		return list
+	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, p in Players:GetPlayers() do
@@ -4929,7 +5227,7 @@ local player = Players.LocalPlayer
 local Hud = require(script.Hud)
 
 local hud = Hud.create(player:WaitForChild("PlayerGui") :: PlayerGui)
--- Left-edge buttons: SHOP, SETTINGS, TEST. Opening one closes the others.
+-- Left-edge buttons: SHOP, GOALS, SETTINGS, TEST. Opening one closes the others.
 local panels: { Frame } = {}
 local function closeOthers()
 	for _, p in panels do
@@ -4937,6 +5235,7 @@ local function closeOthers()
 	end
 end
 table.insert(panels, require(script.Shop).start(hud.gui, closeOthers))
+table.insert(panels, require(script.Goals).start(hud.gui, closeOthers))
 table.insert(panels, require(script.Settings).start(hud.gui, closeOthers))
 table.insert(panels, require(script.TestMenu).start(hud.gui, closeOthers))
 require(script.Sounds).start()
@@ -5347,6 +5646,119 @@ return Dialogs
         </Item>
         <Item class="ModuleScript" referent="33">
           <Properties>
+            <string name="Name">Goals</string>
+            <string name="Source"><![CDATA[--!strict
+-- Goals panel: a list of targets with progress bars. Rewards pay out by
+-- themselves on the server the moment a goal is done.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Ui = require(script.Parent.Ui)
+
+local Goals = {}
+
+local GREEN = Color3.fromRGB(70, 180, 90)
+local TRACK = Color3.fromRGB(225, 220, 205)
+
+local function short(n: number): string
+	if n >= 1e6 then
+		return string.format("%.3gm", n / 1e6)
+	elseif n >= 1e4 then
+		return string.format("%.3gk", n / 1e3)
+	end
+	return tostring(math.floor(n))
+end
+
+function Goals.start(gui: ScreenGui, closeOthers: () -> ())
+	local getGoals = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GetGoals") :: RemoteFunction
+
+	local open = Ui.edgeButton(gui, "🎯 GOALS", Color3.fromRGB(70, 180, 90), 1)
+	open.Name = "GoalsButton"
+	local panel, list = Ui.panel(gui, "GoalsPanel", Vector2.new(480, 600))
+
+	local busy = false
+	local function row(g: { [string]: any }, order: number)
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.new(1, -8, 0, 64)
+		frame.BackgroundColor3 = if g.done then Color3.fromRGB(225, 250, 225) else Color3.new(1, 1, 1)
+		frame.LayoutOrder = order
+		frame.Parent = list
+		Ui.corner(frame)
+		Ui.pad(frame, 8)
+		local title = Ui.label(frame, (if g.done then "✅ " else "") .. tostring(g.text), 24, Ui.INK)
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.Size = UDim2.new(0.68, 0, 0, 24)
+		local reward = Ui.label(frame, if g.done then "Done!" else "+" .. Economy.formatCash(g.reward), 22, GREEN)
+		reward.TextXAlignment = Enum.TextXAlignment.Right
+		reward.Size = UDim2.new(0.3, 0, 0, 22)
+		reward.Position = UDim2.new(0.7, 0, 0, 1)
+		local track = Instance.new("Frame")
+		track.Size = UDim2.new(1, 0, 0, 16)
+		track.Position = UDim2.new(0, 0, 1, -16)
+		track.BackgroundColor3 = TRACK
+		track.Parent = frame
+		Ui.corner(track, 8)
+		local fill = Instance.new("Frame")
+		local share = math.clamp(g.progress / math.max(1, g.target), 0, 1)
+		fill.Size = UDim2.new(if g.done then 1 else share, 0, 1, 0)
+		fill.BackgroundColor3 = GREEN
+		fill.Parent = track
+		Ui.corner(fill, 8)
+		local count = Ui.label(track, short(g.progress) .. " / " .. short(g.target), 16, Color3.new(1, 1, 1))
+		count.Size = UDim2.fromScale(1, 1)
+		count.TextStrokeTransparency = 0.3
+	end
+
+	local function fill()
+		if busy then
+			return
+		end
+		busy = true
+		for _, c in list:GetChildren() do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		local title = Ui.label(list, "Goals", 40, Color3.fromRGB(70, 180, 90))
+		title.LayoutOrder = 0
+		local note = Ui.label(list, "Rewards pay out by themselves when a goal is done.", 20, Ui.INK)
+		note.LayoutOrder = 1
+		local close = Ui.button(list, "Close", Color3.fromRGB(90, 90, 110))
+		close.LayoutOrder = 999
+		close.Activated:Connect(function()
+			panel.Visible = false
+		end)
+		local ok, items = pcall(function()
+			return getGoals:InvokeServer()
+		end)
+		if ok and type(items) == "table" then
+			for i, g in items :: { any } do
+				if type(g) == "table" and type(g.text) == "string" and type(g.progress) == "number" and type(g.target) == "number" then
+					row(g, 10 + i)
+				end
+			end
+		end
+		busy = false
+	end
+
+	open.Activated:Connect(function()
+		local show = not panel.Visible
+		closeOthers()
+		panel.Visible = show
+		if show then
+			task.spawn(fill)
+		end
+	end)
+	return panel
+end
+
+return Goals
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="34">
+          <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
 -- Seagull warnings and shooing. Three ways to shoo, so it works everywhere:
@@ -5535,7 +5947,7 @@ return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="34">
+        <Item class="ModuleScript" referent="35">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -5749,7 +6161,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="35">
+        <Item class="ModuleScript" referent="36">
           <Properties>
             <string name="Name">Settings</string>
             <string name="Source"><![CDATA[--!strict
@@ -5769,7 +6181,7 @@ function Settings.start(gui: ScreenGui, closeOthers: () -> ())
 	local player = Players.LocalPlayer
 	local setSetting = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SetSetting") :: RemoteEvent
 
-	local open = Ui.edgeButton(gui, "⚙️ SETTINGS", Color3.fromRGB(60, 150, 220), 1)
+	local open = Ui.edgeButton(gui, "⚙️ SETTINGS", Color3.fromRGB(60, 150, 220), 2)
 	open.Name = "SettingsButton"
 	local panel, list = Ui.panel(gui, "SettingsPanel", Vector2.new(400, 330))
 	panel.Size = UDim2.new(0.8, 0, 0.6, 0)
@@ -5813,7 +6225,7 @@ return Settings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="36">
+        <Item class="ModuleScript" referent="37">
           <Properties>
             <string name="Name">Shop</string>
             <string name="Source"><![CDATA[--!strict
@@ -6037,7 +6449,7 @@ return Shop
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="37">
+        <Item class="ModuleScript" referent="38">
           <Properties>
             <string name="Name">Sounds</string>
             <string name="Source"><![CDATA[--!strict
@@ -6124,12 +6536,12 @@ return Sounds
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="38">
+        <Item class="ModuleScript" referent="39">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
 -- Owner-only test menu (the server re-checks every tap).
--- A "TEST" button sits on the left edge, under SHOP and SETTINGS.
+-- A "TEST" button sits on the left edge, under SHOP, GOALS and SETTINGS.
 -- Buttons for features not built yet are left out.
 
 local LogService = game:GetService("LogService")
@@ -6193,7 +6605,7 @@ function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
 	local open = button(gui, "🧪 TEST", Color3.fromRGB(120, 90, 200), 0)
 	open.Name = "TestButton"
 	-- left edge, above the thumbstick, so it never covers SHOO! or jump
-	open.Position = UDim2.new(0, 10, 0.2, 2 * 62)
+	open.Position = UDim2.new(0, 10, 0.2, 3 * 62)
 	open.Size = UDim2.new(0, 120, 0, 54)
 	open.Visible = false
 
@@ -6355,7 +6767,7 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="39">
+        <Item class="ModuleScript" referent="40">
           <Properties>
             <string name="Name">Theme</string>
             <string name="Source"><![CDATA[--!strict
@@ -6435,7 +6847,7 @@ return Theme
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="40">
+        <Item class="ModuleScript" referent="41">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -6609,7 +7021,7 @@ return Tutorial
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="41">
+        <Item class="ModuleScript" referent="42">
           <Properties>
             <string name="Name">Ui</string>
             <string name="Source"><![CDATA[--!strict
@@ -6721,7 +7133,7 @@ return Ui
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="42">
+  <Item class="Workspace" referent="43">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

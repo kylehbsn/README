@@ -274,4 +274,51 @@ it("daily reward scales with progress and streak", function()
 	eq(capped, Config.Daily.MaxStreak)
 end)
 
+it("VIP tips are a few seconds of earnings, never below the minimum", function()
+	local s = Economy.newState()
+	eq(Economy.vipTip(s), Config.Vip.TipMin)
+	s.cash = 1e12
+	buyAll(s, "Van") -- £75/s
+	eq(Economy.vipTip(s), math.max(Config.Vip.TipMin, 75 * Config.Vip.TipSeconds))
+end)
+
+it("goals pay once each, as soon as they're done", function()
+	local s = Economy.newState()
+	eq(#Economy.claimGoals(s), 0, "nothing done yet")
+	s.cash = 1e9
+	assert(Economy.buy(s, "fryer1"))
+	local got = Economy.claimGoals(s)
+	eq(#got, 1)
+	eq(got[1].goal.id, "first")
+	ok(got[1].amount >= Config.Goals.MinReward)
+	eq(#Economy.claimGoals(s), 0, "never twice")
+	s.stats.gullsShooed = 5
+	s.stats.vipsServed = 3
+	local ids = {}
+	for _, c in Economy.claimGoals(s) do
+		table.insert(ids, c.goal.id)
+	end
+	eq(table.concat(ids, ","), "shoo5,vip3")
+end)
+
+it("stage goals count as done after a branch, even back in a van", function()
+	local s = Economy.newState()
+	local kiosk = Config.Goals.List[4]
+	eq(kiosk.id, "kiosk")
+	eq(Economy.goalProgress(s, kiosk), 1)
+	s.branches = 1
+	eq(Economy.goalProgress(s, kiosk), #Config.Stages)
+end)
+
+it("every goal has a unique id, a known stat and a positive target", function()
+	local seen = {}
+	local stats = { upgradesBought = true, gullsShooed = true, vipsServed = true, branches = true, totalEarned = true, stage = true }
+	for _, g in Config.Goals.List do
+		ok(not seen[g.id], "duplicate " .. g.id)
+		seen[g.id] = true
+		ok(stats[g.stat], g.id .. " stat")
+		ok(g.target > 0 and g.seconds > 0, g.id)
+	end
+end)
+
 return nil

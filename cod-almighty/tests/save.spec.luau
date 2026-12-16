@@ -241,4 +241,34 @@ it("daily reward and tutorial survive a save and load", function()
 	eq(back.stats.gullsShooed, 9)
 end)
 
+it("upgrades a version 3 save: adds VIPs served and goals, keeps everything else", function()
+	local store, clock = fakeStore(), { t = 1000 }
+	store.data.p1 = {
+		version = 3,
+		data = { cash = 50, owned = { "fryer1" }, stats = { gullsShooed = 7, tutorialDone = true }, receipts = { "r1" } },
+		savedAt = 1,
+	}
+	local st = saver(store, "A", clock):load("p1").state :: any
+	eq(st.stats.gullsShooed, 7)
+	eq(st.stats.vipsServed, 0)
+	eq(st.receipts[1], "r1")
+	eq(next(st.goals), nil, "no goals claimed yet")
+	eq(store.data.p1.version, 4)
+end)
+
+it("VIPs served and claimed goals survive a save and load", function()
+	local store, clock = fakeStore(), { t = 1000 }
+	local a = saver(store, "A", clock)
+	local s = (a:load("p1").state :: any) :: Economy.State
+	s.stats.vipsServed = 12
+	s.goals.first = true
+	s.goals.kiosk = true
+	a:save("p1", s, true)
+	local back = saver(store, "B", clock):load("p1").state :: any
+	eq(back.stats.vipsServed, 12)
+	eq(back.goals.first, true)
+	eq(back.goals.kiosk, true)
+	eq(back.goals.shop, nil)
+end)
+
 return nil

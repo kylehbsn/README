@@ -13,6 +13,8 @@ local WALK_TO_BUTTON = 4
 -- the cycle. We assume the first rush starts 7.5 minutes after joining.
 local FIRST_RUSH = Config.Rush.IntervalSeconds / 2
 local withRushes = true
+local withVips = false -- does the player serve every VIP?
+local VIP_EVERY = (Config.Vip.MinInterval + Config.Vip.MaxInterval) / 2
 
 local function rushBoost(t: number): number
 	if not withRushes or t < FIRST_RUSH then
@@ -31,6 +33,7 @@ local function simulate(cashMultiplier: number, branches: number): { [string]: n
 	s.branches = branches
 	local t = 0
 	local nextCustomer = 6 -- first customer needs about 6s to walk up
+	local nextVip = Config.Vip.GraceSeconds + VIP_EVERY
 	local times: { [string]: number } = {}
 
 	local function advance(seconds: number)
@@ -41,6 +44,11 @@ local function simulate(cashMultiplier: number, branches: number): { [string]: n
 			Economy.cook(s, dt * cashMultiplier, rushBoost(t))
 			t += dt
 			done += dt
+			if withVips and t >= nextVip then
+				s.cash += Economy.vipTip(s)
+				s.stats.vipsServed += 1
+				nextVip += VIP_EVERY
+			end
 			if t >= nextCustomer then
 				Economy.customerPays(s)
 				nextCustomer = t + (Config.Customers.SpawnInterval[Economy.currentStage(s)] or 3)
@@ -69,6 +77,7 @@ local function simulate(cashMultiplier: number, branches: number): { [string]: n
 		end
 		advance(WALK_TO_BUTTON)
 		assert(Economy.buy(s, cheapest.id), "could not buy " .. cheapest.id)
+		Economy.claimGoals(s) -- goals pay out by themselves
 		times[cheapest.id] = t
 	end
 	times.__end = t
@@ -83,7 +92,7 @@ local function mins(sec: number): string
 end
 
 local lastId = Config.Upgrades[#Config.Upgrades].id
-print("Includes Friday Night Rushes (first one 7.5 min in).")
+print("Includes Friday Night Rushes (first one 7.5 min in) and goal rewards.")
 print("Milestone            Target        Free play    With 2x Cash")
 local free, double = simulate(1, 0), simulate(2, 0)
 local rows = {
@@ -100,4 +109,8 @@ withRushes = false
 local nr = simulate(1, 0)
 withRushes = true
 print(string.format("%-20s %-13s %-12s %s", "2nd branch complete", "(+25%)", mins(b1[lastId]), mins(b1d[lastId])))
+withVips = true
+local v = simulate(1, 0)
+withVips = false
+print(string.format("Serving every VIP too: Kiosk %s, Shop %s, Shop complete %s", mins(v.kiosk), mins(v.shop), mins(v[lastId])))
 print(string.format("No rushes at all: Kiosk %s, Shop %s, Shop complete %s", mins(nr.kiosk), mins(nr.shop), mins(nr[lastId])))

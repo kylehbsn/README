@@ -159,6 +159,57 @@ Config.Daily = {
 }
 
 -- Leaderboard board on the promenade
+-- VIP customers: now and then a special customer joins your queue. Walk
+-- up and tap Serve before they lose patience for a tip. Anyone can serve;
+-- a helper on someone else's plot splits the tip like gull bonuses.
+Config.Vip = {
+	Enabled = true,
+	MinInterval = 60, -- seconds between VIPs on one plot
+	MaxInterval = 120,
+	GraceSeconds = 60, -- no VIPs in a new player's first minute
+	PatienceSeconds = 12, -- how long they wait at the hatch to be served
+	TipSeconds = 6, -- tip = this many seconds of your earnings...
+	TipMin = 20, -- ...and at least £20
+	HelperShare = 0.5,
+	PromptDistance = 14,
+	Names = {
+		"The Mayor",
+		"A Very Posh Lady",
+		"Grandad Bert",
+		"A Hungry Pirate",
+		"The Vicar",
+		"Lifeguard Lou",
+		"A Famous Food Critic",
+		"The Ice Cream Man (on his day off)",
+	},
+}
+
+-- Goals: one-off targets with a cash reward worth some seconds of your
+-- earnings (so they stay worth having at every stage). Claimed goals are
+-- saved and never pay twice. stat is one of: upgradesBought, gullsShooed,
+-- vipsServed, branches, totalEarned, stage (1 Van, 2 Kiosk, 3 Shop).
+export type GoalDef = { id: string, text: string, stat: string, target: number, seconds: number }
+Config.Goals = {
+	MinReward = 25,
+	List = {
+		{ id = "first", text = "Buy your first upgrade", stat = "upgradesBought", target = 1, seconds = 15 },
+		{ id = "up10", text = "Buy 10 upgrades", stat = "upgradesBought", target = 10, seconds = 20 },
+		{ id = "shoo5", text = "Shoo 5 seagulls", stat = "gullsShooed", target = 5, seconds = 30 },
+		{ id = "kiosk", text = "Open your Kiosk", stat = "stage", target = 2, seconds = 30 },
+		{ id = "vip3", text = "Serve 3 VIPs", stat = "vipsServed", target = 3, seconds = 30 },
+		{ id = "up25", text = "Buy 25 upgrades", stat = "upgradesBought", target = 25, seconds = 30 },
+		{ id = "shop", text = "Open your Shop", stat = "stage", target = 3, seconds = 45 },
+		{ id = "shoo25", text = "Shoo 25 seagulls", stat = "gullsShooed", target = 25, seconds = 45 },
+		{ id = "vip15", text = "Serve 15 VIPs", stat = "vipsServed", target = 15, seconds = 45 },
+		{ id = "million", text = "Earn £1,000,000 in total", stat = "totalEarned", target = 1000000, seconds = 60 },
+		{ id = "branch1", text = "Open your first branch", stat = "branches", target = 1, seconds = 90 },
+		{ id = "shoo100", text = "Shoo 100 seagulls", stat = "gullsShooed", target = 100, seconds = 60 },
+		{ id = "vip50", text = "Serve 50 VIPs", stat = "vipsServed", target = 50, seconds = 60 },
+		{ id = "branch3", text = "Open 3 branches", stat = "branches", target = 3, seconds = 90 },
+		{ id = "hundredmillion", text = "Earn £100,000,000 in total", stat = "totalEarned", target = 100000000, seconds = 90 },
+	} :: { GoalDef },
+}
+
 Config.Leaderboard = {
 	RefreshSeconds = 5,
 	Rows = 6,
@@ -267,7 +318,7 @@ Config.Purchases = {
 -- Saving --------------------------------------------------------------------
 Config.Save = {
 	StoreName = "CodAlmighty_PlayerData_v1", -- changing this starts everyone afresh
-	DataVersion = 3, -- bump when the save layout changes, and add a migration
+	DataVersion = 4, -- bump when the save layout changes, and add a migration
 	AutosaveSeconds = 60,
 	LockExpirySeconds = 240, -- a crashed server's lock is ignored after this
 	LoadAttempts = 7, -- tries while another server still holds the lock

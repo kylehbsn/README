@@ -1,6 +1,6 @@
 --!strict
 -- Owner-only test menu (the server re-checks every tap).
--- A "TEST" button sits on the left edge, under SHOP and SETTINGS.
+-- A "TEST" button sits on the left edge, under SHOP, GOALS and SETTINGS.
 -- Buttons for features not built yet are left out.
 
 local LogService = game:GetService("LogService")
@@ -64,7 +64,7 @@ function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
 	local open = button(gui, "🧪 TEST", Color3.fromRGB(120, 90, 200), 0)
 	open.Name = "TestButton"
 	-- left edge, above the thumbstick, so it never covers SHOO! or jump
-	open.Position = UDim2.new(0, 10, 0.2, 2 * 62)
+	open.Position = UDim2.new(0, 10, 0.2, 3 * 62)
 	open.Size = UDim2.new(0, 120, 0, 54)
 	open.Visible = false
 

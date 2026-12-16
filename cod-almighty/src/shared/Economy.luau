@@ -15,6 +15,7 @@ export type State = {
 	settings: Settings,
 	daily: Daily,
 	receipts: { string }, -- recent developer product PurchaseIds (newest last)
+	goals: { [string]: boolean }, -- goals already claimed
 }
 
 export type Daily = {
@@ -27,6 +28,7 @@ export type Stats = {
 	playSeconds: number,
 	joins: number,
 	gullsShooed: number,
+	vipsServed: number,
 	tutorialDone: boolean,
 }
 
@@ -55,10 +57,18 @@ function Economy.newState(): State
 		owned = {},
 		branches = 0,
 		totalEarned = 0,
-		stats = { upgradesBought = 0, playSeconds = 0, joins = 0, gullsShooed = 0, tutorialDone = false },
+		stats = {
+			upgradesBought = 0,
+			playSeconds = 0,
+			joins = 0,
+			gullsShooed = 0,
+			vipsServed = 0,
+			tutorialDone = false,
+		},
 		settings = { music = true, sound = true },
 		daily = { lastDay = -1, streak = 0 },
 		receipts = {},
+		goals = {},
 	}
 end
 
@@ -202,6 +212,48 @@ end
 function Economy.shooBonus(ownerState: State): number
 	local g = Config.Gulls
 	return math.max(g.ShooBonusMin, math.floor(Economy.incomePerSecond(ownerState) * g.ShooBonusSeconds))
+end
+
+-- VIP tip: a few seconds of the owner's earnings.
+function Economy.vipTip(ownerState: State): number
+	local v = Config.Vip
+	return math.max(v.TipMin, math.floor(Economy.incomePerSecond(ownerState) * v.TipSeconds))
+end
+
+-- Goals ---------------------------------------------------------------------
+function Economy.goalProgress(state: State, goal: Config.GoalDef): number
+	local stat = goal.stat
+	if stat == "stage" then
+		if state.branches > 0 then
+			return #Config.Stages -- you've done every stage at least once
+		end
+		return table.find(Config.Stages, Economy.currentStage(state)) or 1
+	elseif stat == "branches" then
+		return state.branches
+	elseif stat == "totalEarned" then
+		return state.totalEarned
+	end
+	local v = (state.stats :: any)[stat]
+	return if type(v) == "number" then v else 0
+end
+
+function Economy.goalReward(state: State, goal: Config.GoalDef): number
+	return math.max(Config.Goals.MinReward, math.floor(Economy.incomePerSecond(state) * goal.seconds))
+end
+
+-- Pays out every goal that's done but not yet claimed. Returns what was
+-- claimed (in list order) so the server can say so.
+function Economy.claimGoals(state: State): { { goal: Config.GoalDef, amount: number } }
+	local claimed = {}
+	for _, goal in Config.Goals.List do
+		if not state.goals[goal.id] and Economy.goalProgress(state, goal) >= goal.target then
+			local amount = Economy.goalReward(state, goal)
+			state.goals[goal.id] = true
+			state.cash += amount
+			table.insert(claimed, { goal = goal, amount = amount })
+		end
+	end
+	return claimed
 end
 
 -- Daily reward -------------------------------------------------------------

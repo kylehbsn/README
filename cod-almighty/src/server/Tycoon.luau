@@ -29,6 +29,7 @@ type Session = {
 	lastTooDear: number,
 	branchOffered: boolean,
 	nextRaidAt: number,
+	nextVipAt: number,
 	dailyOffer: { today: number, amount: number }?,
 	lastAutoCollect: number,
 	connections: { RBXScriptConnection },
@@ -75,6 +76,10 @@ end
 local function nextRaidDelay(): number
 	local g = Config.Gulls
 	return Random.new():NextNumber(g.MinInterval, g.MaxInterval) + g.WarningSeconds + g.CircleSeconds
+end
+
+local function nextVipDelay(): number
+	return Random.new():NextNumber(Config.Vip.MinInterval, Config.Vip.MaxInterval)
 end
 
 local function today(): number
@@ -185,6 +190,40 @@ local function placeCharacter(plot: Plot.Plot, character: Model)
 	end)
 end
 
+-- Someone served a VIP on `owner`'s plot. A helper splits the tip.
+local function vipServed(owner: Player, server: Player, name: string): number
+	local o = sessions[owner]
+	if not o then
+		return 0
+	end
+	local tip = Economy.vipTip(o.state)
+	local helper = if server ~= owner then sessions[server] else nil
+	if helper then
+		local helperShare = math.floor(tip * Config.Vip.HelperShare)
+		helper.state.cash += helperShare
+		helper.state.stats.vipsServed += 1
+		o.state.cash += tip - helperShare
+		publish(helper)
+		publish(o)
+		notify(server, "cash", "You served " .. name .. " for " .. owner.DisplayName .. ": +" .. Economy.formatCash(helperShare))
+		notify(owner, "cash", server.DisplayName .. " served your VIP: +" .. Economy.formatCash(tip - helperShare))
+	else
+		o.state.cash += tip
+		o.state.stats.vipsServed += 1
+		o.plot:refreshButtons(o.state)
+		publish(o)
+		notify(owner, "cash", name .. " tipped you " .. Economy.formatCash(tip) .. "!")
+	end
+	return tip
+end
+
+-- Pay out any goals that are now done.
+local function checkGoals(s: Session)
+	for _, c in Economy.claimGoals(s.state) do
+		notify(s.player, "buy", "🎯 Goal done: " .. c.goal.text .. "! +" .. Economy.formatCash(c.amount))
+	end
+end
+
 -- Turn pass looks and effects on/off. Called on join and when a pass changes.
 local sparkleName = "GoldenChippySparkles"
 local function applyCharacterLook(player: Player, character: Model?)
@@ -249,6 +288,7 @@ local function onPlayerAdded(player: Player)
 		lastTooDear = 0,
 		branchOffered = false,
 		nextRaidAt = os.clock() + nextRaidDelay(),
+		nextVipAt = os.clock() + nextVipDelay(),
 		dailyOffer = nil,
 		lastAutoCollect = os.clock(),
 		connections = {},
@@ -279,6 +319,12 @@ local function onPlayerAdded(player: Player)
 			or Config.Customers.SpawnInterval.Van
 		return if Rush.isActive() then interval / Config.Rush.CustomerSpeedUp else interval
 	end)
+
+	if s.queue then
+		s.queue.onVip = function(server: Player, name: string): number
+			return vipServed(player, server, name)
+		end
+	end
 
 	table.insert(
 		s.connections,
@@ -329,7 +375,17 @@ local function tick(dt: number)
 				Gulls.raid(s.player, s.plot, Economy.currentStage(s.state))
 			end
 		end
+		if Config.Vip.Enabled and now >= s.nextVipAt then
+			s.nextVipAt = now + nextVipDelay()
+			if s.queue and s.state.stats.playSeconds >= Config.Vip.GraceSeconds then
+				local names = Config.Vip.Names
+				local name = names[Random.new():NextInteger(1, #names)]
+				s.queue:callVip(name)
+				notify(s.player, "info", "⭐ " .. name .. " is in your queue! Serve them at the hatch for a tip.")
+			end
+		end
 		s.state.stats.playSeconds += dt
+		checkGoals(s)
 		if now - s.lastPay > Config.Economy.MaxUnpaidSeconds then
 			Economy.customerPays(s.state)
 			s.lastPay = now
@@ -542,6 +598,24 @@ function Tycoon.start()
 	Remotes.ClaimDaily.OnServerEvent:Connect(onClaimDaily)
 	Remotes.TutorialDone.OnServerEvent:Connect(onTutorialDone)
 	Remotes.SetSetting.OnServerEvent:Connect(onSetSetting)
+	local goalsLimit = RateLimit.new(10, 10)
+	Remotes.GetGoals.OnServerInvoke = function(player: Player)
+		local s = sessions[player]
+		if not s or not goalsLimit(player) then
+			return {}
+		end
+		local list = {}
+		for _, g in Config.Goals.List do
+			table.insert(list, {
+				text = g.text,
+				progress = math.min(Economy.goalProgress(s.state, g), g.target),
+				target = g.target,
+				done = s.state.goals[g.id] == true,
+				reward = Economy.goalReward(s.state, g),
+			})
+		end
+		return list
+	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, p in Players:GetPlayers() do
