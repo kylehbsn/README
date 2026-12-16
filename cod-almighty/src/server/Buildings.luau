@@ -46,6 +46,7 @@ local function counter(folder: Instance, at: At, width: number)
 		Size = Vector3.new(width, 0.3, 2),
 		CFrame = at(0, 3.9, 8.5),
 		Color = Color3.fromRGB(170, 120, 70),
+		Material = Enum.Material.WoodPlanks,
 	})
 end
 
@@ -54,7 +55,40 @@ local function van(folder: Instance, at: At)
 	local rust = Build.rgb(Config.Colours.VanRust)
 	local teal = Color3.fromRGB(120, 200, 220)
 	Build.part(folder, { Name = "VanBody", Size = Vector3.new(14, 7, 7), CFrame = at(0, 4.5, 4), Color = cream })
-	Build.part(folder, { Name = "VanRoof", Size = Vector3.new(14.4, 0.5, 7.4), CFrame = at(0, 8.25, 4), Color = teal })
+	Build.part(folder, {
+		Name = "VanRoof",
+		Size = Vector3.new(14.4, 0.5, 7.4),
+		CFrame = at(0, 8.25, 4),
+		Color = teal,
+		Material = Enum.Material.Metal,
+	})
+	-- chrome trim line, bumpers and lights so it looks like a real van
+	local chrome = Color3.fromRGB(200, 205, 210)
+	Build.part(folder, { Name = "Trim", Size = Vector3.new(14.2, 0.3, 0.1), CFrame = at(0, 1.6, 7.56), Color = chrome, Material = Enum.Material.Metal })
+	Build.part(folder, { Name = "BumperFront", Size = Vector3.new(0.5, 0.7, 7.2), CFrame = at(10.3, 1.4, 4), Color = chrome, Material = Enum.Material.Metal })
+	Build.part(folder, { Name = "BumperBack", Size = Vector3.new(0.5, 0.7, 7.2), CFrame = at(-7.2, 1.4, 4), Color = chrome, Material = Enum.Material.Metal })
+	for _, z in { 1.6, 6.4 } do
+		Build.part(folder, { Name = "Headlight", shape = "Ball", Size = Vector3.new(0.9, 0.9, 0.9), CFrame = at(10.25, 2.4, z), Color = Color3.fromRGB(255, 250, 210), Material = Enum.Material.Neon })
+	end
+	for _, z in { 0.9, 7.1 } do
+		Build.part(folder, { Name = "TailLight", Size = Vector3.new(0.2, 0.8, 0.6), CFrame = at(-7.05, 2.6, z), Color = Color3.fromRGB(230, 50, 50), Material = Enum.Material.Neon })
+	end
+	Build.part(folder, {
+		Name = "CabWindow",
+		Size = Vector3.new(2.2, 1.8, 0.1),
+		CFrame = at(8.6, 4.6, 7.31),
+		Color = Color3.fromRGB(170, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.3,
+	})
+	Build.part(folder, {
+		Name = "Exhaust",
+		shape = "Cylinder",
+		Size = Vector3.new(1, 0.35, 0.35),
+		CFrame = at(-7.4, 0.9, 1.5),
+		Color = Color3.fromRGB(90, 90, 95),
+		Material = Enum.Material.Metal,
+	})
 	Build.part(folder, { Name = "VanCab", Size = Vector3.new(3, 5, 6.6), CFrame = at(8.5, 3.5, 4), Color = teal })
 	Build.part(folder, {
 		Name = "Windscreen",
@@ -71,6 +105,16 @@ local function van(folder: Instance, at: At)
 			Size = Vector3.new(0.8, 2.2, 2.2),
 			CFrame = at(w[1], 1.1, w[2]) * CFrame.Angles(0, math.pi / 2, 0),
 			Color = Color3.fromRGB(40, 40, 40),
+			Material = Enum.Material.Rubber,
+		})
+		local outward = if w[2] > 4 then 0.45 else -0.45
+		Build.part(folder, {
+			Name = "Hubcap",
+			shape = "Cylinder",
+			Size = Vector3.new(0.1, 1.1, 1.1),
+			CFrame = at(w[1], 1.1, w[2] + outward) * CFrame.Angles(0, math.pi / 2, 0),
+			Color = chrome,
+			Material = Enum.Material.Metal,
 		})
 	end
 	-- rust patches, because it has seen things
@@ -80,6 +124,7 @@ local function van(folder: Instance, at: At)
 			Size = Vector3.new(r[3] * 1.6, r[3], 0.1),
 			CFrame = at(r[1], r[2], 7.55),
 			Color = rust,
+			Material = Enum.Material.CorrodedMetal,
 		})
 	end
 	Build.part(folder, {
@@ -101,12 +146,61 @@ end
 local function kiosk(folder: Instance, at: At)
 	local blue = Color3.fromRGB(70, 150, 230)
 	-- body: 20 wide, 10 deep, 9.5 tall, front at z = 7.5
-	Build.part(folder, { Name = "Body", Size = Vector3.new(20, 9.5, 10), CFrame = at(0, 4.75, 2.5), Color = WHITE })
-	Build.part(folder, { Name = "Base", Size = Vector3.new(20.4, 1.5, 10.4), CFrame = at(0, 0.75, 2.5), Color = blue })
+	Build.part(folder, {
+		Name = "Body",
+		Size = Vector3.new(20, 9.5, 10),
+		CFrame = at(0, 4.75, 2.5),
+		Color = WHITE,
+		Material = Enum.Material.WoodPlanks,
+	})
+	Build.part(folder, {
+		Name = "Base",
+		Size = Vector3.new(20.4, 1.5, 10.4),
+		CFrame = at(0, 0.75, 2.5),
+		Color = blue,
+		Material = Enum.Material.Slate,
+	})
 	Build.part(folder, { Name = "Roof", Size = Vector3.new(21, 0.5, 11), CFrame = at(0, 9.75, 2.5), Color = blue })
+	-- a little scalloped trim under the roof edge, seaside-pier style
+	for i = 0, 9 do
+		Build.part(folder, {
+			Name = "Scallop",
+			shape = "Ball",
+			Size = Vector3.new(0.8, 0.8, 0.8),
+			CFrame = at(-9.45 + i * 2.1, 9.4, 7.55),
+			Color = if i % 2 == 0 then blue else WHITE,
+			CanCollide = false,
+		})
+	end
+	-- side door with a porthole window
+	Build.part(folder, { Name = "SideDoor", Size = Vector3.new(0.2, 7, 3.4), CFrame = at(-10.05, 3.5 + 1.5, 1), Color = blue, Material = Enum.Material.WoodPlanks })
+	Build.part(folder, {
+		Name = "Porthole",
+		shape = "Cylinder",
+		Size = Vector3.new(0.3, 1.4, 1.4),
+		CFrame = at(-10.15, 6, 1),
+		Color = Color3.fromRGB(170, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.2,
+	})
+	-- rolled-up shutter above the hatch
+	Build.part(folder, {
+		Name = "Shutter",
+		shape = "Cylinder",
+		Size = Vector3.new(14.2, 0.7, 0.7),
+		CFrame = at(0, 7.4, 7.75),
+		Color = Color3.fromRGB(180, 185, 190),
+		Material = Enum.Material.Metal,
+	})
 	-- corner posts
 	for _, x in { -10, 10 } do
-		Build.part(folder, { Name = "Post", Size = Vector3.new(0.8, 9.5, 0.8), CFrame = at(x, 4.75, 7.5), Color = blue })
+		Build.part(folder, {
+			Name = "Post",
+			Size = Vector3.new(0.8, 9.5, 0.8),
+			CFrame = at(x, 4.75, 7.5),
+			Color = blue,
+			Material = Enum.Material.Wood,
+		})
 	end
 	Build.part(folder, {
 		Name = "Hatch",
@@ -140,9 +234,53 @@ local function shop(folder: Instance, at: At)
 		Color = brick,
 		Material = Enum.Material.Brick,
 	})
-	Build.part(folder, { Name = "Parapet", Size = Vector3.new(25, 1, 12.5), CFrame = at(0, 15, 1.75), Color = cream })
-	-- shopfront panel
-	Build.part(folder, { Name = "Shopfront", Size = Vector3.new(24, 7.5, 0.3), CFrame = at(0, 3.75, 7.6), Color = navy })
+	Build.part(folder, {
+		Name = "Parapet",
+		Size = Vector3.new(25, 1, 12.5),
+		CFrame = at(0, 15, 1.75),
+		Color = cream,
+		Material = Enum.Material.Limestone,
+	})
+	-- shopfront panel, with cream pillars and a cornice like a proper old chippy
+	Build.part(folder, {
+		Name = "Shopfront",
+		Size = Vector3.new(24, 7.5, 0.3),
+		CFrame = at(0, 3.75, 7.6),
+		Color = navy,
+		Material = Enum.Material.WoodPlanks,
+	})
+	for _, x in { -11.6, 11.6 } do
+		Build.part(folder, {
+			Name = "Pillar",
+			Size = Vector3.new(1, 7.8, 0.7),
+			CFrame = at(x, 3.9, 7.85),
+			Color = cream,
+			Material = Enum.Material.Limestone,
+		})
+	end
+	Build.part(folder, {
+		Name = "Cornice",
+		Size = Vector3.new(25, 0.6, 0.9),
+		CFrame = at(0, 7.65, 7.9),
+		Color = cream,
+		Material = Enum.Material.Limestone,
+	})
+	Build.part(folder, {
+		Name = "Doorstep",
+		Size = Vector3.new(12, 0.4, 1.2),
+		CFrame = at(0, 0.2, 8.3),
+		Color = Color3.fromRGB(150, 150, 155),
+		Material = Enum.Material.Slate,
+	})
+	-- drainpipe down the side
+	Build.part(folder, {
+		Name = "Drainpipe",
+		shape = "Cylinder",
+		Size = Vector3.new(15, 0.4, 0.4),
+		CFrame = at(12.3, 7.5, 7) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(40, 40, 45),
+		Material = Enum.Material.Metal,
+	})
 	Build.part(folder, {
 		Name = "Hatch",
 		Size = Vector3.new(10, 3.8, 0.1),
@@ -162,6 +300,7 @@ local function shop(folder: Instance, at: At)
 	-- upstairs windows with white frames
 	for _, x in { -7, 0, 7 } do
 		Build.part(folder, { Name = "Frame", Size = Vector3.new(3.4, 3.4, 0.2), CFrame = at(x, 11, 7.55), Color = cream })
+		Build.part(folder, { Name = "Sill", Size = Vector3.new(3.8, 0.3, 0.6), CFrame = at(x, 9.2, 7.75), Color = cream, Material = Enum.Material.Limestone })
 		Build.part(folder, {
 			Name = "UpWindow",
 			Size = Vector3.new(2.8, 2.8, 0.1),
@@ -173,7 +312,13 @@ local function shop(folder: Instance, at: At)
 	end
 	stripes(folder, at, 24, 8, 8.9, navy, WHITE)
 	-- chimney with a puff of smoke
-	Build.part(folder, { Name = "Chimney", Size = Vector3.new(2, 4, 2), CFrame = at(-8, 17, -1), Color = brick })
+	Build.part(folder, {
+		Name = "Chimney",
+		Size = Vector3.new(2, 4, 2),
+		CFrame = at(-8, 17, -1),
+		Color = brick,
+		Material = Enum.Material.Brick,
+	})
 	local smoke = Instance.new("Smoke")
 	smoke.Size = 2
 	smoke.RiseVelocity = 3

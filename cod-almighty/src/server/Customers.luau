@@ -32,6 +32,14 @@ local HATS = {
 	Color3.fromRGB(60, 120, 220),
 }
 
+local HAIRS = {
+	Color3.fromRGB(60, 40, 25),
+	Color3.fromRGB(230, 190, 110),
+	Color3.fromRGB(25, 25, 30),
+	Color3.fromRGB(200, 200, 205),
+	Color3.fromRGB(170, 70, 40),
+}
+
 local ROOT_HEIGHT = 3 -- body centre above the ground
 
 type Npc = {
@@ -84,7 +92,25 @@ local function makeNpc(): Npc
 		CanQuery = false,
 		CanTouch = false,
 	})
-	Build.weldTo(root, { legs, head, hat })
+	local function bit(name: string, props: Build.PartProps): BasePart
+		props.Name = name
+		props.CanCollide = false
+		props.CanQuery = false
+		props.CanTouch = false
+		props.CastShadow = false
+		return Build.part(model, props)
+	end
+	local parts = { legs, head, hat }
+	for side = -1, 1, 2 do
+		table.insert(parts, bit("Arm", { Size = Vector3.new(0.7, 2, 0.8), CFrame = CFrame.new(side * 1.55, ROOT_HEIGHT, 0) }))
+		table.insert(parts, bit("Eye", { shape = "Ball", Size = Vector3.new(0.28, 0.28, 0.28), CFrame = CFrame.new(side * 0.35, 5.2, -0.82), Color = Color3.fromRGB(20, 20, 30) }))
+	end
+	table.insert(parts, bit("Smile", { Size = Vector3.new(0.6, 0.12, 0.1), CFrame = CFrame.new(0, 4.6, -0.86), Color = Color3.fromRGB(120, 40, 40) }))
+	table.insert(parts, bit("Hair", { Size = Vector3.new(1.9, 0.6, 1.9), CFrame = CFrame.new(0, 5.75, 0.1) }))
+	-- a cone of chips, only shown once they've been served
+	table.insert(parts, bit("Cone", { shape = "Wedge", Size = Vector3.new(0.6, 0.9, 0.6), CFrame = CFrame.new(1.55, 2.3, -0.7) * CFrame.Angles(math.pi, 0, 0), Color = Color3.fromRGB(240, 80, 70), Transparency = 1 }))
+	table.insert(parts, bit("ConeChips", { Size = Vector3.new(0.5, 0.4, 0.5), CFrame = CFrame.new(1.55, 2.95, -0.7), Color = Color3.fromRGB(255, 215, 90), Transparency = 1 }))
+	Build.weldTo(root, parts)
 	model.PrimaryPart = root
 	local tag = Build.billboard(head, "", 2.5, 4, 1.5)
 	tag.TextColor3 = Color3.fromRGB(120, 255, 120);
@@ -114,6 +140,24 @@ local function dress(npc: Npc)
 	local showHat = r:NextNumber() < 0.5
 	hat.Transparency = if showHat then 0 else 1
 	hat.Color = HATS[r:NextInteger(1, #HATS)]
+	local hair = npc.model:FindFirstChild("Hair") :: BasePart
+	hair.Transparency = if showHat then 1 else 0
+	hair.Color = HAIRS[r:NextInteger(1, #HAIRS)]
+	for _, child in npc.model:GetChildren() do
+		if child.Name == "Arm" and child:IsA("BasePart") then
+			child.Color = npc.root.Color
+		end
+	end
+	Customers.showChips(npc, false)
+end
+
+function Customers.showChips(npc: Npc, on: boolean)
+	for _, name in { "Cone", "ConeChips" } do
+		local p = npc.model:FindFirstChild(name)
+		if p and p:IsA("BasePart") then
+			p.Transparency = if on then 0 else 1
+		end
+	end
 end
 
 local function releaseNpc(npc: Npc)
@@ -185,6 +229,7 @@ local function runCustomer(q: Queue, npc: Npc)
 				break
 			end
 			local paid = q.onPay()
+			Customers.showChips(npc, true)
 			if paid > 0 then
 				npc.tag.Text = "+£" .. paid;
 				(npc.tag.Parent :: BillboardGui).Enabled = true

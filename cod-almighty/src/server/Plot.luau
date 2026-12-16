@@ -86,12 +86,54 @@ function Plot.new(index: number): Plot
 		Material = Enum.Material.Grass,
 	})
 
+	-- Paved path from the promenade to the serving hatch, for the queue
+	Build.part(model, {
+		Name = "Path",
+		Size = Vector3.new(7, 0.2, 12),
+		CFrame = cf * CFrame.new(0, 0.15, 14),
+		Color = Color3.fromRGB(215, 205, 185),
+		Material = Enum.Material.Pavement,
+		CanCollide = false,
+	})
+	-- White picket fence down the sides and across the back
+	local fenceWhite = Color3.fromRGB(250, 250, 245)
+	local half = World.PlotSize / 2
+	local function fenceRun(from: Vector3, to: Vector3)
+		local dir = to - from
+		local len = dir.Magnitude
+		local mid = from:Lerp(to, 0.5)
+		for _, y in { 1.2, 2.4 } do
+			Build.part(model, {
+				Name = "FenceRail",
+				Size = Vector3.new(0.25, 0.3, len),
+				CFrame = cf * CFrame.lookAt(mid + Vector3.new(0, y, 0), to + Vector3.new(0, y, 0)),
+				Color = fenceWhite,
+				Material = Enum.Material.Wood,
+			})
+		end
+		local posts = math.floor(len / 2)
+		for i = 0, posts do
+			local p = from:Lerp(to, i / posts)
+			Build.part(model, {
+				Name = "Picket",
+				Size = Vector3.new(0.4, 3, 0.3),
+				CFrame = cf * CFrame.new(p + Vector3.new(0, 1.5, 0)),
+				Color = fenceWhite,
+				Material = Enum.Material.Wood,
+			})
+		end
+	end
+	fenceRun(Vector3.new(-half.X + 0.3, 0, -half.Z + 0.3), Vector3.new(half.X - 0.3, 0, -half.Z + 0.3))
+	fenceRun(Vector3.new(-half.X + 0.3, 0, -half.Z + 0.3), Vector3.new(-half.X + 0.3, 0, half.Z - 6))
+	fenceRun(Vector3.new(half.X - 0.3, 0, -half.Z + 0.3), Vector3.new(half.X - 0.3, 0, half.Z - 6))
+
 	-- A-board menu
 	local menu = Build.part(model, {
 		Name = "MenuBoard",
 		Size = Vector3.new(3.2, 4, 0.3),
 		CFrame = self:at(-5.5, 2, 13) * CFrame.Angles(0, math.pi, 0),
 		Color = Color3.fromRGB(30, 30, 30),
+		Material = Enum.Material.Slate,
 	})
 	self.menuLabel = Build.label(menu, Enum.NormalId.Front, "MENU\nChips", Color3.new(1, 1, 1))
 
@@ -101,6 +143,7 @@ function Plot.new(index: number): Plot
 		Size = Vector3.new(4, 3, 2),
 		CFrame = self:at(15, 1.5, 7.5),
 		Color = Color3.fromRGB(170, 120, 70),
+		Material = Enum.Material.WoodPlanks,
 	})
 	Build.part(model, {
 		Name = "Till",

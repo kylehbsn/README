@@ -1215,6 +1215,7 @@ local function counter(folder: Instance, at: At, width: number)
 		Size = Vector3.new(width, 0.3, 2),
 		CFrame = at(0, 3.9, 8.5),
 		Color = Color3.fromRGB(170, 120, 70),
+		Material = Enum.Material.WoodPlanks,
 	})
 end
 
@@ -1223,7 +1224,40 @@ local function van(folder: Instance, at: At)
 	local rust = Build.rgb(Config.Colours.VanRust)
 	local teal = Color3.fromRGB(120, 200, 220)
 	Build.part(folder, { Name = "VanBody", Size = Vector3.new(14, 7, 7), CFrame = at(0, 4.5, 4), Color = cream })
-	Build.part(folder, { Name = "VanRoof", Size = Vector3.new(14.4, 0.5, 7.4), CFrame = at(0, 8.25, 4), Color = teal })
+	Build.part(folder, {
+		Name = "VanRoof",
+		Size = Vector3.new(14.4, 0.5, 7.4),
+		CFrame = at(0, 8.25, 4),
+		Color = teal,
+		Material = Enum.Material.Metal,
+	})
+	-- chrome trim line, bumpers and lights so it looks like a real van
+	local chrome = Color3.fromRGB(200, 205, 210)
+	Build.part(folder, { Name = "Trim", Size = Vector3.new(14.2, 0.3, 0.1), CFrame = at(0, 1.6, 7.56), Color = chrome, Material = Enum.Material.Metal })
+	Build.part(folder, { Name = "BumperFront", Size = Vector3.new(0.5, 0.7, 7.2), CFrame = at(10.3, 1.4, 4), Color = chrome, Material = Enum.Material.Metal })
+	Build.part(folder, { Name = "BumperBack", Size = Vector3.new(0.5, 0.7, 7.2), CFrame = at(-7.2, 1.4, 4), Color = chrome, Material = Enum.Material.Metal })
+	for _, z in { 1.6, 6.4 } do
+		Build.part(folder, { Name = "Headlight", shape = "Ball", Size = Vector3.new(0.9, 0.9, 0.9), CFrame = at(10.25, 2.4, z), Color = Color3.fromRGB(255, 250, 210), Material = Enum.Material.Neon })
+	end
+	for _, z in { 0.9, 7.1 } do
+		Build.part(folder, { Name = "TailLight", Size = Vector3.new(0.2, 0.8, 0.6), CFrame = at(-7.05, 2.6, z), Color = Color3.fromRGB(230, 50, 50), Material = Enum.Material.Neon })
+	end
+	Build.part(folder, {
+		Name = "CabWindow",
+		Size = Vector3.new(2.2, 1.8, 0.1),
+		CFrame = at(8.6, 4.6, 7.31),
+		Color = Color3.fromRGB(170, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.3,
+	})
+	Build.part(folder, {
+		Name = "Exhaust",
+		shape = "Cylinder",
+		Size = Vector3.new(1, 0.35, 0.35),
+		CFrame = at(-7.4, 0.9, 1.5),
+		Color = Color3.fromRGB(90, 90, 95),
+		Material = Enum.Material.Metal,
+	})
 	Build.part(folder, { Name = "VanCab", Size = Vector3.new(3, 5, 6.6), CFrame = at(8.5, 3.5, 4), Color = teal })
 	Build.part(folder, {
 		Name = "Windscreen",
@@ -1240,6 +1274,16 @@ local function van(folder: Instance, at: At)
 			Size = Vector3.new(0.8, 2.2, 2.2),
 			CFrame = at(w[1], 1.1, w[2]) * CFrame.Angles(0, math.pi / 2, 0),
 			Color = Color3.fromRGB(40, 40, 40),
+			Material = Enum.Material.Rubber,
+		})
+		local outward = if w[2] > 4 then 0.45 else -0.45
+		Build.part(folder, {
+			Name = "Hubcap",
+			shape = "Cylinder",
+			Size = Vector3.new(0.1, 1.1, 1.1),
+			CFrame = at(w[1], 1.1, w[2] + outward) * CFrame.Angles(0, math.pi / 2, 0),
+			Color = chrome,
+			Material = Enum.Material.Metal,
 		})
 	end
 	-- rust patches, because it has seen things
@@ -1249,6 +1293,7 @@ local function van(folder: Instance, at: At)
 			Size = Vector3.new(r[3] * 1.6, r[3], 0.1),
 			CFrame = at(r[1], r[2], 7.55),
 			Color = rust,
+			Material = Enum.Material.CorrodedMetal,
 		})
 	end
 	Build.part(folder, {
@@ -1270,12 +1315,61 @@ end
 local function kiosk(folder: Instance, at: At)
 	local blue = Color3.fromRGB(70, 150, 230)
 	-- body: 20 wide, 10 deep, 9.5 tall, front at z = 7.5
-	Build.part(folder, { Name = "Body", Size = Vector3.new(20, 9.5, 10), CFrame = at(0, 4.75, 2.5), Color = WHITE })
-	Build.part(folder, { Name = "Base", Size = Vector3.new(20.4, 1.5, 10.4), CFrame = at(0, 0.75, 2.5), Color = blue })
+	Build.part(folder, {
+		Name = "Body",
+		Size = Vector3.new(20, 9.5, 10),
+		CFrame = at(0, 4.75, 2.5),
+		Color = WHITE,
+		Material = Enum.Material.WoodPlanks,
+	})
+	Build.part(folder, {
+		Name = "Base",
+		Size = Vector3.new(20.4, 1.5, 10.4),
+		CFrame = at(0, 0.75, 2.5),
+		Color = blue,
+		Material = Enum.Material.Slate,
+	})
 	Build.part(folder, { Name = "Roof", Size = Vector3.new(21, 0.5, 11), CFrame = at(0, 9.75, 2.5), Color = blue })
+	-- a little scalloped trim under the roof edge, seaside-pier style
+	for i = 0, 9 do
+		Build.part(folder, {
+			Name = "Scallop",
+			shape = "Ball",
+			Size = Vector3.new(0.8, 0.8, 0.8),
+			CFrame = at(-9.45 + i * 2.1, 9.4, 7.55),
+			Color = if i % 2 == 0 then blue else WHITE,
+			CanCollide = false,
+		})
+	end
+	-- side door with a porthole window
+	Build.part(folder, { Name = "SideDoor", Size = Vector3.new(0.2, 7, 3.4), CFrame = at(-10.05, 3.5 + 1.5, 1), Color = blue, Material = Enum.Material.WoodPlanks })
+	Build.part(folder, {
+		Name = "Porthole",
+		shape = "Cylinder",
+		Size = Vector3.new(0.3, 1.4, 1.4),
+		CFrame = at(-10.15, 6, 1),
+		Color = Color3.fromRGB(170, 220, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.2,
+	})
+	-- rolled-up shutter above the hatch
+	Build.part(folder, {
+		Name = "Shutter",
+		shape = "Cylinder",
+		Size = Vector3.new(14.2, 0.7, 0.7),
+		CFrame = at(0, 7.4, 7.75),
+		Color = Color3.fromRGB(180, 185, 190),
+		Material = Enum.Material.Metal,
+	})
 	-- corner posts
 	for _, x in { -10, 10 } do
-		Build.part(folder, { Name = "Post", Size = Vector3.new(0.8, 9.5, 0.8), CFrame = at(x, 4.75, 7.5), Color = blue })
+		Build.part(folder, {
+			Name = "Post",
+			Size = Vector3.new(0.8, 9.5, 0.8),
+			CFrame = at(x, 4.75, 7.5),
+			Color = blue,
+			Material = Enum.Material.Wood,
+		})
 	end
 	Build.part(folder, {
 		Name = "Hatch",
@@ -1309,9 +1403,53 @@ local function shop(folder: Instance, at: At)
 		Color = brick,
 		Material = Enum.Material.Brick,
 	})
-	Build.part(folder, { Name = "Parapet", Size = Vector3.new(25, 1, 12.5), CFrame = at(0, 15, 1.75), Color = cream })
-	-- shopfront panel
-	Build.part(folder, { Name = "Shopfront", Size = Vector3.new(24, 7.5, 0.3), CFrame = at(0, 3.75, 7.6), Color = navy })
+	Build.part(folder, {
+		Name = "Parapet",
+		Size = Vector3.new(25, 1, 12.5),
+		CFrame = at(0, 15, 1.75),
+		Color = cream,
+		Material = Enum.Material.Limestone,
+	})
+	-- shopfront panel, with cream pillars and a cornice like a proper old chippy
+	Build.part(folder, {
+		Name = "Shopfront",
+		Size = Vector3.new(24, 7.5, 0.3),
+		CFrame = at(0, 3.75, 7.6),
+		Color = navy,
+		Material = Enum.Material.WoodPlanks,
+	})
+	for _, x in { -11.6, 11.6 } do
+		Build.part(folder, {
+			Name = "Pillar",
+			Size = Vector3.new(1, 7.8, 0.7),
+			CFrame = at(x, 3.9, 7.85),
+			Color = cream,
+			Material = Enum.Material.Limestone,
+		})
+	end
+	Build.part(folder, {
+		Name = "Cornice",
+		Size = Vector3.new(25, 0.6, 0.9),
+		CFrame = at(0, 7.65, 7.9),
+		Color = cream,
+		Material = Enum.Material.Limestone,
+	})
+	Build.part(folder, {
+		Name = "Doorstep",
+		Size = Vector3.new(12, 0.4, 1.2),
+		CFrame = at(0, 0.2, 8.3),
+		Color = Color3.fromRGB(150, 150, 155),
+		Material = Enum.Material.Slate,
+	})
+	-- drainpipe down the side
+	Build.part(folder, {
+		Name = "Drainpipe",
+		shape = "Cylinder",
+		Size = Vector3.new(15, 0.4, 0.4),
+		CFrame = at(12.3, 7.5, 7) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(40, 40, 45),
+		Material = Enum.Material.Metal,
+	})
 	Build.part(folder, {
 		Name = "Hatch",
 		Size = Vector3.new(10, 3.8, 0.1),
@@ -1331,6 +1469,7 @@ local function shop(folder: Instance, at: At)
 	-- upstairs windows with white frames
 	for _, x in { -7, 0, 7 } do
 		Build.part(folder, { Name = "Frame", Size = Vector3.new(3.4, 3.4, 0.2), CFrame = at(x, 11, 7.55), Color = cream })
+		Build.part(folder, { Name = "Sill", Size = Vector3.new(3.8, 0.3, 0.6), CFrame = at(x, 9.2, 7.75), Color = cream, Material = Enum.Material.Limestone })
 		Build.part(folder, {
 			Name = "UpWindow",
 			Size = Vector3.new(2.8, 2.8, 0.1),
@@ -1342,7 +1481,13 @@ local function shop(folder: Instance, at: At)
 	end
 	stripes(folder, at, 24, 8, 8.9, navy, WHITE)
 	-- chimney with a puff of smoke
-	Build.part(folder, { Name = "Chimney", Size = Vector3.new(2, 4, 2), CFrame = at(-8, 17, -1), Color = brick })
+	Build.part(folder, {
+		Name = "Chimney",
+		Size = Vector3.new(2, 4, 2),
+		CFrame = at(-8, 17, -1),
+		Color = brick,
+		Material = Enum.Material.Brick,
+	})
 	local smoke = Instance.new("Smoke")
 	smoke.Size = 2
 	smoke.RiseVelocity = 3
@@ -1408,6 +1553,14 @@ local HATS = {
 	Color3.fromRGB(60, 120, 220),
 }
 
+local HAIRS = {
+	Color3.fromRGB(60, 40, 25),
+	Color3.fromRGB(230, 190, 110),
+	Color3.fromRGB(25, 25, 30),
+	Color3.fromRGB(200, 200, 205),
+	Color3.fromRGB(170, 70, 40),
+}
+
 local ROOT_HEIGHT = 3 -- body centre above the ground
 
 type Npc = {
@@ -1460,7 +1613,25 @@ local function makeNpc(): Npc
 		CanQuery = false,
 		CanTouch = false,
 	})
-	Build.weldTo(root, { legs, head, hat })
+	local function bit(name: string, props: Build.PartProps): BasePart
+		props.Name = name
+		props.CanCollide = false
+		props.CanQuery = false
+		props.CanTouch = false
+		props.CastShadow = false
+		return Build.part(model, props)
+	end
+	local parts = { legs, head, hat }
+	for side = -1, 1, 2 do
+		table.insert(parts, bit("Arm", { Size = Vector3.new(0.7, 2, 0.8), CFrame = CFrame.new(side * 1.55, ROOT_HEIGHT, 0) }))
+		table.insert(parts, bit("Eye", { shape = "Ball", Size = Vector3.new(0.28, 0.28, 0.28), CFrame = CFrame.new(side * 0.35, 5.2, -0.82), Color = Color3.fromRGB(20, 20, 30) }))
+	end
+	table.insert(parts, bit("Smile", { Size = Vector3.new(0.6, 0.12, 0.1), CFrame = CFrame.new(0, 4.6, -0.86), Color = Color3.fromRGB(120, 40, 40) }))
+	table.insert(parts, bit("Hair", { Size = Vector3.new(1.9, 0.6, 1.9), CFrame = CFrame.new(0, 5.75, 0.1) }))
+	-- a cone of chips, only shown once they've been served
+	table.insert(parts, bit("Cone", { shape = "Wedge", Size = Vector3.new(0.6, 0.9, 0.6), CFrame = CFrame.new(1.55, 2.3, -0.7) * CFrame.Angles(math.pi, 0, 0), Color = Color3.fromRGB(240, 80, 70), Transparency = 1 }))
+	table.insert(parts, bit("ConeChips", { Size = Vector3.new(0.5, 0.4, 0.5), CFrame = CFrame.new(1.55, 2.95, -0.7), Color = Color3.fromRGB(255, 215, 90), Transparency = 1 }))
+	Build.weldTo(root, parts)
 	model.PrimaryPart = root
 	local tag = Build.billboard(head, "", 2.5, 4, 1.5)
 	tag.TextColor3 = Color3.fromRGB(120, 255, 120);
@@ -1490,6 +1661,24 @@ local function dress(npc: Npc)
 	local showHat = r:NextNumber() < 0.5
 	hat.Transparency = if showHat then 0 else 1
 	hat.Color = HATS[r:NextInteger(1, #HATS)]
+	local hair = npc.model:FindFirstChild("Hair") :: BasePart
+	hair.Transparency = if showHat then 1 else 0
+	hair.Color = HAIRS[r:NextInteger(1, #HAIRS)]
+	for _, child in npc.model:GetChildren() do
+		if child.Name == "Arm" and child:IsA("BasePart") then
+			child.Color = npc.root.Color
+		end
+	end
+	Customers.showChips(npc, false)
+end
+
+function Customers.showChips(npc: Npc, on: boolean)
+	for _, name in { "Cone", "ConeChips" } do
+		local p = npc.model:FindFirstChild(name)
+		if p and p:IsA("BasePart") then
+			p.Transparency = if on then 0 else 1
+		end
+	end
 end
 
 local function releaseNpc(npc: Npc)
@@ -1561,6 +1750,7 @@ local function runCustomer(q: Queue, npc: Npc)
 				break
 			end
 			local paid = q.onPay()
+			Customers.showChips(npc, true)
 			if paid > 0 then
 				npc.tag.Text = "+£" .. paid;
 				(npc.tag.Parent :: BillboardGui).Enabled = true
@@ -2134,12 +2324,54 @@ function Plot.new(index: number): Plot
 		Material = Enum.Material.Grass,
 	})
 
+	-- Paved path from the promenade to the serving hatch, for the queue
+	Build.part(model, {
+		Name = "Path",
+		Size = Vector3.new(7, 0.2, 12),
+		CFrame = cf * CFrame.new(0, 0.15, 14),
+		Color = Color3.fromRGB(215, 205, 185),
+		Material = Enum.Material.Pavement,
+		CanCollide = false,
+	})
+	-- White picket fence down the sides and across the back
+	local fenceWhite = Color3.fromRGB(250, 250, 245)
+	local half = World.PlotSize / 2
+	local function fenceRun(from: Vector3, to: Vector3)
+		local dir = to - from
+		local len = dir.Magnitude
+		local mid = from:Lerp(to, 0.5)
+		for _, y in { 1.2, 2.4 } do
+			Build.part(model, {
+				Name = "FenceRail",
+				Size = Vector3.new(0.25, 0.3, len),
+				CFrame = cf * CFrame.lookAt(mid + Vector3.new(0, y, 0), to + Vector3.new(0, y, 0)),
+				Color = fenceWhite,
+				Material = Enum.Material.Wood,
+			})
+		end
+		local posts = math.floor(len / 2)
+		for i = 0, posts do
+			local p = from:Lerp(to, i / posts)
+			Build.part(model, {
+				Name = "Picket",
+				Size = Vector3.new(0.4, 3, 0.3),
+				CFrame = cf * CFrame.new(p + Vector3.new(0, 1.5, 0)),
+				Color = fenceWhite,
+				Material = Enum.Material.Wood,
+			})
+		end
+	end
+	fenceRun(Vector3.new(-half.X + 0.3, 0, -half.Z + 0.3), Vector3.new(half.X - 0.3, 0, -half.Z + 0.3))
+	fenceRun(Vector3.new(-half.X + 0.3, 0, -half.Z + 0.3), Vector3.new(-half.X + 0.3, 0, half.Z - 6))
+	fenceRun(Vector3.new(half.X - 0.3, 0, -half.Z + 0.3), Vector3.new(half.X - 0.3, 0, half.Z - 6))
+
 	-- A-board menu
 	local menu = Build.part(model, {
 		Name = "MenuBoard",
 		Size = Vector3.new(3.2, 4, 0.3),
 		CFrame = self:at(-5.5, 2, 13) * CFrame.Angles(0, math.pi, 0),
 		Color = Color3.fromRGB(30, 30, 30),
+		Material = Enum.Material.Slate,
 	})
 	self.menuLabel = Build.label(menu, Enum.NormalId.Front, "MENU\nChips", Color3.new(1, 1, 1))
 
@@ -2149,6 +2381,7 @@ function Plot.new(index: number): Plot
 		Size = Vector3.new(4, 3, 2),
 		CFrame = self:at(15, 1.5, 7.5),
 		Color = Color3.fromRGB(170, 120, 70),
+		Material = Enum.Material.WoodPlanks,
 	})
 	Build.part(model, {
 		Name = "Till",
@@ -4486,12 +4719,14 @@ local function beachHut(parent: Instance, pos: Vector3, colour: Color3)
 		Size = Vector3.new(6, 7, 6),
 		CFrame = CFrame.new(pos + Vector3.new(0, 3.5, 0)),
 		Color = colour,
+		Material = Enum.Material.WoodPlanks,
 	})
 	Build.part(parent, {
 		Name = "Door",
 		Size = Vector3.new(2.6, 5, 0.3),
 		CFrame = CFrame.new(pos + Vector3.new(0, 2.5, -3.05)),
 		Color = Color3.new(1, 1, 1),
+		Material = Enum.Material.Wood,
 	})
 	-- pitched roof: two wedges
 	for side = -1, 1, 2 do
@@ -4542,7 +4777,8 @@ function World.build(): Folder
 		Name = "Street",
 		Size = Vector3.new(length, 1, 40),
 		CFrame = CFrame.new(0, -0.5, -60),
-		Color = Color3.fromRGB(120, 120, 130),
+		Color = Color3.fromRGB(95, 95, 105),
+		Material = Enum.Material.Asphalt,
 	})
 	-- Strip the plots sit on
 	Build.part(folder, {
@@ -4550,6 +4786,7 @@ function World.build(): Folder
 		Size = Vector3.new(length, 1, 40),
 		CFrame = CFrame.new(0, -0.5, -20),
 		Color = Color3.fromRGB(200, 200, 190),
+		Material = Enum.Material.Pavement,
 	})
 	-- Promenade
 	Build.part(folder, {
@@ -4557,7 +4794,7 @@ function World.build(): Folder
 		Size = Vector3.new(length, 1, 16),
 		CFrame = CFrame.new(0, -0.5, 8),
 		Color = Build.rgb(Config.Colours.Promenade),
-		Material = Enum.Material.Concrete,
+		Material = Enum.Material.Pavement,
 	})
 	-- Railings at the front of the promenade
 	Build.part(folder, {
@@ -4565,6 +4802,7 @@ function World.build(): Folder
 		Size = Vector3.new(length, 0.4, 0.4),
 		CFrame = CFrame.new(0, 3, 16),
 		Color = Color3.fromRGB(40, 150, 140),
+		Material = Enum.Material.Metal,
 	})
 	for x = -length / 2 + 4, length / 2 - 4, 8 do
 		Build.part(folder, {
@@ -4572,6 +4810,7 @@ function World.build(): Folder
 			Size = Vector3.new(0.4, 3, 0.4),
 			CFrame = CFrame.new(x, 1.5, 16),
 			Color = Color3.fromRGB(40, 150, 140),
+			Material = Enum.Material.Metal,
 		})
 	end
 	-- Beach (slightly lower) with steps down
@@ -4624,6 +4863,7 @@ function World.build(): Folder
 			Size = Vector3.new(0.6, 10, 0.6),
 			CFrame = CFrame.new(x, 5, 14.5),
 			Color = Color3.fromRGB(40, 150, 140),
+			Material = Enum.Material.Metal,
 		})
 		Build.part(deco, {
 			Name = "LampTop",

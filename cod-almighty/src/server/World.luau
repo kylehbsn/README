@@ -33,12 +33,14 @@ local function beachHut(parent: Instance, pos: Vector3, colour: Color3)
 		Size = Vector3.new(6, 7, 6),
 		CFrame = CFrame.new(pos + Vector3.new(0, 3.5, 0)),
 		Color = colour,
+		Material = Enum.Material.WoodPlanks,
 	})
 	Build.part(parent, {
 		Name = "Door",
 		Size = Vector3.new(2.6, 5, 0.3),
 		CFrame = CFrame.new(pos + Vector3.new(0, 2.5, -3.05)),
 		Color = Color3.new(1, 1, 1),
+		Material = Enum.Material.Wood,
 	})
 	-- pitched roof: two wedges
 	for side = -1, 1, 2 do
@@ -89,7 +91,8 @@ function World.build(): Folder
 		Name = "Street",
 		Size = Vector3.new(length, 1, 40),
 		CFrame = CFrame.new(0, -0.5, -60),
-		Color = Color3.fromRGB(120, 120, 130),
+		Color = Color3.fromRGB(95, 95, 105),
+		Material = Enum.Material.Asphalt,
 	})
 	-- Strip the plots sit on
 	Build.part(folder, {
@@ -97,6 +100,7 @@ function World.build(): Folder
 		Size = Vector3.new(length, 1, 40),
 		CFrame = CFrame.new(0, -0.5, -20),
 		Color = Color3.fromRGB(200, 200, 190),
+		Material = Enum.Material.Pavement,
 	})
 	-- Promenade
 	Build.part(folder, {
@@ -104,7 +108,7 @@ function World.build(): Folder
 		Size = Vector3.new(length, 1, 16),
 		CFrame = CFrame.new(0, -0.5, 8),
 		Color = Build.rgb(Config.Colours.Promenade),
-		Material = Enum.Material.Concrete,
+		Material = Enum.Material.Pavement,
 	})
 	-- Railings at the front of the promenade
 	Build.part(folder, {
@@ -112,6 +116,7 @@ function World.build(): Folder
 		Size = Vector3.new(length, 0.4, 0.4),
 		CFrame = CFrame.new(0, 3, 16),
 		Color = Color3.fromRGB(40, 150, 140),
+		Material = Enum.Material.Metal,
 	})
 	for x = -length / 2 + 4, length / 2 - 4, 8 do
 		Build.part(folder, {
@@ -119,6 +124,7 @@ function World.build(): Folder
 			Size = Vector3.new(0.4, 3, 0.4),
 			CFrame = CFrame.new(x, 1.5, 16),
 			Color = Color3.fromRGB(40, 150, 140),
+			Material = Enum.Material.Metal,
 		})
 	end
 	-- Beach (slightly lower) with steps down
@@ -171,6 +177,7 @@ function World.build(): Folder
 			Size = Vector3.new(0.6, 10, 0.6),
 			CFrame = CFrame.new(x, 5, 14.5),
 			Color = Color3.fromRGB(40, 150, 140),
+			Material = Enum.Material.Metal,
 		})
 		Build.part(deco, {
 			Name = "LampTop",
