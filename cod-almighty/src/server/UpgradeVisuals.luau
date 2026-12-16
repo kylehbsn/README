@@ -222,9 +222,16 @@ local builders: { [string]: Builder } = {
 		for side = -1, 1, 2 do
 			part(folder, { Name = "Pole", Size = Vector3.new(0.5, 12, 0.5), CFrame = ctx.at(side * 11, 6, 16), Color = WHITE })
 		end
+		-- string from pole top to pole top; flag corners touch it
+		local points = {}
+		for i = 0, 20 do
+			local t = i / 20
+			table.insert(points, ctx.at(-11 + 22 * t, 11.7 - math.sin(t * math.pi) * 1.2, 16).Position)
+		end
+		Build.rope(folder, points)
 		for i = 0, 9 do
 			local x = -10 + i * 2.2
-			local sag = math.sin((i + 0.5) / 10 * math.pi) * 1.2
+			local sag = math.sin((x + 11) / 22 * math.pi) * 1.2
 			part(folder, {
 				Name = "Flag",
 				Size = Vector3.new(0.1, 1, 1),
@@ -389,6 +396,14 @@ local builders: { [string]: Builder } = {
 		for i = 0, n - 1 do
 			local x = -w + (2 * w) * (i + 0.5) / n
 			local sag = math.sin((i + 0.5) / n * math.pi) * 0.8
+			if i == 0 then
+				local points = {}
+				for k = 0, 20 do
+					local t = k / 20
+					table.insert(points, ctx.at(-w + 2 * w * t, ctx.info.roofY - 0.55 - math.sin(t * math.pi) * 0.8, 8).Position)
+				end
+				Build.rope(folder, points, Color3.fromRGB(40, 60, 40))
+			end
 			part(folder, {
 				Name = "Bulb",
 				shape = "Ball",

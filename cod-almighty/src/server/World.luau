@@ -54,6 +54,13 @@ end
 
 local function bunting(parent: Instance, a: Vector3, b: Vector3, flags: number)
 	local colours = HUT_COLOURS
+	-- the string the flags hang from (each flag's top corner touches it)
+	local points = {}
+	for i = 0, flags * 2 do
+		local t = i / (flags * 2)
+		table.insert(points, a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * 1.5, 0))
+	end
+	Build.rope(parent, points)
 	for i = 0, flags - 1 do
 		local t = (i + 0.5) / flags
 		local sag = math.sin(t * math.pi) * 1.5

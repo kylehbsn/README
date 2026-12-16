@@ -79,6 +79,25 @@ function Build.billboard(adornee: BasePart, text: string, height: number, sizeX:
 	return t
 end
 
+-- A thin string through a list of points (for bunting and fairy lights).
+function Build.rope(parent: Instance, points: { Vector3 }, colour: Color3?)
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
+		local length = (b - a).Magnitude
+		if length > 0.01 then
+			Build.part(parent, {
+				Name = "String",
+				Size = Vector3.new(0.12, 0.12, length),
+				CFrame = CFrame.lookAt((a + b) / 2, b),
+				Color = colour or Color3.fromRGB(245, 245, 245),
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+			})
+		end
+	end
+end
+
 -- Weld every BasePart in a model to its root so the whole thing moves together.
 function Build.weldTo(root: BasePart, parts: { BasePart })
 	for _, p in parts do
