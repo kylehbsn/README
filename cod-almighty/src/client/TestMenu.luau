@@ -63,8 +63,9 @@ function TestMenu.start(gui: ScreenGui)
 
 	local open = button(gui, "TEST", Color3.fromRGB(120, 90, 200), 0)
 	open.Name = "TestButton"
-	open.AnchorPoint = Vector2.new(1, 0.5)
-	open.Position = UDim2.new(1, -10, 0.4, 0)
+	-- left edge, above the thumbstick, so it never covers SHOO! or jump
+	open.AnchorPoint = Vector2.new(0, 0.5)
+	open.Position = UDim2.new(0, 10, 0.4, 0)
 	open.Size = UDim2.new(0, 84, 0, 56)
 	open.Visible = false
 
@@ -134,6 +135,17 @@ function TestMenu.start(gui: ScreenGui)
 		armed = false
 		resetButton.Text = "Reset my save"
 		action:FireServer("resetSave", "confirmed")
+	end)
+	local raidButton = button(list, "Start a gull raid", Color3.fromRGB(60, 150, 220), order)
+	order += 1
+	raidButton.Activated:Connect(function()
+		panel.Visible = false
+		action:FireServer("raid")
+	end)
+	local rushButton = button(list, "Start a rush", Color3.fromRGB(240, 150, 20), order)
+	order += 1
+	rushButton.Activated:Connect(function()
+		action:FireServer("rush")
 	end)
 	local errorsButton = button(list, "Show recent errors", Color3.fromRGB(225, 80, 70), order)
 	order += 1

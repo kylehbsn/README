@@ -40,3 +40,7 @@ globals:
     any: true
   warn:
     any: true
+  RaycastParams:
+    any: true
+  typeof:
+    any: true

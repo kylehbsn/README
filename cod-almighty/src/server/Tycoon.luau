@@ -15,6 +15,9 @@ local TestMenu = require(script.Parent.TestMenu)
 local ErrorLog = require(script.Parent.ErrorLog)
 local Saves = require(script.Parent.Saves)
 local RateLimit = require(script.Parent.RateLimit)
+local Rush = require(script.Parent.Rush)
+local Gulls = require(script.Parent.Gulls)
+local Leaderboard = require(script.Parent.Leaderboard)
 
 type Session = {
 	player: Player,
@@ -24,6 +27,8 @@ type Session = {
 	lastPay: number,
 	lastTooDear: number,
 	branchOffered: boolean,
+	nextRaidAt: number,
+	dailyOffer: { today: number, amount: number }?,
 	connections: { RBXScriptConnection },
 }
 
@@ -48,10 +53,34 @@ local function publish(s: Session)
 	local p = s.player
 	p:SetAttribute("Cash", math.floor(s.state.cash))
 	p:SetAttribute("Till", math.floor(s.state.till))
-	p:SetAttribute("Income", Economy.incomePerSecond(s.state))
+	p:SetAttribute("Income", Economy.incomePerSecond(s.state, Rush.multiplier()))
 	p:SetAttribute("Stage", Economy.currentStage(s.state))
 	p:SetAttribute("Branches", s.state.branches)
 	p:SetAttribute("TotalEarned", math.floor(s.state.totalEarned))
+	p:SetAttribute("TutorialDone", s.state.stats.tutorialDone)
+	Leaderboard.set(p, s.state.totalEarned)
+end
+
+local function nextRaidDelay(): number
+	local g = Config.Gulls
+	return Random.new():NextNumber(g.MinInterval, g.MaxInterval) + g.WarningSeconds + g.CircleSeconds
+end
+
+local function today(): number
+	return math.floor(os.time() / 86400)
+end
+
+-- Offer today's daily reward if there is one. The amount is fixed now, so
+-- the player sees exactly what they'll get.
+local function offerDaily(s: Session)
+	local day = today()
+	local can, streak, amount = Economy.dailyOffer(s.state, day)
+	if can then
+		s.dailyOffer = { today = day, amount = amount }
+		Remotes.DailyOffer:FireClient(s.player, streak, amount)
+	else
+		s.dailyOffer = nil
+	end
 end
 
 local function freePlot(): Plot.Plot?
@@ -173,6 +202,8 @@ local function onPlayerAdded(player: Player)
 		lastPay = os.clock(),
 		lastTooDear = 0,
 		branchOffered = false,
+		nextRaidAt = os.clock() + nextRaidDelay(),
+		dailyOffer = nil,
 		connections = {},
 	}
 	sessions[player] = s
@@ -197,7 +228,9 @@ local function onPlayerAdded(player: Player)
 		publish(s)
 		return paid
 	end, function()
-		return Economy.currentStage(s.state)
+		local interval = Config.Customers.SpawnInterval[Economy.currentStage(s.state)]
+			or Config.Customers.SpawnInterval.Van
+		return if Rush.isActive() then interval / Config.Rush.CustomerSpeedUp else interval
 	end)
 
 	table.insert(
@@ -217,6 +250,7 @@ local function onPlayerAdded(player: Player)
 	else
 		notify(player, "info", "Welcome back! Your chippy missed you.")
 	end
+	offerDaily(s)
 end
 
 local function onPlayerRemoving(player: Player)
@@ -236,8 +270,15 @@ end
 
 local function tick(dt: number)
 	local now = os.clock()
+	local boost = Rush.multiplier()
 	for _, s in sessions do
-		Economy.cook(s.state, dt)
+		Economy.cook(s.state, dt, boost)
+		if now >= s.nextRaidAt then
+			s.nextRaidAt = now + nextRaidDelay()
+			if s.state.stats.playSeconds >= Config.Gulls.NewPlayerGraceSeconds then
+				Gulls.raid(s.player, s.plot, Economy.currentStage(s.state))
+			end
+		end
 		s.state.stats.playSeconds += dt
 		if now - s.lastPay > Config.Economy.MaxUnpaidSeconds then
 			Economy.customerPays(s.state)
@@ -248,6 +289,75 @@ local function tick(dt: number)
 		end
 		s.plot:refreshButtons(s.state)
 		s.plot:refreshTill(s.state)
+		publish(s)
+	end
+end
+
+-- A gull got through: it takes a capped bit of the till, never banked cash.
+local function gullSteal(owner: Player): number
+	local s = sessions[owner]
+	if not s then
+		return 0
+	end
+	local took = Economy.gullSteal(s.state)
+	if took > 0 then
+		s.plot:refreshTill(s.state)
+		publish(s)
+		notify(owner, "warn", "A gull nicked " .. Economy.formatCash(took) .. " from your till!")
+	end
+	return took
+end
+
+-- Someone shooed a gull. Helping on someone else's plot splits the bonus.
+local function gullShooed(shooer: Player, owner: Player)
+	local os_ = sessions[owner]
+	if not os_ then
+		return
+	end
+	local bonus = Economy.shooBonus(os_.state)
+	local helper = if shooer ~= owner then sessions[shooer] else nil
+	if helper then
+		local helperShare = math.floor(bonus * Config.Gulls.HelperShare)
+		local ownerShare = bonus - helperShare
+		helper.state.cash += helperShare
+		helper.state.stats.gullsShooed += 1
+		os_.state.cash += ownerShare
+		publish(helper)
+		publish(os_)
+		notify(shooer, "cash", "Shoo! You helped " .. owner.DisplayName .. ": +" .. Economy.formatCash(helperShare))
+		notify(owner, "cash", shooer.DisplayName .. " shooed a gull for you: +" .. Economy.formatCash(ownerShare))
+	else
+		os_.state.cash += bonus
+		os_.state.stats.gullsShooed += 1
+		publish(os_)
+		notify(owner, "cash", "Shoo! +" .. Economy.formatCash(bonus))
+	end
+end
+
+local dailyLimit = RateLimit.new(3, 10)
+local function onClaimDaily(player: Player)
+	local s = sessions[player]
+	if not s or not dailyLimit(player) then
+		return
+	end
+	local offer = s.dailyOffer
+	if not offer then
+		return
+	end
+	s.dailyOffer = nil
+	if Economy.claimDaily(s.state, offer.today, offer.amount) then
+		s.plot:refreshButtons(s.state)
+		publish(s)
+		notify(player, "cash", "Daily reward: +" .. Economy.formatCash(offer.amount) .. ". Ta very much!")
+		task.spawn(Saves.save, player, false)
+	end
+end
+
+local tutorialLimit = RateLimit.new(2, 10)
+local function onTutorialDone(player: Player)
+	local s = sessions[player]
+	if s and tutorialLimit(player) and not s.state.stats.tutorialDone then
+		s.state.stats.tutorialDone = true
 		publish(s)
 	end
 end
@@ -275,6 +385,7 @@ local function resetSave(player: Player): boolean
 	s.state = fresh
 	s.plot:refresh(fresh)
 	publish(s)
+	offerDaily(s)
 	if Saves.isSaving(player) then
 		return Saves.replaceState(player, fresh)
 	end
@@ -287,7 +398,31 @@ function Tycoon.start()
 		Remotes.SaveStatus:FireClient(player, SAVE_MESSAGES["lost-lock"])
 	end)
 	Saves.start()
-	TestMenu.start({ giveCash = giveCash, resetSave = resetSave })
+	TestMenu.start({
+		giveCash = giveCash,
+		resetSave = resetSave,
+		startRaid = function(player: Player): boolean
+			local s = sessions[player]
+			if not s then
+				return false
+			end
+			Gulls.raid(player, s.plot, Economy.currentStage(s.state))
+			return true
+		end,
+		startRush = function(player: Player): boolean
+			Rush.start(Config.Rush.DurationSeconds, player.DisplayName .. " (test)")
+			return true
+		end,
+	})
+	Gulls.start({
+		steal = gullSteal,
+		shooed = gullShooed,
+		isProtected = function()
+			return false -- Seagull Bodyguard pass comes in milestone 4
+		end,
+	})
+	Rush.startSchedule()
+	Leaderboard.start()
 	World.build()
 	for i = 1, Config.MaxPlayers do
 		local plot = Plot.new(i)
@@ -297,6 +432,8 @@ function Tycoon.start()
 	end
 
 	Remotes.OpenBranch.OnServerEvent:Connect(onOpenBranch)
+	Remotes.ClaimDaily.OnServerEvent:Connect(onClaimDaily)
+	Remotes.TutorialDone.OnServerEvent:Connect(onTutorialDone)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, p in Players:GetPlayers() do

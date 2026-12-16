@@ -4,6 +4,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Economy = require(ReplicatedStorage.Shared.Economy)
+
 local Dialogs = {}
 
 local FONT = Enum.Font.FredokaOne
@@ -107,6 +109,38 @@ function Dialogs.start(gui: ScreenGui)
 			.. math.floor(bonus)
 			.. "% on everything, for good."
 		box.Visible = true
+	end)
+
+	-- Daily reward ----------------------------------------------------------------
+	local dailyOffer = remotes:WaitForChild("DailyOffer") :: RemoteEvent
+	local claimDaily = remotes:WaitForChild("ClaimDaily") :: RemoteEvent
+	local daily = box:Clone()
+	daily.Name = "DailyReward"
+	for _, c in daily:GetChildren() do
+		if c:IsA("TextLabel") or c:IsA("TextButton") then
+			c:Destroy()
+		end
+	end
+	daily.Visible = false
+	daily.Parent = gui
+	label(daily, "Daily reward!", UDim2.new(1, 0, 0, 44), UDim2.new(), Color3.fromRGB(40, 150, 70))
+	local dailyBody =
+		label(daily, "", UDim2.new(1, 0, 0, 120), UDim2.new(0, 0, 0, 52), Color3.fromRGB(50, 50, 60))
+	local claim = button(daily, "Claim", Color3.fromRGB(70, 180, 90), UDim2.new(0.28, 0, 1, 0))
+	claim.Activated:Connect(function()
+		daily.Visible = false
+		claimDaily:FireServer()
+	end)
+	dailyOffer.OnClientEvent:Connect(function(streak: unknown, amount: unknown)
+		if type(streak) ~= "number" or type(amount) ~= "number" then
+			return
+		end
+		dailyBody.Text = "Day "
+			.. math.floor(streak)
+			.. " in a row: "
+			.. Economy.formatCash(amount)
+			.. "\nCome back tomorrow for a bigger one!"
+		daily.Visible = true
 	end)
 
 	-- Save problem banner (stays until they leave) ------------------------------

@@ -75,40 +75,40 @@ Config.Upgrades = {
 	},
 
 	-- Kiosk (built in milestone 2) ------------------------------------------
-	{ id = "peas", name = "Mushy Peas", stage = "Kiosk", kind = "menu", cost = 3500, income = 18 },
-	{ id = "fryer3", name = "Twin Fryer", stage = "Kiosk", kind = "fryer", cost = 4600, income = 22 },
-	{ id = "curry", name = "Curry Sauce", stage = "Kiosk", kind = "menu", cost = 6000, income = 24 },
-	{ id = "neonsign", name = "Neon Fish Sign", stage = "Kiosk", kind = "sign", cost = 7800, income = 26 },
-	{ id = "benches", name = "Picnic Benches", stage = "Kiosk", kind = "seating", cost = 10000, income = 30 },
-	{ id = "pat", name = "Staff: Auntie Pat", stage = "Kiosk", kind = "staff", cost = 13000, income = 36 },
-	{ id = "umbrellas", name = "Beach Umbrellas", stage = "Kiosk", kind = "decor", cost = 16500, income = 40 },
-	{ id = "eggs", name = "Pickled Eggs", stage = "Kiosk", kind = "menu", cost = 21000, income = 44 },
-	{ id = "fryer4", name = "Turbo Fryer", stage = "Kiosk", kind = "fryer", cost = 26500, income = 52 },
-	{ id = "baskets", name = "Hanging Baskets", stage = "Kiosk", kind = "decor", cost = 33000, income = 56 },
-	{ id = "pebbles", name = "Pebble Path", stage = "Kiosk", kind = "decor", cost = 41000, income = 60 },
+	{ id = "peas", name = "Mushy Peas", stage = "Kiosk", kind = "menu", cost = 3900, income = 18 },
+	{ id = "fryer3", name = "Twin Fryer", stage = "Kiosk", kind = "fryer", cost = 5100, income = 22 },
+	{ id = "curry", name = "Curry Sauce", stage = "Kiosk", kind = "menu", cost = 6600, income = 24 },
+	{ id = "neonsign", name = "Neon Fish Sign", stage = "Kiosk", kind = "sign", cost = 8600, income = 26 },
+	{ id = "benches", name = "Picnic Benches", stage = "Kiosk", kind = "seating", cost = 11000, income = 30 },
+	{ id = "pat", name = "Staff: Auntie Pat", stage = "Kiosk", kind = "staff", cost = 14300, income = 36 },
+	{ id = "umbrellas", name = "Beach Umbrellas", stage = "Kiosk", kind = "decor", cost = 18200, income = 40 },
+	{ id = "eggs", name = "Pickled Eggs", stage = "Kiosk", kind = "menu", cost = 23100, income = 44 },
+	{ id = "fryer4", name = "Turbo Fryer", stage = "Kiosk", kind = "fryer", cost = 29200, income = 52 },
+	{ id = "baskets", name = "Hanging Baskets", stage = "Kiosk", kind = "decor", cost = 36300, income = 56 },
+	{ id = "pebbles", name = "Pebble Path", stage = "Kiosk", kind = "decor", cost = 45100, income = 60 },
 	{
 		id = "shop",
 		name = "Upgrade to Shop",
 		stage = "Kiosk",
 		kind = "stage",
-		cost = 52000,
+		cost = 57200,
 		income = 90,
 		unlocks = "Shop",
 	},
 
 	-- Shop (built in milestone 2) -------------------------------------------
-	{ id = "gravy", name = "Gravy", stage = "Shop", kind = "menu", cost = 78000, income = 90 },
-	{ id = "range", name = "Industrial Range", stage = "Shop", kind = "fryer", cost = 98400, income = 110 },
-	{ id = "barry", name = "Chef: Big Barry", stage = "Shop", kind = "staff", cost = 124800, income = 120 },
-	{ id = "booths", name = "Booth Seating", stage = "Shop", kind = "seating", cost = 156000, income = 130 },
-	{ id = "statue", name = "Giant Cod Statue", stage = "Shop", kind = "decor", cost = 198000, income = 140 },
-	{ id = "lights", name = "Fairy Lights", stage = "Shop", kind = "decor", cost = 246000, income = 150 },
-	{ id = "priya", name = "Waiter: Priya", stage = "Shop", kind = "staff", cost = 306000, income = 170 },
-	{ id = "floor", name = "Chequered Floor", stage = "Shop", kind = "decor", cost = 384000, income = 180 },
-	{ id = "jukebox", name = "Jukebox", stage = "Shop", kind = "decor", cost = 480000, income = 190 },
-	{ id = "megafryer", name = "Mega Fryer", stage = "Shop", kind = "fryer", cost = 600000, income = 220 },
-	{ id = "display", name = "Window Display", stage = "Shop", kind = "decor", cost = 744000, income = 230 },
-	{ id = "goldsign", name = "Golden Fish Sign", stage = "Shop", kind = "sign", cost = 936000, income = 260 },
+	{ id = "gravy", name = "Gravy", stage = "Shop", kind = "menu", cost = 89700, income = 90 },
+	{ id = "range", name = "Industrial Range", stage = "Shop", kind = "fryer", cost = 113200, income = 110 },
+	{ id = "barry", name = "Chef: Big Barry", stage = "Shop", kind = "staff", cost = 143500, income = 120 },
+	{ id = "booths", name = "Booth Seating", stage = "Shop", kind = "seating", cost = 179400, income = 130 },
+	{ id = "statue", name = "Giant Cod Statue", stage = "Shop", kind = "decor", cost = 227700, income = 140 },
+	{ id = "lights", name = "Fairy Lights", stage = "Shop", kind = "decor", cost = 282900, income = 150 },
+	{ id = "priya", name = "Waiter: Priya", stage = "Shop", kind = "staff", cost = 351900, income = 170 },
+	{ id = "floor", name = "Chequered Floor", stage = "Shop", kind = "decor", cost = 441600, income = 180 },
+	{ id = "jukebox", name = "Jukebox", stage = "Shop", kind = "decor", cost = 552000, income = 190 },
+	{ id = "megafryer", name = "Mega Fryer", stage = "Shop", kind = "fryer", cost = 690000, income = 220 },
+	{ id = "display", name = "Window Display", stage = "Shop", kind = "decor", cost = 855600, income = 230 },
+	{ id = "goldsign", name = "Golden Fish Sign", stage = "Shop", kind = "sign", cost = 1076400, income = 260 },
 } :: { Upgrade }
 
 -- Stages switched on in this build.
@@ -122,10 +122,52 @@ Config.Branch = {
 	ButtonName = "Open a New Branch",
 }
 
+-- Seagulls -------------------------------------------------------------------
+Config.Gulls = {
+	MinInterval = 60, -- seconds between raids on a plot (random in this range)
+	MaxInterval = 120,
+	NewPlayerGraceSeconds = 120, -- no raids in a new player's first 2 minutes
+	WarningSeconds = 3, -- squawk and warning before they arrive
+	CountByStage = { Van = 2, Kiosk = 3, Shop = 3 } :: { [string]: number },
+	CircleSeconds = 9, -- time to shoo a gull before it nicks something
+	StealFraction = 0.1, -- takes up to 10% of the uncollected till...
+	StealCapSeconds = 15, -- ...but never more than 15 seconds of earnings
+	StealMin = 5, -- (the cap is at least £5)
+	ShooBonusSeconds = 4, -- shooing pays 4 seconds of the plot's earnings
+	ShooBonusMin = 5,
+	HelperShare = 0.5, -- a helper and the plot owner split the bonus
+	ShooRange = 90, -- studs from the gull
+	ShoosPerSecond = 6,
+	MaxActive = 18, -- whole server, to keep phones smooth
+}
+
+-- Friday Night Rush ---------------------------------------------------------
+Config.Rush = {
+	IntervalSeconds = 15 * 60,
+	DurationSeconds = 3 * 60,
+	Multiplier = 2,
+	CustomerSpeedUp = 1.6, -- customers arrive this much faster
+	PurchaseAddSeconds = 3 * 60, -- a bought rush starts now, or adds this
+}
+
+-- Daily reward ---------------------------------------------------------------
+Config.Daily = {
+	RewardSeconds = 120, -- worth 2 minutes of your current earnings...
+	MinReward = 50, -- ...and at least £50
+	StreakBonus = 0.2, -- +20% per day in a row
+	MaxStreak = 7,
+}
+
+-- Leaderboard board on the promenade
+Config.Leaderboard = {
+	RefreshSeconds = 5,
+	Rows = 6,
+}
+
 -- Saving --------------------------------------------------------------------
 Config.Save = {
 	StoreName = "CodAlmighty_PlayerData_v1", -- changing this starts everyone afresh
-	DataVersion = 1, -- bump when the save layout changes, and add a migration
+	DataVersion = 2, -- bump when the save layout changes, and add a migration
 	AutosaveSeconds = 60,
 	LockExpirySeconds = 240, -- a crashed server's lock is ignored after this
 	LoadAttempts = 7, -- tries while another server still holds the lock
@@ -153,6 +195,8 @@ Config.IgnoredErrors = {
 Config.Sounds = {
 	Purchase = 0,
 	CashCollect = 0,
+	Squawk = 0, -- seagull warning
+	Rush = 0, -- Friday Night Rush starting
 }
 
 -- Colours (bright seaside palette), as { red, green, blue } from 0 to 255

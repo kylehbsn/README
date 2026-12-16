@@ -14,6 +14,7 @@ export type Hud = {
 	till: TextLabel,
 	income: TextLabel,
 	stage: TextLabel,
+	rushBar: TextLabel,
 	toast: (text: string, colour: Color3) -> (),
 }
 
@@ -82,11 +83,22 @@ function Hud.create(playerGui: PlayerGui): Hud
 	local till = text(panel, "Till", UDim2.new(0.6, 0, 0.28, 0), UDim2.new(0.04, 0, 0.66, 0), Color3.fromRGB(200, 140, 0))
 	till.TextXAlignment = Enum.TextXAlignment.Left
 
-	-- Toast stack under the panel
+	-- Rush bar under the panel: "Rush in 12:34", or a gold banner during one
+	local rushBar = text(gui, "RushBar", UDim2.new(0, 260, 0, 34), UDim2.new(0.5, 0, 0, 90), Color3.new(1, 1, 1))
+	rushBar.AnchorPoint = Vector2.new(0.5, 0)
+	rushBar.BackgroundTransparency = 0.2
+	rushBar.BackgroundColor3 = Color3.fromRGB(60, 60, 90)
+	corner(rushBar, 12)
+	local rpad = Instance.new("UIPadding")
+	rpad.PaddingTop = UDim.new(0, 4)
+	rpad.PaddingBottom = UDim.new(0, 4)
+	rpad.Parent = rushBar
+
+	-- Toast stack under the rush bar
 	local toasts = Instance.new("Frame")
 	toasts.Name = "Toasts"
 	toasts.AnchorPoint = Vector2.new(0.5, 0)
-	toasts.Position = UDim2.new(0.5, 0, 0, 92)
+	toasts.Position = UDim2.new(0.5, 0, 0, 132)
 	toasts.Size = UDim2.new(0.7, 0, 0, 160)
 	toasts.BackgroundTransparency = 1
 	toasts.Parent = gui
@@ -145,6 +157,7 @@ function Hud.create(playerGui: PlayerGui): Hud
 		till = till,
 		income = income,
 		stage = stage,
+		rushBar = rushBar,
 		toast = toast,
 	}
 end

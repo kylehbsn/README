@@ -213,4 +213,65 @@ it("a new branch resets cash and upgrades but keeps +25% and lifetime earnings",
 	eq(Economy.openBranch(s), false, "cannot open another straight away")
 end)
 
+it("a rush doubles earnings", function()
+	local s = Economy.newState()
+	eq(Economy.incomePerSecond(s, Config.Rush.Multiplier), Config.Start.BaseIncome * 2)
+	Economy.cook(s, 10, 2)
+	eq(Economy.customerPays(s), 20)
+end)
+
+it("gulls only take a capped bit of the till, never banked cash", function()
+	local s = Economy.newState()
+	s.cash = 100000
+	s.till = 1000 -- income £1/s, so the cap is max(£5, 15s) = £15
+	local took = Economy.gullSteal(s)
+	eq(took, 15)
+	eq(s.till, 985)
+	eq(s.cash, 100000, "banked cash untouched")
+	s.till = 40 -- 10% of a small till
+	eq(Economy.gullSteal(s), 4)
+	s.till = 0
+	eq(Economy.gullSteal(s), 0, "empty till, nothing to nick")
+	eq(s.till, 0)
+end)
+
+it("shooing pays a few seconds of earnings, at least the minimum", function()
+	local s = Economy.newState()
+	eq(Economy.shooBonus(s), Config.Gulls.ShooBonusMin)
+	s.owned.fryer1 = true
+	s.owned.shakers = true
+	s.owned.cod = true -- £9/s
+	eq(Economy.shooBonus(s), 36)
+end)
+
+it("daily reward: once a day, streak grows, missing a day resets it", function()
+	local s = Economy.newState()
+	local can, streak, amount = Economy.dailyOffer(s, 100)
+	eq(can, true)
+	eq(streak, 1)
+	eq(amount, 120) -- £1/s for 2 minutes
+	eq(Economy.claimDaily(s, 100, amount), true)
+	eq(s.cash, Config.Start.Cash + amount)
+	eq(Economy.claimDaily(s, 100, amount), false, "not twice in a day")
+	local _, streak2 = Economy.dailyOffer(s, 101)
+	eq(streak2, 2)
+	Economy.claimDaily(s, 101, 1)
+	local _, streak3 = Economy.dailyOffer(s, 105)
+	eq(streak3, 1, "missed days reset the streak")
+end)
+
+it("daily reward scales with progress and streak", function()
+	local s = Economy.newState()
+	s.cash = 1e12
+	buyAll(s, "Van") -- £75/s
+	s.daily.lastDay = 99
+	s.daily.streak = 2
+	local _, streak, amount = Economy.dailyOffer(s, 100)
+	eq(streak, 3)
+	eq(amount, math.floor(75 * 120 * 1.4))
+	s.daily.streak = 50
+	local _, capped = Economy.dailyOffer(s, 100)
+	eq(capped, Config.Daily.MaxStreak)
+end)
+
 return nil

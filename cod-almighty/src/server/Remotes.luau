@@ -35,6 +35,19 @@ Remotes.OpenBranch = event("OpenBranch")
 -- Server -> client: SaveStatus(message) when this visit can't be saved.
 Remotes.SaveStatus = event("SaveStatus")
 
+-- Server -> all clients: GullWarning(ownerUserId, ownerName, plotPosition).
+Remotes.GullWarning = event("GullWarning")
+
+-- Client -> server: Shoo(gullId). Checked: gull exists, close enough, rate limit.
+Remotes.Shoo = event("Shoo")
+
+-- Server -> client: DailyOffer(streak, amount). Client -> server: ClaimDaily().
+Remotes.DailyOffer = event("DailyOffer")
+Remotes.ClaimDaily = event("ClaimDaily")
+
+-- Client -> server: TutorialDone(). Only ever sets a "seen it" flag.
+Remotes.TutorialDone = event("TutorialDone")
+
 folder.Parent = ReplicatedStorage
 
 return Remotes

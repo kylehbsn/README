@@ -205,8 +205,8 @@ local function runCustomer(q: Queue, npc: Npc)
 	releaseNpc(npc)
 end
 
--- Start customers for a plot. `stageOf` says how busy it should be.
-function Customers.start(points: PlotPoints, onPay: () -> number, stageOf: () -> string): Queue
+-- Start customers for a plot. `intervalOf` says how often a new one comes.
+function Customers.start(points: PlotPoints, onPay: () -> number, intervalOf: () -> number): Queue
 	local q: Queue = {
 		running = true,
 		line = {},
@@ -221,8 +221,7 @@ function Customers.start(points: PlotPoints, onPay: () -> number, stageOf: () ->
 			if #q.line < Config.Customers.MaxPerPlot then
 				task.spawn(runCustomer, q, takeNpc())
 			end
-			local interval = Config.Customers.SpawnInterval[stageOf()] or Config.Customers.SpawnInterval.Van
-			task.wait(interval)
+			task.wait(intervalOf())
 		end
 	end)
 	return q

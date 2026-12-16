@@ -9,6 +9,18 @@ local Economy = require("../src/shared/Economy")
 
 local WALK_TO_TILL = 4 -- seconds
 local WALK_TO_BUTTON = 4
+-- Server rushes run on their own clock, so a player joins part-way through
+-- the cycle. We assume the first rush starts 7.5 minutes after joining.
+local FIRST_RUSH = Config.Rush.IntervalSeconds / 2
+local withRushes = true
+
+local function rushBoost(t: number): number
+	if not withRushes or t < FIRST_RUSH then
+		return 1
+	end
+	local intoCycle = (t - FIRST_RUSH) % Config.Rush.IntervalSeconds
+	return if intoCycle < Config.Rush.DurationSeconds then Config.Rush.Multiplier else 1
+end
 
 for _, stage in Config.Stages do
 	Config.EnabledStages[stage] = true
@@ -26,7 +38,7 @@ local function simulate(cashMultiplier: number, branches: number): { [string]: n
 		local done = 0
 		while done < seconds do
 			local dt = math.min(step, seconds - done)
-			Economy.cook(s, dt * cashMultiplier)
+			Economy.cook(s, dt * cashMultiplier, rushBoost(t))
 			t += dt
 			done += dt
 			if t >= nextCustomer then
@@ -71,6 +83,7 @@ local function mins(sec: number): string
 end
 
 local lastId = Config.Upgrades[#Config.Upgrades].id
+print("Includes Friday Night Rushes (first one 7.5 min in).")
 print("Milestone            Target        Free play    With 2x Cash")
 local free, double = simulate(1, 0), simulate(2, 0)
 local rows = {
@@ -83,4 +96,8 @@ for _, r in rows do
 	print(string.format("%-20s %-13s %-12s %s", r[1], r[2], mins(free[r[3]]), mins(double[r[3]])))
 end
 local b1, b1d = simulate(1, 1), simulate(2, 1)
+withRushes = false
+local nr = simulate(1, 0)
+withRushes = true
 print(string.format("%-20s %-13s %-12s %s", "2nd branch complete", "(+25%)", mins(b1[lastId]), mins(b1d[lastId])))
+print(string.format("No rushes at all: Kiosk %s, Shop %s, Shop complete %s", mins(nr.kiosk), mins(nr.shop), mins(nr[lastId])))

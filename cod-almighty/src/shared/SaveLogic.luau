@@ -60,8 +60,11 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			upgradesBought = state.stats.upgradesBought,
 			playSeconds = math.floor(state.stats.playSeconds),
 			joins = state.stats.joins,
+			gullsShooed = state.stats.gullsShooed,
+			tutorialDone = state.stats.tutorialDone,
 		},
 		settings = { music = state.settings.music, sound = state.settings.sound },
+		daily = { lastDay = state.daily.lastDay, streak = state.daily.streak },
 	}
 end
 
@@ -97,6 +100,13 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 	state.stats.upgradesBought = math.floor(num(stats.upgradesBought, 0))
 	state.stats.playSeconds = num(stats.playSeconds, 0)
 	state.stats.joins = math.floor(num(stats.joins, 0))
+	state.stats.gullsShooed = math.floor(num(stats.gullsShooed, 0))
+	state.stats.tutorialDone = bool(stats.tutorialDone, false)
+	local daily: { [string]: any } = if type(data.daily) == "table" then data.daily :: any else {}
+	state.daily.lastDay = if type(daily.lastDay) == "number" and daily.lastDay == daily.lastDay
+		then math.floor(daily.lastDay)
+		else -1
+	state.daily.streak = math.floor(num(daily.streak, 0))
 	local settings: { [string]: any } = if type(data.settings) == "table" then data.settings :: any else {}
 	state.settings.music = bool(settings.music, true)
 	state.settings.sound = bool(settings.sound, true)
@@ -105,7 +115,17 @@ end
 
 -- Bring an older save up to date. Add a step here whenever DataVersion goes up.
 function SaveLogic.migrate(record: { [string]: any }): { [string]: any }
-	-- (version 1 is the first layout, so nothing to do yet)
+	local data = table.clone(record.data)
+	record.data = data
+	if record.version < 2 then
+		-- v2 added the daily reward and tutorial. Anyone who had already
+		-- played has seen the basics, so skip the tutorial for them.
+		data.daily = { lastDay = -1, streak = 0 }
+		data.stats = if type(data.stats) == "table" then table.clone(data.stats) else {}
+		data.stats.tutorialDone = true
+		data.stats.gullsShooed = 0
+		record.version = 2
+	end
 	record.version = Config.Save.DataVersion
 	return record
 end

@@ -2,7 +2,7 @@
 
 A daft British seaside chippy tycoon for Roblox. Start with a rusty chip van, fry your way up to a proper shop, and (soon) fight off the seagulls.
 
-**Status: milestone 2 of 5.** Six plots, 34 upgrades across three stages (Van, Kiosk, Shop), new branches and saving.
+**Status: milestone 3 of 5.** Six plots, 34 upgrades across three stages (Van, Kiosk, Shop), new branches, saving, seagull raids, Friday Night Rush, a tutorial, a daily reward and a leaderboard.
 
 ## Play it
 
@@ -10,12 +10,13 @@ The game is published (private) to your Roblox place. Open the **Roblox app**, g
 
 ## Owner test menu
 
-Only the game's owner sees the purple **TEST** button on the right edge. The server checks every tap, so nobody else can use it.
+Only the game's owner sees the purple **TEST** button on the left edge. The server checks every tap, so nobody else can use it.
 
-- **Give £1,000 / Give £100,000**: adds cash to your bank
+- **Give £1,000 / £100,000 / £1,000,000**: adds cash to your bank
 - **Show recent errors**: the last 30 server errors and warnings, plus errors from your own device
 - **Reset my save**: tap twice to wipe your progress back to a rusty van
-- Gull raid and rush buttons get added once those features exist
+- **Start a gull raid**: gulls head for your till after the warning
+- **Start a rush**: double cash for the whole server for 3 minutes (adds 3 minutes if one is running)
 
 ## How to play
 
@@ -26,6 +27,10 @@ Only the game's owner sees the purple **TEST** button on the right edge. The ser
 - Buy everything in a stage and the next stage's button appears: Van → Kiosk → Shop.
 - Finish the Shop and a gold **Open a New Branch** button appears. It asks first, then starts you again with +25% earnings for good.
 - Your progress saves automatically every minute, when you leave and when the server shuts down.
+- **Seagulls** raid every 1 to 2 minutes (not in your first 2 minutes). Tap them, press the big **SHOO!** button, or press X on a controller. Ignore them and they nick a little from your uncollected till, never your bank. Help on other people's plots to share the bonus.
+- **Friday Night Rush**: every 15 minutes the whole server earns double for 3 minutes, with extra customers.
+- **Daily reward**: worth 2 minutes of your earnings, plus 20% for each day in a row (up to 7).
+- **Leaderboard**: lifetime earnings on the board by the promenade and in the Roblox player list.
 
 ## Changing numbers
 

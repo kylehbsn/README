@@ -14,6 +14,8 @@ local Hud = require(script.Hud)
 local hud = Hud.create(player:WaitForChild("PlayerGui") :: PlayerGui)
 require(script.TestMenu).start(hud.gui)
 require(script.Dialogs).start(hud.gui)
+require(script.GullControls).start(hud.gui, hud.toast)
+task.spawn(require(script.Tutorial).start, hud.gui)
 
 local function update()
 	local cash = player:GetAttribute("Cash")
@@ -32,7 +34,32 @@ end
 update()
 
 -- Toasts --------------------------------------------------------------------
+-- Rush bar ---------------------------------------------------------------------
+local function clock(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+task.spawn(function()
+	while true do
+		local now = workspace:GetServerTimeNow()
+		local endsAt = workspace:GetAttribute("RushEndsAt")
+		local nextAt = workspace:GetAttribute("NextRushAt")
+		if type(endsAt) == "number" and now < endsAt then
+			hud.rushBar.Size = UDim2.new(0, 380, 0, 40)
+			hud.rushBar.BackgroundColor3 = Color3.fromRGB(240, 160, 20)
+			hud.rushBar.Text = "FRIDAY NIGHT RUSH! 2x CASH  " .. clock(endsAt - now)
+		elseif type(nextAt) == "number" then
+			hud.rushBar.Size = UDim2.new(0, 220, 0, 30)
+			hud.rushBar.BackgroundColor3 = Color3.fromRGB(60, 60, 90)
+			hud.rushBar.Text = "Next rush in " .. clock(nextAt - now)
+		end
+		task.wait(0.25)
+	end
+end)
+
 local COLOURS = {
+	rush = Color3.fromRGB(240, 150, 20),
 	buy = Color3.fromRGB(70, 205, 95),
 	cash = Color3.fromRGB(255, 200, 40),
 	info = Color3.fromRGB(60, 150, 230),

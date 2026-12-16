@@ -15,6 +15,8 @@ local TestMenu = {}
 export type Hooks = {
 	giveCash: (player: Player, amount: number) -> boolean,
 	resetSave: (player: Player) -> boolean,
+	startRaid: (player: Player) -> boolean,
+	startRush: (player: Player) -> boolean,
 }
 
 function TestMenu.isTester(player: Player): boolean
@@ -63,6 +65,12 @@ function TestMenu.start(hooks: Hooks)
 			else
 				Remotes.Notify:FireClient(player, "warn", "TEST: reset failed. Check recent errors.")
 			end
+		elseif action == "raid" then
+			if hooks.startRaid(player) then
+				Remotes.Notify:FireClient(player, "info", "TEST: gulls on their way!")
+			end
+		elseif action == "rush" then
+			hooks.startRush(player)
 		elseif action == "errors" then
 			Remotes.TestErrors:FireClient(player, ErrorLog.recent())
 		end

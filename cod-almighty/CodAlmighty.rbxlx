@@ -111,40 +111,40 @@ Config.Upgrades = {
 	},
 
 	-- Kiosk (built in milestone 2) ------------------------------------------
-	{ id = "peas", name = "Mushy Peas", stage = "Kiosk", kind = "menu", cost = 3500, income = 18 },
-	{ id = "fryer3", name = "Twin Fryer", stage = "Kiosk", kind = "fryer", cost = 4600, income = 22 },
-	{ id = "curry", name = "Curry Sauce", stage = "Kiosk", kind = "menu", cost = 6000, income = 24 },
-	{ id = "neonsign", name = "Neon Fish Sign", stage = "Kiosk", kind = "sign", cost = 7800, income = 26 },
-	{ id = "benches", name = "Picnic Benches", stage = "Kiosk", kind = "seating", cost = 10000, income = 30 },
-	{ id = "pat", name = "Staff: Auntie Pat", stage = "Kiosk", kind = "staff", cost = 13000, income = 36 },
-	{ id = "umbrellas", name = "Beach Umbrellas", stage = "Kiosk", kind = "decor", cost = 16500, income = 40 },
-	{ id = "eggs", name = "Pickled Eggs", stage = "Kiosk", kind = "menu", cost = 21000, income = 44 },
-	{ id = "fryer4", name = "Turbo Fryer", stage = "Kiosk", kind = "fryer", cost = 26500, income = 52 },
-	{ id = "baskets", name = "Hanging Baskets", stage = "Kiosk", kind = "decor", cost = 33000, income = 56 },
-	{ id = "pebbles", name = "Pebble Path", stage = "Kiosk", kind = "decor", cost = 41000, income = 60 },
+	{ id = "peas", name = "Mushy Peas", stage = "Kiosk", kind = "menu", cost = 3900, income = 18 },
+	{ id = "fryer3", name = "Twin Fryer", stage = "Kiosk", kind = "fryer", cost = 5100, income = 22 },
+	{ id = "curry", name = "Curry Sauce", stage = "Kiosk", kind = "menu", cost = 6600, income = 24 },
+	{ id = "neonsign", name = "Neon Fish Sign", stage = "Kiosk", kind = "sign", cost = 8600, income = 26 },
+	{ id = "benches", name = "Picnic Benches", stage = "Kiosk", kind = "seating", cost = 11000, income = 30 },
+	{ id = "pat", name = "Staff: Auntie Pat", stage = "Kiosk", kind = "staff", cost = 14300, income = 36 },
+	{ id = "umbrellas", name = "Beach Umbrellas", stage = "Kiosk", kind = "decor", cost = 18200, income = 40 },
+	{ id = "eggs", name = "Pickled Eggs", stage = "Kiosk", kind = "menu", cost = 23100, income = 44 },
+	{ id = "fryer4", name = "Turbo Fryer", stage = "Kiosk", kind = "fryer", cost = 29200, income = 52 },
+	{ id = "baskets", name = "Hanging Baskets", stage = "Kiosk", kind = "decor", cost = 36300, income = 56 },
+	{ id = "pebbles", name = "Pebble Path", stage = "Kiosk", kind = "decor", cost = 45100, income = 60 },
 	{
 		id = "shop",
 		name = "Upgrade to Shop",
 		stage = "Kiosk",
 		kind = "stage",
-		cost = 52000,
+		cost = 57200,
 		income = 90,
 		unlocks = "Shop",
 	},
 
 	-- Shop (built in milestone 2) -------------------------------------------
-	{ id = "gravy", name = "Gravy", stage = "Shop", kind = "menu", cost = 78000, income = 90 },
-	{ id = "range", name = "Industrial Range", stage = "Shop", kind = "fryer", cost = 98400, income = 110 },
-	{ id = "barry", name = "Chef: Big Barry", stage = "Shop", kind = "staff", cost = 124800, income = 120 },
-	{ id = "booths", name = "Booth Seating", stage = "Shop", kind = "seating", cost = 156000, income = 130 },
-	{ id = "statue", name = "Giant Cod Statue", stage = "Shop", kind = "decor", cost = 198000, income = 140 },
-	{ id = "lights", name = "Fairy Lights", stage = "Shop", kind = "decor", cost = 246000, income = 150 },
-	{ id = "priya", name = "Waiter: Priya", stage = "Shop", kind = "staff", cost = 306000, income = 170 },
-	{ id = "floor", name = "Chequered Floor", stage = "Shop", kind = "decor", cost = 384000, income = 180 },
-	{ id = "jukebox", name = "Jukebox", stage = "Shop", kind = "decor", cost = 480000, income = 190 },
-	{ id = "megafryer", name = "Mega Fryer", stage = "Shop", kind = "fryer", cost = 600000, income = 220 },
-	{ id = "display", name = "Window Display", stage = "Shop", kind = "decor", cost = 744000, income = 230 },
-	{ id = "goldsign", name = "Golden Fish Sign", stage = "Shop", kind = "sign", cost = 936000, income = 260 },
+	{ id = "gravy", name = "Gravy", stage = "Shop", kind = "menu", cost = 89700, income = 90 },
+	{ id = "range", name = "Industrial Range", stage = "Shop", kind = "fryer", cost = 113200, income = 110 },
+	{ id = "barry", name = "Chef: Big Barry", stage = "Shop", kind = "staff", cost = 143500, income = 120 },
+	{ id = "booths", name = "Booth Seating", stage = "Shop", kind = "seating", cost = 179400, income = 130 },
+	{ id = "statue", name = "Giant Cod Statue", stage = "Shop", kind = "decor", cost = 227700, income = 140 },
+	{ id = "lights", name = "Fairy Lights", stage = "Shop", kind = "decor", cost = 282900, income = 150 },
+	{ id = "priya", name = "Waiter: Priya", stage = "Shop", kind = "staff", cost = 351900, income = 170 },
+	{ id = "floor", name = "Chequered Floor", stage = "Shop", kind = "decor", cost = 441600, income = 180 },
+	{ id = "jukebox", name = "Jukebox", stage = "Shop", kind = "decor", cost = 552000, income = 190 },
+	{ id = "megafryer", name = "Mega Fryer", stage = "Shop", kind = "fryer", cost = 690000, income = 220 },
+	{ id = "display", name = "Window Display", stage = "Shop", kind = "decor", cost = 855600, income = 230 },
+	{ id = "goldsign", name = "Golden Fish Sign", stage = "Shop", kind = "sign", cost = 1076400, income = 260 },
 } :: { Upgrade }
 
 -- Stages switched on in this build.
@@ -158,10 +158,52 @@ Config.Branch = {
 	ButtonName = "Open a New Branch",
 }
 
+-- Seagulls -------------------------------------------------------------------
+Config.Gulls = {
+	MinInterval = 60, -- seconds between raids on a plot (random in this range)
+	MaxInterval = 120,
+	NewPlayerGraceSeconds = 120, -- no raids in a new player's first 2 minutes
+	WarningSeconds = 3, -- squawk and warning before they arrive
+	CountByStage = { Van = 2, Kiosk = 3, Shop = 3 } :: { [string]: number },
+	CircleSeconds = 9, -- time to shoo a gull before it nicks something
+	StealFraction = 0.1, -- takes up to 10% of the uncollected till...
+	StealCapSeconds = 15, -- ...but never more than 15 seconds of earnings
+	StealMin = 5, -- (the cap is at least £5)
+	ShooBonusSeconds = 4, -- shooing pays 4 seconds of the plot's earnings
+	ShooBonusMin = 5,
+	HelperShare = 0.5, -- a helper and the plot owner split the bonus
+	ShooRange = 90, -- studs from the gull
+	ShoosPerSecond = 6,
+	MaxActive = 18, -- whole server, to keep phones smooth
+}
+
+-- Friday Night Rush ---------------------------------------------------------
+Config.Rush = {
+	IntervalSeconds = 15 * 60,
+	DurationSeconds = 3 * 60,
+	Multiplier = 2,
+	CustomerSpeedUp = 1.6, -- customers arrive this much faster
+	PurchaseAddSeconds = 3 * 60, -- a bought rush starts now, or adds this
+}
+
+-- Daily reward ---------------------------------------------------------------
+Config.Daily = {
+	RewardSeconds = 120, -- worth 2 minutes of your current earnings...
+	MinReward = 50, -- ...and at least £50
+	StreakBonus = 0.2, -- +20% per day in a row
+	MaxStreak = 7,
+}
+
+-- Leaderboard board on the promenade
+Config.Leaderboard = {
+	RefreshSeconds = 5,
+	Rows = 6,
+}
+
 -- Saving --------------------------------------------------------------------
 Config.Save = {
 	StoreName = "CodAlmighty_PlayerData_v1", -- changing this starts everyone afresh
-	DataVersion = 1, -- bump when the save layout changes, and add a migration
+	DataVersion = 2, -- bump when the save layout changes, and add a migration
 	AutosaveSeconds = 60,
 	LockExpirySeconds = 240, -- a crashed server's lock is ignored after this
 	LoadAttempts = 7, -- tries while another server still holds the lock
@@ -189,6 +231,8 @@ Config.IgnoredErrors = {
 Config.Sounds = {
 	Purchase = 0,
 	CashCollect = 0,
+	Squawk = 0, -- seagull warning
+	Rush = 0, -- Friday Night Rush starting
 }
 
 -- Colours (bright seaside palette), as { red, green, blue } from 0 to 255
@@ -226,12 +270,20 @@ export type State = {
 	totalEarned: number, -- lifetime, kept through branches (for the leaderboard)
 	stats: Stats,
 	settings: Settings,
+	daily: Daily,
+}
+
+export type Daily = {
+	lastDay: number, -- day number (days since 1970, UTC) last claimed; -1 = never
+	streak: number,
 }
 
 export type Stats = {
 	upgradesBought: number,
 	playSeconds: number,
 	joins: number,
+	gullsShooed: number,
+	tutorialDone: boolean,
 }
 
 export type Settings = {
@@ -259,8 +311,9 @@ function Economy.newState(): State
 		owned = {},
 		branches = 0,
 		totalEarned = 0,
-		stats = { upgradesBought = 0, playSeconds = 0, joins = 0 },
+		stats = { upgradesBought = 0, playSeconds = 0, joins = 0, gullsShooed = 0, tutorialDone = false },
 		settings = { music = true, sound = true },
+		daily = { lastDay = -1, streak = 0 },
 	}
 end
 
@@ -279,7 +332,8 @@ function Economy.multiplier(state: State): number
 	return 1 + Config.Economy.BranchBonus * state.branches
 end
 
-function Economy.incomePerSecond(state: State): number
+-- boost: extra multiplier from a Friday Night Rush (1 when there isn't one).
+function Economy.incomePerSecond(state: State, boost: number?): number
 	local income = Config.Start.BaseIncome
 	for id in state.owned do
 		local u = byId[id]
@@ -287,7 +341,7 @@ function Economy.incomePerSecond(state: State): number
 			income += u.income
 		end
 	end
-	return income * Economy.multiplier(state)
+	return income * Economy.multiplier(state) * (boost or 1)
 end
 
 -- Upgrades that currently have a button: the next few unbought ones in this
@@ -380,10 +434,53 @@ function Economy.openBranch(state: State): boolean
 end
 
 -- Kitchen cooks for dt seconds: money waits for a customer to pay it.
-function Economy.cook(state: State, dt: number)
+function Economy.cook(state: State, dt: number, boost: number?)
 	if dt > 0 then
-		state.pending += Economy.incomePerSecond(state) * dt
+		state.pending += Economy.incomePerSecond(state, boost) * dt
 	end
+end
+
+-- A gull that wasn't shooed nicks a little from the UNCOLLECTED till only.
+-- Banked cash is never touched. Returns the amount taken.
+function Economy.gullSteal(state: State): number
+	local g = Config.Gulls
+	if state.till <= 0 then
+		return 0
+	end
+	local cap = math.max(g.StealMin, Economy.incomePerSecond(state) * g.StealCapSeconds)
+	local amount = math.floor(math.min(state.till * g.StealFraction, cap, state.till))
+	state.till -= amount
+	return amount
+end
+
+-- What shooing a gull off this plot is worth (before any sharing).
+function Economy.shooBonus(ownerState: State): number
+	local g = Config.Gulls
+	return math.max(g.ShooBonusMin, math.floor(Economy.incomePerSecond(ownerState) * g.ShooBonusSeconds))
+end
+
+-- Daily reward -------------------------------------------------------------
+-- today = whole days since 1970 (UTC). Returns can-claim, the streak it
+-- would be, and the amount.
+function Economy.dailyOffer(state: State, today: number): (boolean, number, number)
+	local d = Config.Daily
+	if state.daily.lastDay >= today then
+		return false, state.daily.streak, 0
+	end
+	local streak = if state.daily.lastDay == today - 1 then math.min(state.daily.streak + 1, d.MaxStreak) else 1
+	local amount = Economy.incomePerSecond(state) * d.RewardSeconds * (1 + d.StreakBonus * (streak - 1))
+	return true, streak, math.max(d.MinReward, math.floor(amount))
+end
+
+function Economy.claimDaily(state: State, today: number, amount: number): boolean
+	local can, streak = Economy.dailyOffer(state, today)
+	if not can then
+		return false
+	end
+	state.daily.lastDay = today
+	state.daily.streak = streak
+	state.cash += amount
+	return true
 end
 
 -- A customer pays: everything cooked so far goes into the till.
@@ -490,8 +587,11 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			upgradesBought = state.stats.upgradesBought,
 			playSeconds = math.floor(state.stats.playSeconds),
 			joins = state.stats.joins,
+			gullsShooed = state.stats.gullsShooed,
+			tutorialDone = state.stats.tutorialDone,
 		},
 		settings = { music = state.settings.music, sound = state.settings.sound },
+		daily = { lastDay = state.daily.lastDay, streak = state.daily.streak },
 	}
 end
 
@@ -527,6 +627,13 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 	state.stats.upgradesBought = math.floor(num(stats.upgradesBought, 0))
 	state.stats.playSeconds = num(stats.playSeconds, 0)
 	state.stats.joins = math.floor(num(stats.joins, 0))
+	state.stats.gullsShooed = math.floor(num(stats.gullsShooed, 0))
+	state.stats.tutorialDone = bool(stats.tutorialDone, false)
+	local daily: { [string]: any } = if type(data.daily) == "table" then data.daily :: any else {}
+	state.daily.lastDay = if type(daily.lastDay) == "number" and daily.lastDay == daily.lastDay
+		then math.floor(daily.lastDay)
+		else -1
+	state.daily.streak = math.floor(num(daily.streak, 0))
 	local settings: { [string]: any } = if type(data.settings) == "table" then data.settings :: any else {}
 	state.settings.music = bool(settings.music, true)
 	state.settings.sound = bool(settings.sound, true)
@@ -535,7 +642,17 @@ end
 
 -- Bring an older save up to date. Add a step here whenever DataVersion goes up.
 function SaveLogic.migrate(record: { [string]: any }): { [string]: any }
-	-- (version 1 is the first layout, so nothing to do yet)
+	local data = table.clone(record.data)
+	record.data = data
+	if record.version < 2 then
+		-- v2 added the daily reward and tutorial. Anyone who had already
+		-- played has seen the basics, so skip the tutorial for them.
+		data.daily = { lastDay = -1, streak = 0 }
+		data.stats = if type(data.stats) == "table" then table.clone(data.stats) else {}
+		data.stats.tutorialDone = true
+		data.stats.gullsShooed = 0
+		record.version = 2
+	end
 	record.version = Config.Save.DataVersion
 	return record
 end
@@ -1212,8 +1329,8 @@ local function runCustomer(q: Queue, npc: Npc)
 	releaseNpc(npc)
 end
 
--- Start customers for a plot. `stageOf` says how busy it should be.
-function Customers.start(points: PlotPoints, onPay: () -> number, stageOf: () -> string): Queue
+-- Start customers for a plot. `intervalOf` says how often a new one comes.
+function Customers.start(points: PlotPoints, onPay: () -> number, intervalOf: () -> number): Queue
 	local q: Queue = {
 		running = true,
 		line = {},
@@ -1228,8 +1345,7 @@ function Customers.start(points: PlotPoints, onPay: () -> number, stageOf: () ->
 			if #q.line < Config.Customers.MaxPerPlot then
 				task.spawn(runCustomer, q, takeNpc())
 			end
-			local interval = Config.Customers.SpawnInterval[stageOf()] or Config.Customers.SpawnInterval.Van
-			task.wait(interval)
+			task.wait(intervalOf())
 		end
 	end)
 	return q
@@ -1295,6 +1411,390 @@ return ErrorLog
         </Properties>
       </Item>
       <Item class="ModuleScript" referent="13">
+        <Properties>
+          <string name="Name">Gulls</string>
+          <string name="Source"><![CDATA[--!strict
+-- Seagull raids. After a warning, a few gulls fly in from the sea and circle
+-- the till. Anyone nearby can shoo them (tap, click or controller button).
+-- A gull nobody shoos dives in and nicks a small capped amount from the
+-- uncollected till, never banked cash. The server decides every result.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Build = require(script.Parent.Build)
+local Remotes = require(script.Parent.Remotes)
+local RateLimit = require(script.Parent.RateLimit)
+
+export type PlotLike = {
+	at: (self: any, x: number, y: number, z: number) -> CFrame,
+}
+
+export type Hooks = {
+	steal: (owner: Player) -> number, -- takes from the till, returns amount
+	shooed: (shooer: Player, owner: Player) -> (),
+	isProtected: (owner: Player) -> boolean, -- Seagull Bodyguard (milestone 4)
+}
+
+type Gull = {
+	id: number,
+	model: Model,
+	root: BasePart,
+	tag: TextLabel,
+	chip: BasePart,
+	owner: Player?,
+	state: string, -- "idle" | "incoming" | "circling" | "leaving"
+}
+
+local Gulls = {}
+
+local pool: { Gull } = {}
+local active: { [number]: Gull } = {}
+local activeCount = 0
+local nextId = 0
+local hooks: Hooks? = nil
+
+local folder = Instance.new("Folder")
+folder.Name = "Gulls"
+folder.Parent = workspace
+local storage = Instance.new("Folder")
+storage.Name = "GullPool"
+storage.Parent = ServerStorage
+
+local WHITE = Color3.fromRGB(250, 250, 250)
+local GREY = Color3.fromRGB(170, 175, 185)
+local ORANGE = Color3.fromRGB(255, 160, 40)
+
+local function makeGull(): Gull
+	local model = Instance.new("Model")
+	model.Name = "Seagull"
+	local function bit(props: Build.PartProps): BasePart
+		props.CanCollide = false
+		props.CanQuery = false
+		props.CanTouch = false
+		props.CastShadow = false
+		return Build.part(model, props)
+	end
+	local root = bit({ Name = "Body", shape = "Ball", Size = Vector3.new(1.6, 1.4, 3), CFrame = CFrame.new(), Color = WHITE })
+	local parts = {
+		bit({ Name = "Head", shape = "Ball", Size = Vector3.new(1.2, 1.2, 1.2), CFrame = CFrame.new(0, 0.6, -1.5), Color = WHITE }),
+		bit({ Name = "Beak", Size = Vector3.new(0.35, 0.3, 0.9), CFrame = CFrame.new(0, 0.5, -2.4), Color = ORANGE }),
+		bit({
+			Name = "WingL",
+			shape = "Wedge",
+			Size = Vector3.new(0.2, 0.8, 2.4),
+			CFrame = CFrame.new(-2, 0.3, 0) * CFrame.Angles(0, 0, math.rad(-80)),
+			Color = GREY,
+		}),
+		bit({
+			Name = "WingR",
+			shape = "Wedge",
+			Size = Vector3.new(0.2, 0.8, 2.4),
+			CFrame = CFrame.new(2, 0.3, 0) * CFrame.Angles(0, 0, math.rad(80)),
+			Color = GREY,
+		}),
+		bit({ Name = "EyeL", shape = "Ball", Size = Vector3.new(0.25, 0.25, 0.25), CFrame = CFrame.new(-0.45, 0.85, -1.9), Color = Color3.new(0, 0, 0) }),
+		bit({ Name = "EyeR", shape = "Ball", Size = Vector3.new(0.25, 0.25, 0.25), CFrame = CFrame.new(0.45, 0.85, -1.9), Color = Color3.new(0, 0, 0) }),
+		bit({ Name = "Chip", Size = Vector3.new(0.25, 0.25, 1.4), CFrame = CFrame.new(0, 0.4, -3), Color = Color3.fromRGB(255, 215, 90) }),
+	}
+	-- a big invisible box so the gull is easy to tap on a small screen
+	local hitbox = Build.part(model, {
+		Name = "Hitbox",
+		Size = Vector3.new(7, 4, 6),
+		CFrame = CFrame.new(),
+		Transparency = 1,
+		CanCollide = false,
+		CanTouch = false,
+		CanQuery = true,
+	})
+	table.insert(parts, hitbox)
+	Build.weldTo(root, parts)
+	model.PrimaryPart = root
+	local tag = Build.billboard(root, "", 3, 6, 1.6)
+	model.Parent = storage
+	return {
+		id = 0,
+		model = model,
+		root = root,
+		tag = tag,
+		chip = parts[7],
+		owner = nil,
+		state = "idle",
+	}
+end
+
+local function take(): Gull
+	for _, g in pool do
+		if g.state == "idle" then
+			return g
+		end
+	end
+	local g = makeGull()
+	table.insert(pool, g)
+	return g
+end
+
+local function release(g: Gull)
+	if active[g.id] then
+		active[g.id] = nil
+		activeCount -= 1
+	end
+	g.state = "idle"
+	g.owner = nil
+	g.model.Parent = storage
+end
+
+local function flyTo(g: Gull, target: Vector3, seconds: number)
+	local from = g.root.Position
+	local dir = target - from
+	if dir.Magnitude < 0.05 then
+		return
+	end
+	local look = CFrame.lookAt(target, target + Vector3.new(dir.X, 0, dir.Z).Unit)
+	local tween = TweenService:Create(g.root, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { CFrame = look })
+	tween:Play()
+	tween.Completed:Wait()
+end
+
+local function say(g: Gull, text: string, colour: Color3)
+	g.tag.Text = text
+	g.tag.TextColor3 = colour;
+	(g.tag.Parent :: BillboardGui).Enabled = true
+end
+
+local function runGull(g: Gull, plot: PlotLike, index: number, count: number)
+	local r = Random.new()
+	local start = plot:at(r:NextNumber(-25, 25), 30, 75).Position
+	local centre = plot:at(15, 9, 9).Position
+	g.root.CFrame = CFrame.new(start)
+	g.chip.Transparency = 1;
+	(g.tag.Parent :: BillboardGui).Enabled = false
+	g.model.Parent = folder
+	g.state = "incoming"
+	local angle = (index / count) * math.pi * 2
+	local function circlePoint(a: number): Vector3
+		return centre + Vector3.new(math.cos(a) * 5, math.sin(a * 2) * 0.8, math.sin(a) * 5)
+	end
+	flyTo(g, circlePoint(angle), 2.5)
+	if g.state == "incoming" then
+		g.state = "circling"
+	end
+	local deadline = os.clock() + Config.Gulls.CircleSeconds
+	while g.state == "circling" and os.clock() < deadline do
+		angle += 0.9
+		flyTo(g, circlePoint(angle), 0.6)
+	end
+	local away = plot:at(r:NextNumber(-30, 30), 40, 90).Position
+	if g.state == "circling" then
+		-- nobody shooed it: dive for the till
+		g.state = "leaving"
+		flyTo(g, plot:at(15, 5.5, 8).Position, 0.6)
+		local owner = g.owner
+		local took = 0
+		if owner and owner.Parent and hooks then
+			took = hooks.steal(owner)
+		end
+		if took > 0 then
+			g.chip.Transparency = 0
+			say(g, "-" .. Economy.formatCash(took) .. " Cheeky!", Color3.fromRGB(255, 90, 80))
+		else
+			say(g, "Nothing to nick!", Color3.fromRGB(200, 200, 200))
+		end
+		flyTo(g, away, 3)
+	else
+		-- shooed: off it goes, fast
+		say(g, "SQUAWK!", Color3.fromRGB(255, 230, 90))
+		flyTo(g, away, 1.6)
+	end
+	release(g)
+end
+
+-- Start a raid on this player's plot (after a warning).
+function Gulls.raid(owner: Player, plot: PlotLike, stage: string)
+	local h = hooks
+	if not h or h.isProtected(owner) then
+		return
+	end
+	local count = Config.Gulls.CountByStage[stage] or 2
+	count = math.min(count, Config.Gulls.MaxActive - activeCount)
+	if count <= 0 then
+		return
+	end
+	local plotPos = plot:at(0, 0, 0).Position
+	Remotes.GullWarning:FireAllClients(owner.UserId, owner.DisplayName, plotPos)
+	if Config.Sounds.Squawk ~= 0 then
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://" .. Config.Sounds.Squawk
+		s.Volume = 0.8
+		local holder = Instance.new("Part")
+		holder.Anchored = true
+		holder.CanCollide = false
+		holder.Transparency = 1
+		holder.CFrame = plot:at(15, 6, 9)
+		holder.Parent = folder
+		s.Parent = holder
+		s:Play()
+		task.delay(6, function()
+			holder:Destroy()
+		end)
+	end
+	task.delay(Config.Gulls.WarningSeconds, function()
+		if not owner.Parent then
+			return
+		end
+		for i = 1, count do
+			local g = take()
+			nextId += 1
+			g.id = nextId
+			g.owner = owner
+			g.model:SetAttribute("GullId", g.id)
+			g.model:SetAttribute("OwnerUserId", owner.UserId)
+			active[g.id] = g
+			activeCount += 1
+			task.spawn(runGull, g, plot, i, count)
+		end
+	end)
+end
+
+-- Send away any gulls on this player's plot (they left).
+function Gulls.clear(owner: Player)
+	for _, g in active do
+		if g.owner == owner and g.state ~= "leaving" then
+			g.state = "leaving"
+		end
+	end
+end
+
+function Gulls.start(h: Hooks)
+	hooks = h
+	local allowed = RateLimit.new(Config.Gulls.ShoosPerSecond, 1)
+	Remotes.Shoo.OnServerEvent:Connect(function(player: Player, id: unknown)
+		if type(id) ~= "number" or not allowed(player) then
+			return
+		end
+		local g = active[id]
+		if not g or (g.state ~= "incoming" and g.state ~= "circling") then
+			return
+		end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root or (root.Position - g.root.Position).Magnitude > Config.Gulls.ShooRange then
+			return
+		end
+		local owner = g.owner
+		g.state = "leaving"
+		if owner and owner.Parent and hooks then
+			hooks.shooed(player, owner)
+		end
+	end)
+	Players.PlayerRemoving:Connect(Gulls.clear)
+end
+
+return Gulls
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">Leaderboard</string>
+          <string name="Source"><![CDATA[--!strict
+-- Server leaderboard for lifetime earnings: shown in Roblox's player list
+-- (leaderstats) and on a big board on the promenade.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Build = require(script.Parent.Build)
+
+local Leaderboard = {}
+
+local values: { [Player]: IntValue } = {}
+
+-- Called by the game whenever a player's lifetime earnings change.
+function Leaderboard.set(player: Player, totalEarned: number)
+	local v = values[player]
+	if not v then
+		local stats = Instance.new("Folder")
+		stats.Name = "leaderstats" -- must be lowercase for Roblox to show it
+		v = Instance.new("IntValue")
+		v.Name = "Earned"
+		v.Parent = stats
+		stats.Parent = player
+		values[player] = v
+	end
+	local value = math.floor(totalEarned)
+	if v.Value ~= value then
+		v.Value = value
+	end
+end
+
+local function buildBoard(): TextLabel
+	local board = Build.part(workspace, {
+		Name = "LeaderboardBoard",
+		Size = Vector3.new(12, 9, 0.5),
+		CFrame = CFrame.new(10, 6.5, 15.2),
+		Color = Color3.fromRGB(30, 90, 170),
+	})
+	for _, x in { 5, 15 } do
+		Build.part(workspace, {
+			Name = "LeaderboardLeg",
+			Size = Vector3.new(0.6, 2.2, 0.6),
+			CFrame = CFrame.new(x, 1.1, 15.2),
+			Color = Color3.fromRGB(40, 150, 140),
+		})
+	end
+	-- Front face (-Z) faces the plots and the promenade walkers
+	local label = Build.label(board, Enum.NormalId.Front, "", Color3.new(1, 1, 1))
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextYAlignment = Enum.TextYAlignment.Top
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.05, 0)
+	pad.PaddingTop = UDim.new(0.04, 0)
+	pad.PaddingRight = UDim.new(0.05, 0)
+	pad.Parent = label
+	return label
+end
+
+function Leaderboard.start()
+	Players.PlayerRemoving:Connect(function(p)
+		values[p] = nil
+	end)
+	local label = buildBoard()
+	task.spawn(function()
+		while true do
+			local rows: { { name: string, earned: number } } = {}
+			for p, v in values do
+				if p.Parent then
+					table.insert(rows, { name = p.DisplayName, earned = v.Value })
+				end
+			end
+			table.sort(rows, function(a: { name: string, earned: number }, b: { name: string, earned: number })
+				return a.earned > b.earned
+			end)
+			local lines = { "TOP CHIPPIES (total earned)" }
+			for i = 1, math.min(#rows, Config.Leaderboard.Rows) do
+				table.insert(lines, i .. ". " .. rows[i].name .. "  " .. Economy.formatCash(rows[i].earned))
+			end
+			if #rows == 0 then
+				table.insert(lines, "Nobody yet. Get frying!")
+			end
+			label.Text = table.concat(lines, "\n")
+			task.wait(Config.Leaderboard.RefreshSeconds)
+		end
+	end)
+end
+
+return Leaderboard
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
         <Properties>
           <string name="Name">Plot</string>
           <string name="Source"><![CDATA[--!strict
@@ -1645,7 +2145,7 @@ return Plot
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">RateLimit</string>
           <string name="Source"><![CDATA[--!strict
@@ -1681,7 +2181,7 @@ return RateLimit
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
@@ -1721,13 +2221,105 @@ Remotes.OpenBranch = event("OpenBranch")
 -- Server -> client: SaveStatus(message) when this visit can't be saved.
 Remotes.SaveStatus = event("SaveStatus")
 
+-- Server -> all clients: GullWarning(ownerUserId, ownerName, plotPosition).
+Remotes.GullWarning = event("GullWarning")
+
+-- Client -> server: Shoo(gullId). Checked: gull exists, close enough, rate limit.
+Remotes.Shoo = event("Shoo")
+
+-- Server -> client: DailyOffer(streak, amount). Client -> server: ClaimDaily().
+Remotes.DailyOffer = event("DailyOffer")
+Remotes.ClaimDaily = event("ClaimDaily")
+
+-- Client -> server: TutorialDone(). Only ever sets a "seen it" flag.
+Remotes.TutorialDone = event("TutorialDone")
+
 folder.Parent = ReplicatedStorage
 
 return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="18">
+        <Properties>
+          <string name="Name">Rush</string>
+          <string name="Source"><![CDATA[--!strict
+-- Friday Night Rush: the whole server earns double for a few minutes.
+-- One every 15 minutes on its own; a bought or test rush starts at once, or
+-- adds time to one that is already running. Clients read the times from
+-- workspace attributes (server clock), so every countdown matches.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(script.Parent.Remotes)
+
+local Rush = {}
+
+local endsAt = 0
+local nextAt = 0
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function publish()
+	workspace:SetAttribute("RushEndsAt", endsAt)
+	workspace:SetAttribute("NextRushAt", nextAt)
+end
+
+function Rush.isActive(): boolean
+	return now() < endsAt
+end
+
+-- Earnings multiplier right now.
+function Rush.multiplier(): number
+	return if Rush.isActive() then Config.Rush.Multiplier else 1
+end
+
+-- Start a rush, or add time to the current one. byName = who bought it.
+function Rush.start(seconds: number, byName: string?)
+	local t = now()
+	local extending = t < endsAt
+	if extending then
+		endsAt += seconds
+	else
+		endsAt = t + seconds
+	end
+	publish()
+	local message
+	if byName then
+		message = if extending
+			then byName .. " added " .. math.floor(seconds / 60) .. " minutes to the Friday Night Rush! Cheers!"
+			else byName .. " started a Friday Night Rush! Double cash for everyone!"
+	else
+		message = "It's the Friday Night Rush! Double cash for " .. math.floor(seconds / 60) .. " minutes!"
+	end
+	for _, p in Players:GetPlayers() do
+		Remotes.Notify:FireClient(p, "rush", message)
+	end
+end
+
+function Rush.startSchedule()
+	nextAt = now() + Config.Rush.IntervalSeconds
+	publish()
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			if now() >= nextAt then
+				nextAt += Config.Rush.IntervalSeconds
+				Rush.start(Config.Rush.DurationSeconds, nil)
+			end
+		end
+	end)
+end
+
+return Rush
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">Saves</string>
           <string name="Source"><![CDATA[--!strict
@@ -1920,7 +2512,7 @@ return Saves
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">TestMenu</string>
           <string name="Source"><![CDATA[--!strict
@@ -1940,6 +2532,8 @@ local TestMenu = {}
 export type Hooks = {
 	giveCash: (player: Player, amount: number) -> boolean,
 	resetSave: (player: Player) -> boolean,
+	startRaid: (player: Player) -> boolean,
+	startRush: (player: Player) -> boolean,
 }
 
 function TestMenu.isTester(player: Player): boolean
@@ -1988,6 +2582,12 @@ function TestMenu.start(hooks: Hooks)
 			else
 				Remotes.Notify:FireClient(player, "warn", "TEST: reset failed. Check recent errors.")
 			end
+		elseif action == "raid" then
+			if hooks.startRaid(player) then
+				Remotes.Notify:FireClient(player, "info", "TEST: gulls on their way!")
+			end
+		elseif action == "rush" then
+			hooks.startRush(player)
 		elseif action == "errors" then
 			Remotes.TestErrors:FireClient(player, ErrorLog.recent())
 		end
@@ -1998,7 +2598,7 @@ return TestMenu
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
@@ -2018,6 +2618,9 @@ local TestMenu = require(script.Parent.TestMenu)
 local ErrorLog = require(script.Parent.ErrorLog)
 local Saves = require(script.Parent.Saves)
 local RateLimit = require(script.Parent.RateLimit)
+local Rush = require(script.Parent.Rush)
+local Gulls = require(script.Parent.Gulls)
+local Leaderboard = require(script.Parent.Leaderboard)
 
 type Session = {
 	player: Player,
@@ -2027,6 +2630,8 @@ type Session = {
 	lastPay: number,
 	lastTooDear: number,
 	branchOffered: boolean,
+	nextRaidAt: number,
+	dailyOffer: { today: number, amount: number }?,
 	connections: { RBXScriptConnection },
 }
 
@@ -2051,10 +2656,34 @@ local function publish(s: Session)
 	local p = s.player
 	p:SetAttribute("Cash", math.floor(s.state.cash))
 	p:SetAttribute("Till", math.floor(s.state.till))
-	p:SetAttribute("Income", Economy.incomePerSecond(s.state))
+	p:SetAttribute("Income", Economy.incomePerSecond(s.state, Rush.multiplier()))
 	p:SetAttribute("Stage", Economy.currentStage(s.state))
 	p:SetAttribute("Branches", s.state.branches)
 	p:SetAttribute("TotalEarned", math.floor(s.state.totalEarned))
+	p:SetAttribute("TutorialDone", s.state.stats.tutorialDone)
+	Leaderboard.set(p, s.state.totalEarned)
+end
+
+local function nextRaidDelay(): number
+	local g = Config.Gulls
+	return Random.new():NextNumber(g.MinInterval, g.MaxInterval) + g.WarningSeconds + g.CircleSeconds
+end
+
+local function today(): number
+	return math.floor(os.time() / 86400)
+end
+
+-- Offer today's daily reward if there is one. The amount is fixed now, so
+-- the player sees exactly what they'll get.
+local function offerDaily(s: Session)
+	local day = today()
+	local can, streak, amount = Economy.dailyOffer(s.state, day)
+	if can then
+		s.dailyOffer = { today = day, amount = amount }
+		Remotes.DailyOffer:FireClient(s.player, streak, amount)
+	else
+		s.dailyOffer = nil
+	end
 end
 
 local function freePlot(): Plot.Plot?
@@ -2176,6 +2805,8 @@ local function onPlayerAdded(player: Player)
 		lastPay = os.clock(),
 		lastTooDear = 0,
 		branchOffered = false,
+		nextRaidAt = os.clock() + nextRaidDelay(),
+		dailyOffer = nil,
 		connections = {},
 	}
 	sessions[player] = s
@@ -2200,7 +2831,9 @@ local function onPlayerAdded(player: Player)
 		publish(s)
 		return paid
 	end, function()
-		return Economy.currentStage(s.state)
+		local interval = Config.Customers.SpawnInterval[Economy.currentStage(s.state)]
+			or Config.Customers.SpawnInterval.Van
+		return if Rush.isActive() then interval / Config.Rush.CustomerSpeedUp else interval
 	end)
 
 	table.insert(
@@ -2220,6 +2853,7 @@ local function onPlayerAdded(player: Player)
 	else
 		notify(player, "info", "Welcome back! Your chippy missed you.")
 	end
+	offerDaily(s)
 end
 
 local function onPlayerRemoving(player: Player)
@@ -2239,8 +2873,15 @@ end
 
 local function tick(dt: number)
 	local now = os.clock()
+	local boost = Rush.multiplier()
 	for _, s in sessions do
-		Economy.cook(s.state, dt)
+		Economy.cook(s.state, dt, boost)
+		if now >= s.nextRaidAt then
+			s.nextRaidAt = now + nextRaidDelay()
+			if s.state.stats.playSeconds >= Config.Gulls.NewPlayerGraceSeconds then
+				Gulls.raid(s.player, s.plot, Economy.currentStage(s.state))
+			end
+		end
 		s.state.stats.playSeconds += dt
 		if now - s.lastPay > Config.Economy.MaxUnpaidSeconds then
 			Economy.customerPays(s.state)
@@ -2251,6 +2892,75 @@ local function tick(dt: number)
 		end
 		s.plot:refreshButtons(s.state)
 		s.plot:refreshTill(s.state)
+		publish(s)
+	end
+end
+
+-- A gull got through: it takes a capped bit of the till, never banked cash.
+local function gullSteal(owner: Player): number
+	local s = sessions[owner]
+	if not s then
+		return 0
+	end
+	local took = Economy.gullSteal(s.state)
+	if took > 0 then
+		s.plot:refreshTill(s.state)
+		publish(s)
+		notify(owner, "warn", "A gull nicked " .. Economy.formatCash(took) .. " from your till!")
+	end
+	return took
+end
+
+-- Someone shooed a gull. Helping on someone else's plot splits the bonus.
+local function gullShooed(shooer: Player, owner: Player)
+	local os_ = sessions[owner]
+	if not os_ then
+		return
+	end
+	local bonus = Economy.shooBonus(os_.state)
+	local helper = if shooer ~= owner then sessions[shooer] else nil
+	if helper then
+		local helperShare = math.floor(bonus * Config.Gulls.HelperShare)
+		local ownerShare = bonus - helperShare
+		helper.state.cash += helperShare
+		helper.state.stats.gullsShooed += 1
+		os_.state.cash += ownerShare
+		publish(helper)
+		publish(os_)
+		notify(shooer, "cash", "Shoo! You helped " .. owner.DisplayName .. ": +" .. Economy.formatCash(helperShare))
+		notify(owner, "cash", shooer.DisplayName .. " shooed a gull for you: +" .. Economy.formatCash(ownerShare))
+	else
+		os_.state.cash += bonus
+		os_.state.stats.gullsShooed += 1
+		publish(os_)
+		notify(owner, "cash", "Shoo! +" .. Economy.formatCash(bonus))
+	end
+end
+
+local dailyLimit = RateLimit.new(3, 10)
+local function onClaimDaily(player: Player)
+	local s = sessions[player]
+	if not s or not dailyLimit(player) then
+		return
+	end
+	local offer = s.dailyOffer
+	if not offer then
+		return
+	end
+	s.dailyOffer = nil
+	if Economy.claimDaily(s.state, offer.today, offer.amount) then
+		s.plot:refreshButtons(s.state)
+		publish(s)
+		notify(player, "cash", "Daily reward: +" .. Economy.formatCash(offer.amount) .. ". Ta very much!")
+		task.spawn(Saves.save, player, false)
+	end
+end
+
+local tutorialLimit = RateLimit.new(2, 10)
+local function onTutorialDone(player: Player)
+	local s = sessions[player]
+	if s and tutorialLimit(player) and not s.state.stats.tutorialDone then
+		s.state.stats.tutorialDone = true
 		publish(s)
 	end
 end
@@ -2278,6 +2988,7 @@ local function resetSave(player: Player): boolean
 	s.state = fresh
 	s.plot:refresh(fresh)
 	publish(s)
+	offerDaily(s)
 	if Saves.isSaving(player) then
 		return Saves.replaceState(player, fresh)
 	end
@@ -2290,7 +3001,31 @@ function Tycoon.start()
 		Remotes.SaveStatus:FireClient(player, SAVE_MESSAGES["lost-lock"])
 	end)
 	Saves.start()
-	TestMenu.start({ giveCash = giveCash, resetSave = resetSave })
+	TestMenu.start({
+		giveCash = giveCash,
+		resetSave = resetSave,
+		startRaid = function(player: Player): boolean
+			local s = sessions[player]
+			if not s then
+				return false
+			end
+			Gulls.raid(player, s.plot, Economy.currentStage(s.state))
+			return true
+		end,
+		startRush = function(player: Player): boolean
+			Rush.start(Config.Rush.DurationSeconds, player.DisplayName .. " (test)")
+			return true
+		end,
+	})
+	Gulls.start({
+		steal = gullSteal,
+		shooed = gullShooed,
+		isProtected = function()
+			return false -- Seagull Bodyguard pass comes in milestone 4
+		end,
+	})
+	Rush.startSchedule()
+	Leaderboard.start()
 	World.build()
 	for i = 1, Config.MaxPlayers do
 		local plot = Plot.new(i)
@@ -2300,6 +3035,8 @@ function Tycoon.start()
 	end
 
 	Remotes.OpenBranch.OnServerEvent:Connect(onOpenBranch)
+	Remotes.ClaimDaily.OnServerEvent:Connect(onClaimDaily)
+	Remotes.TutorialDone.OnServerEvent:Connect(onTutorialDone)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, p in Players:GetPlayers() do
@@ -2321,7 +3058,7 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
@@ -2832,7 +3569,7 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -3052,15 +3789,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="21">
+  <Item class="StarterPlayer" referent="24">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="22">
+    <Item class="StarterPlayerScripts" referent="25">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="23">
+      <Item class="LocalScript" referent="26">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -3079,6 +3816,8 @@ local Hud = require(script.Hud)
 local hud = Hud.create(player:WaitForChild("PlayerGui") :: PlayerGui)
 require(script.TestMenu).start(hud.gui)
 require(script.Dialogs).start(hud.gui)
+require(script.GullControls).start(hud.gui, hud.toast)
+task.spawn(require(script.Tutorial).start, hud.gui)
 
 local function update()
 	local cash = player:GetAttribute("Cash")
@@ -3097,7 +3836,32 @@ end
 update()
 
 -- Toasts --------------------------------------------------------------------
+-- Rush bar ---------------------------------------------------------------------
+local function clock(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+task.spawn(function()
+	while true do
+		local now = workspace:GetServerTimeNow()
+		local endsAt = workspace:GetAttribute("RushEndsAt")
+		local nextAt = workspace:GetAttribute("NextRushAt")
+		if type(endsAt) == "number" and now < endsAt then
+			hud.rushBar.Size = UDim2.new(0, 380, 0, 40)
+			hud.rushBar.BackgroundColor3 = Color3.fromRGB(240, 160, 20)
+			hud.rushBar.Text = "FRIDAY NIGHT RUSH! 2x CASH  " .. clock(endsAt - now)
+		elseif type(nextAt) == "number" then
+			hud.rushBar.Size = UDim2.new(0, 220, 0, 30)
+			hud.rushBar.BackgroundColor3 = Color3.fromRGB(60, 60, 90)
+			hud.rushBar.Text = "Next rush in " .. clock(nextAt - now)
+		end
+		task.wait(0.25)
+	end
+end)
+
 local COLOURS = {
+	rush = Color3.fromRGB(240, 150, 20),
 	buy = Color3.fromRGB(70, 205, 95),
 	cash = Color3.fromRGB(255, 200, 40),
 	info = Color3.fromRGB(60, 150, 230),
@@ -3123,7 +3887,7 @@ notify.OnClientEvent:Connect(function(kind: unknown, text: unknown)
 end)
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="24">
+        <Item class="ModuleScript" referent="27">
           <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
@@ -3131,6 +3895,8 @@ end)
 -- when this visit can't be saved. Big buttons for thumbs.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Economy = require(ReplicatedStorage.Shared.Economy)
 
 local Dialogs = {}
 
@@ -3237,6 +4003,38 @@ function Dialogs.start(gui: ScreenGui)
 		box.Visible = true
 	end)
 
+	-- Daily reward ----------------------------------------------------------------
+	local dailyOffer = remotes:WaitForChild("DailyOffer") :: RemoteEvent
+	local claimDaily = remotes:WaitForChild("ClaimDaily") :: RemoteEvent
+	local daily = box:Clone()
+	daily.Name = "DailyReward"
+	for _, c in daily:GetChildren() do
+		if c:IsA("TextLabel") or c:IsA("TextButton") then
+			c:Destroy()
+		end
+	end
+	daily.Visible = false
+	daily.Parent = gui
+	label(daily, "Daily reward!", UDim2.new(1, 0, 0, 44), UDim2.new(), Color3.fromRGB(40, 150, 70))
+	local dailyBody =
+		label(daily, "", UDim2.new(1, 0, 0, 120), UDim2.new(0, 0, 0, 52), Color3.fromRGB(50, 50, 60))
+	local claim = button(daily, "Claim", Color3.fromRGB(70, 180, 90), UDim2.new(0.28, 0, 1, 0))
+	claim.Activated:Connect(function()
+		daily.Visible = false
+		claimDaily:FireServer()
+	end)
+	dailyOffer.OnClientEvent:Connect(function(streak: unknown, amount: unknown)
+		if type(streak) ~= "number" or type(amount) ~= "number" then
+			return
+		end
+		dailyBody.Text = "Day "
+			.. math.floor(streak)
+			.. " in a row: "
+			.. Economy.formatCash(amount)
+			.. "\nCome back tomorrow for a bigger one!"
+		daily.Visible = true
+	end)
+
 	-- Save problem banner (stays until they leave) ------------------------------
 	local banner = Instance.new("TextLabel")
 	banner.Name = "SaveBanner"
@@ -3268,7 +4066,197 @@ return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="25">
+        <Item class="ModuleScript" referent="28">
+          <Properties>
+            <string name="Name">GullControls</string>
+            <string name="Source"><![CDATA[--!strict
+-- Seagull warnings and shooing. Three ways to shoo, so it works everywhere:
+--   * tap or click a gull
+--   * the big SHOO! button that appears when gulls are close (phones)
+--   * controller button X (or E on a keyboard): shoos the nearest gull
+-- The client only asks; the server checks the gull and the distance.
+
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local GullControls = {}
+
+local FONT = Enum.Font.FredokaOne
+
+local function corner(parent: Instance, px: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, px)
+	c.Parent = parent
+end
+
+function GullControls.start(gui: ScreenGui, toast: (string, Color3) -> ())
+	local player = Players.LocalPlayer
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local shoo = remotes:WaitForChild("Shoo") :: RemoteEvent
+	local warning = remotes:WaitForChild("GullWarning") :: RemoteEvent
+	local gullFolder = workspace:WaitForChild("Gulls")
+
+	local function myRoot(): BasePart?
+		local c = player.Character
+		return c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	end
+
+	-- Gulls still worth shooing, nearest first
+	local function nearestGull(): Model?
+		local root = myRoot()
+		if not root then
+			return nil
+		end
+		local best: Model? = nil
+		local bestDist = Config.Gulls.ShooRange
+		for _, child in gullFolder:GetChildren() do
+			if child:IsA("Model") then
+				local m = child :: Model
+				local body = m.PrimaryPart
+				if body and m:GetAttribute("GullId") then
+					local d = (body.Position - root.Position).Magnitude
+					if d < bestDist then
+						best, bestDist = m, d
+					end
+				end
+			end
+		end
+		return best
+	end
+
+	local function shooModel(m: Model?)
+		if m then
+			local id = m:GetAttribute("GullId")
+			if type(id) == "number" then
+				shoo:FireServer(id)
+			end
+		end
+	end
+
+	-- Big warning banner -------------------------------------------------------
+	local banner = Instance.new("TextLabel")
+	banner.Name = "GullWarning"
+	banner.AnchorPoint = Vector2.new(0.5, 0.5)
+	banner.Position = UDim2.fromScale(0.5, 0.36)
+	banner.Size = UDim2.new(0.7, 0, 0, 80)
+	banner.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+	banner.TextColor3 = Color3.new(1, 1, 1)
+	banner.Font = FONT
+	banner.TextScaled = true
+	banner.Text = "SEAGULLS INCOMING! Tap them to shoo!"
+	banner.Visible = false
+	banner.Parent = gui
+	corner(banner, 16)
+	local bl = Instance.new("UISizeConstraint")
+	bl.MaxSize = Vector2.new(560, 80)
+	bl.Parent = banner
+	local bp = Instance.new("UIPadding")
+	bp.PaddingTop = UDim.new(0, 10)
+	bp.PaddingBottom = UDim.new(0, 10)
+	bp.PaddingLeft = UDim.new(0, 12)
+	bp.PaddingRight = UDim.new(0, 12)
+	bp.Parent = banner
+
+	warning.OnClientEvent:Connect(function(ownerUserId: unknown, ownerName: unknown, plotPos: unknown)
+		if ownerUserId == player.UserId then
+			banner.Visible = true
+			task.delay(Config.Gulls.WarningSeconds + 1.5, function()
+				banner.Visible = false
+			end)
+		elseif type(ownerName) == "string" and typeof(plotPos) == "Vector3" then
+			local root = myRoot()
+			if root and (root.Position - (plotPos :: Vector3)).Magnitude < 120 then
+				toast("Gulls are raiding " .. ownerName .. "'s chippy! Help shoo them!", Color3.fromRGB(220, 80, 60))
+			end
+		end
+	end)
+
+	-- SHOO! button: right side, above the jump button, only when gulls are close
+	local button = Instance.new("TextButton")
+	button.Name = "ShooButton"
+	button.AnchorPoint = Vector2.new(1, 1)
+	button.Position = UDim2.new(1, -24, 1, -190)
+	button.Size = UDim2.new(0, 130, 0, 130)
+	button.BackgroundColor3 = Color3.fromRGB(255, 210, 50)
+	button.TextColor3 = Color3.fromRGB(60, 40, 0)
+	button.Font = FONT
+	button.TextScaled = true
+	button.Text = "SHOO!"
+	button.Visible = false
+	button.Parent = gui
+	corner(button, 65)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 4
+	stroke.Color = Color3.fromRGB(60, 40, 0)
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = button
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 30)
+	pad.PaddingBottom = UDim.new(0, 30)
+	pad.PaddingLeft = UDim.new(0, 12)
+	pad.PaddingRight = UDim.new(0, 12)
+	pad.Parent = button
+	button.Activated:Connect(function()
+		shooModel(nearestGull())
+	end)
+
+	task.spawn(function()
+		while true do
+			button.Visible = nearestGull() ~= nil
+			task.wait(0.25)
+		end
+	end)
+
+	-- Tap or click straight on a gull -------------------------------------------
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { gullFolder }
+
+	local function tryScreenPoint(pos: Vector2)
+		local camera = workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local ray = camera:ScreenPointToRay(pos.X, pos.Y)
+		local hit = workspace:Raycast(ray.Origin, ray.Direction * 300, params)
+		if hit then
+			shooModel(hit.Instance:FindFirstAncestorOfClass("Model"))
+		end
+	end
+
+	UserInputService.TouchTapInWorld:Connect(function(pos: Vector2, processedByUI: boolean)
+		if not processedByUI then
+			tryScreenPoint(pos)
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		if not processed and input.UserInputType == Enum.UserInputType.MouseButton1 then
+			tryScreenPoint(Vector2.new(input.Position.X, input.Position.Y))
+		end
+	end)
+
+	-- Controller X / keyboard E: shoo the nearest -------------------------------
+	ContextActionService:BindAction("ShooGull", function(_, state: Enum.UserInputState)
+		if state == Enum.UserInputState.Begin then
+			local m = nearestGull()
+			if m then
+				shooModel(m)
+				return Enum.ContextActionResult.Sink
+			end
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.ButtonX, Enum.KeyCode.E)
+end
+
+return GullControls
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="29">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -3287,6 +4275,7 @@ export type Hud = {
 	till: TextLabel,
 	income: TextLabel,
 	stage: TextLabel,
+	rushBar: TextLabel,
 	toast: (text: string, colour: Color3) -> (),
 }
 
@@ -3355,11 +4344,22 @@ function Hud.create(playerGui: PlayerGui): Hud
 	local till = text(panel, "Till", UDim2.new(0.6, 0, 0.28, 0), UDim2.new(0.04, 0, 0.66, 0), Color3.fromRGB(200, 140, 0))
 	till.TextXAlignment = Enum.TextXAlignment.Left
 
-	-- Toast stack under the panel
+	-- Rush bar under the panel: "Rush in 12:34", or a gold banner during one
+	local rushBar = text(gui, "RushBar", UDim2.new(0, 260, 0, 34), UDim2.new(0.5, 0, 0, 90), Color3.new(1, 1, 1))
+	rushBar.AnchorPoint = Vector2.new(0.5, 0)
+	rushBar.BackgroundTransparency = 0.2
+	rushBar.BackgroundColor3 = Color3.fromRGB(60, 60, 90)
+	corner(rushBar, 12)
+	local rpad = Instance.new("UIPadding")
+	rpad.PaddingTop = UDim.new(0, 4)
+	rpad.PaddingBottom = UDim.new(0, 4)
+	rpad.Parent = rushBar
+
+	-- Toast stack under the rush bar
 	local toasts = Instance.new("Frame")
 	toasts.Name = "Toasts"
 	toasts.AnchorPoint = Vector2.new(0.5, 0)
-	toasts.Position = UDim2.new(0.5, 0, 0, 92)
+	toasts.Position = UDim2.new(0.5, 0, 0, 132)
 	toasts.Size = UDim2.new(0.7, 0, 0, 160)
 	toasts.BackgroundTransparency = 1
 	toasts.Parent = gui
@@ -3418,6 +4418,7 @@ function Hud.create(playerGui: PlayerGui): Hud
 		till = till,
 		income = income,
 		stage = stage,
+		rushBar = rushBar,
 		toast = toast,
 	}
 end
@@ -3426,7 +4427,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="26">
+        <Item class="ModuleScript" referent="30">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
@@ -3494,8 +4495,9 @@ function TestMenu.start(gui: ScreenGui)
 
 	local open = button(gui, "TEST", Color3.fromRGB(120, 90, 200), 0)
 	open.Name = "TestButton"
-	open.AnchorPoint = Vector2.new(1, 0.5)
-	open.Position = UDim2.new(1, -10, 0.4, 0)
+	-- left edge, above the thumbstick, so it never covers SHOO! or jump
+	open.AnchorPoint = Vector2.new(0, 0.5)
+	open.Position = UDim2.new(0, 10, 0.4, 0)
 	open.Size = UDim2.new(0, 84, 0, 56)
 	open.Visible = false
 
@@ -3566,6 +4568,17 @@ function TestMenu.start(gui: ScreenGui)
 		resetButton.Text = "Reset my save"
 		action:FireServer("resetSave", "confirmed")
 	end)
+	local raidButton = button(list, "Start a gull raid", Color3.fromRGB(60, 150, 220), order)
+	order += 1
+	raidButton.Activated:Connect(function()
+		panel.Visible = false
+		action:FireServer("raid")
+	end)
+	local rushButton = button(list, "Start a rush", Color3.fromRGB(240, 150, 20), order)
+	order += 1
+	rushButton.Activated:Connect(function()
+		action:FireServer("rush")
+	end)
 	local errorsButton = button(list, "Show recent errors", Color3.fromRGB(225, 80, 70), order)
 	order += 1
 	local close = button(list, "Close", Color3.fromRGB(90, 90, 110), order)
@@ -3627,10 +4640,184 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
+        <Item class="ModuleScript" referent="31">
+          <Properties>
+            <string name="Name">Tutorial</string>
+            <string name="Source"><![CDATA[--!strict
+-- A tutorial under 60 seconds for brand-new players. A glowing line points
+-- from you to the next thing to do. Skip any time. Tells the server once
+-- it's done (that only sets a "seen it" flag).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Tutorial = {}
+
+local FONT = Enum.Font.FredokaOne
+
+type Step = {
+	text: string,
+	target: string?, -- part name in your plot to point at
+	waitFor: string?, -- "collect" | "buy"; otherwise moves on by itself
+	seconds: number?,
+}
+
+local STEPS: { Step } = {
+	{ text = "Customers buy your chips. Their money goes in the till.", target = "TillPad", seconds = 6 },
+	{ text = "Walk onto the golden pad to collect your till.", target = "TillPad", waitFor = "collect" },
+	{ text = "Now step on a green button to buy an upgrade.", target = "Button1", waitFor = "buy" },
+	{ text = "Seagulls will try to nick your till money. Tap them to shoo them off!", seconds = 6 },
+	{ text = "Champion! Now turn that rusty van into a proper chippy.", seconds = 4 },
+}
+
+local function myPlot(player: Player): Model?
+	for _, m in workspace:GetChildren() do
+		if m:IsA("Model") and m:GetAttribute("OwnerUserId") == player.UserId then
+			return m
+		end
+	end
+	return nil
+end
+
+function Tutorial.start(gui: ScreenGui)
+	local player = Players.LocalPlayer
+	local done = (ReplicatedStorage:WaitForChild("Remotes")):WaitForChild("TutorialDone") :: RemoteEvent
+
+	-- wait until the server has said whether we've seen it
+	while player:GetAttribute("TutorialDone") == nil do
+		player:GetAttributeChangedSignal("TutorialDone"):Wait()
+	end
+	if player:GetAttribute("TutorialDone") == true then
+		return
+	end
+
+	-- Card at the bottom middle, between the thumbstick and the jump button
+	local card = Instance.new("Frame")
+	card.Name = "Tutorial"
+	card.AnchorPoint = Vector2.new(0.5, 1)
+	card.Position = UDim2.new(0.5, 0, 1, -96)
+	card.Size = UDim2.new(0.5, 0, 0, 96)
+	card.BackgroundColor3 = Color3.fromRGB(255, 250, 235)
+	card.Parent = gui
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 16)
+	c.Parent = card
+	local st = Instance.new("UIStroke")
+	st.Thickness = 3
+	st.Color = Color3.fromRGB(60, 150, 230)
+	st.Parent = card
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(260, 0)
+	limit.MaxSize = Vector2.new(520, 96)
+	limit.Parent = card
+
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.new(0.74, 0, 1, -12)
+	text.Position = UDim2.new(0, 10, 0, 6)
+	text.BackgroundTransparency = 1
+	text.Font = FONT
+	text.TextScaled = true
+	text.TextWrapped = true
+	text.TextColor3 = Color3.fromRGB(40, 40, 60)
+	text.Parent = card
+
+	local skip = Instance.new("TextButton")
+	skip.AnchorPoint = Vector2.new(1, 0.5)
+	skip.Position = UDim2.new(1, -8, 0.5, 0)
+	skip.Size = UDim2.new(0.22, 0, 0, 56)
+	skip.BackgroundColor3 = Color3.fromRGB(110, 110, 130)
+	skip.TextColor3 = Color3.new(1, 1, 1)
+	skip.Font = FONT
+	skip.TextScaled = true
+	skip.Text = "Skip"
+	skip.Parent = card
+	local sc = Instance.new("UICorner")
+	sc.CornerRadius = UDim.new(0, 12)
+	sc.Parent = skip
+
+	-- Guide line from you to the target
+	local beam = Instance.new("Beam")
+	beam.Width0 = 0.6
+	beam.Width1 = 0.6
+	beam.FaceCamera = true
+	beam.LightEmission = 1
+	beam.Color = ColorSequence.new(Color3.fromRGB(255, 220, 60))
+	beam.Transparency = NumberSequence.new(0.2)
+	beam.Enabled = false
+	beam.Parent = workspace.Terrain
+	local fromAtt = Instance.new("Attachment")
+	local toAtt = Instance.new("Attachment")
+	toAtt.Parent = workspace.Terrain
+	beam.Attachment0 = fromAtt
+	beam.Attachment1 = toAtt
+
+	local finished = false
+	local function finish()
+		if finished then
+			return
+		end
+		finished = true
+		card:Destroy()
+		beam:Destroy()
+		fromAtt:Destroy()
+		toAtt:Destroy()
+		done:FireServer()
+	end
+	skip.Activated:Connect(finish)
+
+	local function pointAt(name: string?)
+		local plot = myPlot(player)
+		local target = if plot and name then plot:FindFirstChild(name, true) else nil
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if target and target:IsA("BasePart") and root then
+			fromAtt.Parent = root
+			toAtt.WorldPosition = target.Position + Vector3.new(0, 1, 0)
+			beam.Enabled = true
+		else
+			beam.Enabled = false
+		end
+	end
+
+	task.spawn(function()
+		for _, step in STEPS do
+			if finished then
+				return
+			end
+			text.Text = step.text
+			local startCash = player:GetAttribute("Cash")
+			local startIncome = player:GetAttribute("Income")
+			local started = os.clock()
+			while not finished do
+				pointAt(step.target)
+				if step.waitFor == "collect" then
+					local cash = player:GetAttribute("Cash")
+					if type(cash) == "number" and type(startCash) == "number" and cash > startCash then
+						break
+					end
+				elseif step.waitFor == "buy" then
+					local income = player:GetAttribute("Income")
+					if type(income) == "number" and type(startIncome) == "number" and income > startIncome then
+						break
+					end
+				elseif os.clock() - started >= (step.seconds or 5) then
+					break
+				end
+				task.wait(0.2)
+			end
+		end
+		finish()
+	end)
+end
+
+return Tutorial
+]]></string>
+          </Properties>
+        </Item>
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="27">
+  <Item class="Workspace" referent="32">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

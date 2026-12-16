@@ -199,4 +199,45 @@ it("saving only stores whole numbers and a list of upgrade ids", function()
 	ok(t.pending == nil, "pending food is not saved")
 end)
 
+it("upgrades a version 1 save: keeps progress, adds daily, skips the tutorial", function()
+	local store, clock = fakeStore(), { t = 1000 }
+	store.data.p1 = {
+		version = 1,
+		data = { cash = 321, owned = { "fryer1" }, branches = 1, stats = { joins = 4 } },
+		savedAt = 1,
+	}
+	local r = saver(store, "A", clock):load("p1")
+	eq(r.ok, true)
+	local st = r.state :: any
+	eq(st.cash, 321)
+	eq(st.branches, 1)
+	eq(st.stats.joins, 4)
+	eq(st.stats.tutorialDone, true)
+	eq(st.daily.lastDay, -1)
+	eq(store.data.p1.version, Config.Save.DataVersion)
+end)
+
+it("new players have the tutorial to do and a daily reward waiting", function()
+	local store, clock = fakeStore(), { t = 1000 }
+	local st = saver(store, "A", clock):load("p1").state :: any
+	eq(st.stats.tutorialDone, false)
+	eq(st.daily.lastDay, -1)
+end)
+
+it("daily reward and tutorial survive a save and load", function()
+	local store, clock = fakeStore(), { t = 1000 }
+	local a = saver(store, "A", clock)
+	local s = (a:load("p1").state :: any) :: Economy.State
+	s.daily.lastDay = 20000
+	s.daily.streak = 3
+	s.stats.tutorialDone = true
+	s.stats.gullsShooed = 9
+	a:save("p1", s, true)
+	local back = saver(store, "B", clock):load("p1").state :: any
+	eq(back.daily.lastDay, 20000)
+	eq(back.daily.streak, 3)
+	eq(back.stats.tutorialDone, true)
+	eq(back.stats.gullsShooed, 9)
+end)
+
 return nil

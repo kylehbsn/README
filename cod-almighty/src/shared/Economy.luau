@@ -13,12 +13,20 @@ export type State = {
 	totalEarned: number, -- lifetime, kept through branches (for the leaderboard)
 	stats: Stats,
 	settings: Settings,
+	daily: Daily,
+}
+
+export type Daily = {
+	lastDay: number, -- day number (days since 1970, UTC) last claimed; -1 = never
+	streak: number,
 }
 
 export type Stats = {
 	upgradesBought: number,
 	playSeconds: number,
 	joins: number,
+	gullsShooed: number,
+	tutorialDone: boolean,
 }
 
 export type Settings = {
@@ -46,8 +54,9 @@ function Economy.newState(): State
 		owned = {},
 		branches = 0,
 		totalEarned = 0,
-		stats = { upgradesBought = 0, playSeconds = 0, joins = 0 },
+		stats = { upgradesBought = 0, playSeconds = 0, joins = 0, gullsShooed = 0, tutorialDone = false },
 		settings = { music = true, sound = true },
+		daily = { lastDay = -1, streak = 0 },
 	}
 end
 
@@ -66,7 +75,8 @@ function Economy.multiplier(state: State): number
 	return 1 + Config.Economy.BranchBonus * state.branches
 end
 
-function Economy.incomePerSecond(state: State): number
+-- boost: extra multiplier from a Friday Night Rush (1 when there isn't one).
+function Economy.incomePerSecond(state: State, boost: number?): number
 	local income = Config.Start.BaseIncome
 	for id in state.owned do
 		local u = byId[id]
@@ -74,7 +84,7 @@ function Economy.incomePerSecond(state: State): number
 			income += u.income
 		end
 	end
-	return income * Economy.multiplier(state)
+	return income * Economy.multiplier(state) * (boost or 1)
 end
 
 -- Upgrades that currently have a button: the next few unbought ones in this
@@ -167,10 +177,53 @@ function Economy.openBranch(state: State): boolean
 end
 
 -- Kitchen cooks for dt seconds: money waits for a customer to pay it.
-function Economy.cook(state: State, dt: number)
+function Economy.cook(state: State, dt: number, boost: number?)
 	if dt > 0 then
-		state.pending += Economy.incomePerSecond(state) * dt
+		state.pending += Economy.incomePerSecond(state, boost) * dt
 	end
+end
+
+-- A gull that wasn't shooed nicks a little from the UNCOLLECTED till only.
+-- Banked cash is never touched. Returns the amount taken.
+function Economy.gullSteal(state: State): number
+	local g = Config.Gulls
+	if state.till <= 0 then
+		return 0
+	end
+	local cap = math.max(g.StealMin, Economy.incomePerSecond(state) * g.StealCapSeconds)
+	local amount = math.floor(math.min(state.till * g.StealFraction, cap, state.till))
+	state.till -= amount
+	return amount
+end
+
+-- What shooing a gull off this plot is worth (before any sharing).
+function Economy.shooBonus(ownerState: State): number
+	local g = Config.Gulls
+	return math.max(g.ShooBonusMin, math.floor(Economy.incomePerSecond(ownerState) * g.ShooBonusSeconds))
+end
+
+-- Daily reward -------------------------------------------------------------
+-- today = whole days since 1970 (UTC). Returns can-claim, the streak it
+-- would be, and the amount.
+function Economy.dailyOffer(state: State, today: number): (boolean, number, number)
+	local d = Config.Daily
+	if state.daily.lastDay >= today then
+		return false, state.daily.streak, 0
+	end
+	local streak = if state.daily.lastDay == today - 1 then math.min(state.daily.streak + 1, d.MaxStreak) else 1
+	local amount = Economy.incomePerSecond(state) * d.RewardSeconds * (1 + d.StreakBonus * (streak - 1))
+	return true, streak, math.max(d.MinReward, math.floor(amount))
+end
+
+function Economy.claimDaily(state: State, today: number, amount: number): boolean
+	local can, streak = Economy.dailyOffer(state, today)
+	if not can then
+		return false
+	end
+	state.daily.lastDay = today
+	state.daily.streak = streak
+	state.cash += amount
+	return true
 end
 
 -- A customer pays: everything cooked so far goes into the till.
