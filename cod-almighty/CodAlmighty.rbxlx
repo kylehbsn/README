@@ -4478,7 +4478,19 @@ local player = Players.LocalPlayer
 local Hud = require(script.Hud)
 
 local hud = Hud.create(player:WaitForChild("PlayerGui") :: PlayerGui)
-require(script.TestMenu).start(hud.gui)
+-- Left-edge buttons: SHOP, SETTINGS, TEST. Opening one closes the others.
+local panels: { Frame } = {}
+local function closeOthers()
+	for _, p in panels do
+		p.Visible = false
+	end
+end
+table.insert(panels, require(script.Shop).start(hud.gui, closeOthers))
+table.insert(panels, require(script.Settings).start(hud.gui, closeOthers))
+table.insert(panels, require(script.TestMenu).start(hud.gui, closeOthers))
+require(script.Sounds).start()
+require(script.ChatTag).start()
+require(script.Celebrate).start(hud.gui)
 require(script.Dialogs).start(hud.gui)
 require(script.GullControls).start(hud.gui, hud.toast)
 task.spawn(require(script.Tutorial).start, hud.gui)
@@ -4552,6 +4564,157 @@ end)
 ]]></string>
         </Properties>
         <Item class="ModuleScript" referent="29">
+          <Properties>
+            <string name="Name">Celebrate</string>
+            <string name="Source"><![CDATA[--!strict
+-- A bit of fun: confetti when you buy something, and a big banner when your
+-- chippy grows to a new stage. Pieces are reused so cheap phones stay smooth.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Ui = require(script.Parent.Ui)
+
+local Celebrate = {}
+
+local PIECES = 24
+local COLOURS = {
+	Color3.fromRGB(240, 80, 70),
+	Color3.fromRGB(255, 200, 40),
+	Color3.fromRGB(70, 180, 90),
+	Color3.fromRGB(60, 150, 230),
+	Color3.fromRGB(240, 130, 200),
+}
+
+function Celebrate.start(gui: ScreenGui)
+	local player = Players.LocalPlayer
+	local layer = Instance.new("Frame")
+	layer.Name = "Confetti"
+	layer.Size = UDim2.fromScale(1, 1)
+	layer.BackgroundTransparency = 1
+	layer.ZIndex = 8
+	layer.Parent = gui
+	local rng = Random.new()
+	local pool: { Frame } = {}
+	for i = 1, PIECES do
+		local f = Instance.new("Frame")
+		f.Size = UDim2.new(0, 10, 0, 14)
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = COLOURS[(i % #COLOURS) + 1]
+		f.Visible = false
+		f.ZIndex = 8
+		f.Parent = layer
+		pool[i] = f
+	end
+
+	local function confetti(count: number)
+		for i = 1, math.min(count, PIECES) do
+			local f = pool[i]
+			local x = rng:NextNumber(0.25, 0.75)
+			f.Position = UDim2.fromScale(x, 0.12)
+			f.Rotation = rng:NextNumber(0, 360)
+			f.BackgroundTransparency = 0
+			f.Visible = true
+			local tween = TweenService:Create(
+				f,
+				TweenInfo.new(rng:NextNumber(1.1, 1.8), Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{
+					Position = UDim2.fromScale(x + rng:NextNumber(-0.2, 0.2), rng:NextNumber(0.7, 1.0)),
+					Rotation = f.Rotation + rng:NextNumber(-540, 540),
+					BackgroundTransparency = 1,
+				}
+			)
+			tween.Completed:Once(function()
+				f.Visible = false
+			end)
+			tween:Play()
+		end
+	end
+
+	-- stage banner
+	local banner = Ui.label(gui, "", 70, Color3.new(1, 1, 1))
+	banner.Name = "StageBanner"
+	banner.AnchorPoint = Vector2.new(0.5, 0.5)
+	banner.Position = UDim2.fromScale(0.5, 0.4)
+	banner.Size = UDim2.new(0.8, 0, 0, 70)
+	banner.BackgroundColor3 = Color3.fromRGB(240, 150, 20)
+	banner.BackgroundTransparency = 0
+	banner.TextStrokeTransparency = 0.3
+	banner.Visible = false
+	banner.ZIndex = 9
+	Ui.corner(banner, 18)
+	Ui.pad(banner, 8)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(560, 70)
+	limit.Parent = banner
+	local scale = Instance.new("UIScale")
+	scale.Parent = banner
+
+	local lastStage = player:GetAttribute("Stage")
+	player:GetAttributeChangedSignal("Stage"):Connect(function()
+		local stage = player:GetAttribute("Stage")
+		local was = lastStage
+		lastStage = stage
+		-- only when growing (not on join or after a branch/reset)
+		if type(stage) ~= "string" or stage == "Van" or was == nil or was == stage then
+			return
+		end
+		banner.Text = "Your chippy is now a " .. string.upper(stage) .. "!"
+		banner.Visible = true
+		scale.Scale = 0.3
+		TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		confetti(PIECES)
+		task.delay(3, function()
+			banner.Visible = false
+		end)
+	end)
+
+	local notify = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Notify") :: RemoteEvent
+	notify.OnClientEvent:Connect(function(kind: unknown)
+		if kind == "buy" then
+			confetti(12)
+		end
+	end)
+end
+
+return Celebrate
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="30">
+          <Properties>
+            <string name="Name">ChatTag</string>
+            <string name="Source"><![CDATA[--!strict
+-- Gold "[Golden Chippy]" tag in chat for Golden Chippy pass owners.
+-- (Roblox skips this hook when its platform chat is on; then there's no tag.)
+
+local Players = game:GetService("Players")
+local TextChatService = game:GetService("TextChatService")
+
+local ChatTag = {}
+
+function ChatTag.start()
+	TextChatService.OnIncomingMessage = function(message: TextChatMessage): TextChatMessageProperties?
+		local source = message.TextSource
+		if not source then
+			return nil
+		end
+		local speaker = Players:GetPlayerByUserId(source.UserId)
+		if not speaker or speaker:GetAttribute("GoldenChippy") ~= true then
+			return nil
+		end
+		local props = Instance.new("TextChatMessageProperties")
+		props.PrefixText = '<font color="#FFC83C">[Golden Chippy]</font> ' .. message.PrefixText
+		return props
+	end
+end
+
+return ChatTag
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="31">
           <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
@@ -4730,7 +4893,7 @@ return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="30">
+        <Item class="ModuleScript" referent="32">
           <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
@@ -4920,7 +5083,7 @@ return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="31">
+        <Item class="ModuleScript" referent="33">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -5091,12 +5254,353 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="32">
+        <Item class="ModuleScript" referent="34">
+          <Properties>
+            <string name="Name">Settings</string>
+            <string name="Source"><![CDATA[--!strict
+-- Settings panel: music and sound on/off. Saved on the server with your game.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Ui = require(script.Parent.Ui)
+
+local Settings = {}
+
+local ON = Color3.fromRGB(70, 180, 90)
+local OFF = Color3.fromRGB(150, 150, 160)
+
+function Settings.start(gui: ScreenGui, closeOthers: () -> ())
+	local player = Players.LocalPlayer
+	local setSetting = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SetSetting") :: RemoteEvent
+
+	local open = Ui.edgeButton(gui, "SETTINGS", Color3.fromRGB(60, 150, 220), 1)
+	open.Name = "SettingsButton"
+	local panel, list = Ui.panel(gui, "SettingsPanel", Vector2.new(400, 330))
+	panel.Size = UDim2.new(0.8, 0, 0.6, 0)
+	local title = Ui.label(list, "Settings", 40, Color3.fromRGB(60, 150, 220))
+	title.LayoutOrder = 0
+
+	local function toggle(name: string, label: string, order: number)
+		local b = Ui.button(list, "", OFF)
+		b.LayoutOrder = order
+		local function show()
+			local on = player:GetAttribute("Setting_" .. name) ~= false
+			b.Text = label .. ": " .. (if on then "ON" else "OFF")
+			b.BackgroundColor3 = if on then ON else OFF
+		end
+		b.Activated:Connect(function()
+			local on = player:GetAttribute("Setting_" .. name) ~= false
+			setSetting:FireServer(name, not on)
+			-- show it straight away; the server's answer follows
+			player:SetAttribute("Setting_" .. name, not on)
+		end)
+		player:GetAttributeChangedSignal("Setting_" .. name):Connect(show)
+		show()
+	end
+	toggle("music", "Music", 1)
+	toggle("sound", "Sound effects", 2)
+
+	local close = Ui.button(list, "Close", Color3.fromRGB(90, 90, 110))
+	close.LayoutOrder = 3
+	close.Activated:Connect(function()
+		panel.Visible = false
+	end)
+	open.Activated:Connect(function()
+		local show = not panel.Visible
+		closeOthers()
+		panel.Visible = show
+	end)
+	return panel
+end
+
+return Settings
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="35">
+          <Properties>
+            <string name="Name">Shop</string>
+            <string name="Source"><![CDATA[--!strict
+-- The shop screen. Only opens when you tap SHOP: no pop-ups, no pressure.
+-- Prices come live from Roblox. Items with ID 0 say "Coming soon".
+-- Cash packs show the exact amount you'd get before you buy.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Ui = require(script.Parent.Ui)
+
+local Shop = {}
+
+type Item = {
+	key: string,
+	kind: string,
+	id: number,
+	name: string,
+	description: string,
+	owned: boolean?,
+	amount: number?,
+}
+
+local prices: { [string]: number } = {} -- "pass:123" -> Robux
+
+local function livePrice(item: Item): number?
+	if item.id == 0 then
+		return nil
+	end
+	local cacheKey = (if item.kind == "pass" then "pass:" else "product:") .. item.id
+	if prices[cacheKey] then
+		return prices[cacheKey]
+	end
+	local infoType = if item.kind == "pass" then Enum.InfoType.GamePass else Enum.InfoType.Product
+	local ok, info = pcall(function()
+		return MarketplaceService:GetProductInfoAsync(item.id, infoType)
+	end)
+	if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+		prices[cacheKey] = info.PriceInRobux
+		return info.PriceInRobux
+	end
+	return nil
+end
+
+local COLOURS = {
+	pass = Color3.fromRGB(240, 170, 30),
+	rush = Color3.fromRGB(240, 120, 40),
+	cash = Color3.fromRGB(70, 180, 90),
+}
+
+function Shop.start(gui: ScreenGui, closeOthers: () -> ())
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local getShop = remotes:WaitForChild("GetShop") :: RemoteFunction
+	local buy = remotes:WaitForChild("Buy") :: RemoteEvent
+
+	local open = Ui.edgeButton(gui, "SHOP", Color3.fromRGB(240, 150, 20), 0)
+	open.Name = "ShopButton"
+	local panel, list = Ui.panel(gui, "ShopPanel", Vector2.new(520, 620))
+
+	local busy = false
+	local function card(item: Item, order: number)
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.new(1, -8, 0, 0)
+		frame.AutomaticSize = Enum.AutomaticSize.Y
+		frame.BackgroundColor3 = Color3.new(1, 1, 1)
+		frame.LayoutOrder = order
+		frame.Parent = list
+		Ui.corner(frame)
+		Ui.pad(frame, 10)
+		local layout = Instance.new("UIListLayout")
+		layout.Padding = UDim.new(0, 6)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = frame
+
+		local name = Ui.label(frame, item.name, 30, COLOURS[item.kind] or COLOURS.pass)
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		name.LayoutOrder = 1
+		local desc = Ui.label(frame, item.description, 0, Ui.INK)
+		desc.TextScaled = false
+		desc.TextSize = 18
+		desc.TextWrapped = true
+		desc.AutomaticSize = Enum.AutomaticSize.Y
+		desc.TextXAlignment = Enum.TextXAlignment.Left
+		desc.LayoutOrder = 2
+		if item.kind == "cash" then
+			local get = Ui.label(
+				frame,
+				if item.amount then "You get exactly " .. Economy.formatCash(item.amount) else "Amount shows once your save loads",
+				26,
+				Color3.fromRGB(40, 150, 60)
+			)
+			get.TextXAlignment = Enum.TextXAlignment.Left
+			get.LayoutOrder = 3
+		end
+
+		local b = Ui.button(frame, "...", COLOURS[item.kind] or COLOURS.pass)
+		b.LayoutOrder = 4
+		if item.id == 0 then
+			b.Text = "Coming soon"
+			b.BackgroundColor3 = Color3.fromRGB(150, 150, 160)
+			b.AutoButtonColor = false
+			return
+		end
+		if item.owned then
+			b.Text = "Owned - thank you!"
+			b.BackgroundColor3 = Color3.fromRGB(70, 180, 90)
+			b.AutoButtonColor = false
+			return
+		end
+		if item.kind == "cash" and not item.amount then
+			b.Text = "Not available right now"
+			b.BackgroundColor3 = Color3.fromRGB(150, 150, 160)
+			b.AutoButtonColor = false
+			return
+		end
+		task.spawn(function()
+			local price = livePrice(item)
+			if b.Parent then
+				b.Text = if price then "Buy for R$ " .. price else "Buy"
+			end
+		end)
+		b.Activated:Connect(function()
+			buy:FireServer(item.key)
+		end)
+	end
+
+	local function fill()
+		if busy then
+			return
+		end
+		busy = true
+		for _, c in list:GetChildren() do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		local title = Ui.label(list, "Chippy Shop", 40, Color3.fromRGB(240, 150, 20))
+		title.LayoutOrder = 0
+		local note = Ui.label(list, "Everything here is optional. You can do it all for free!", 22, Ui.INK)
+		note.LayoutOrder = 1
+		local close = Ui.button(list, "Close", Color3.fromRGB(90, 90, 110))
+		close.LayoutOrder = 999
+		close.Activated:Connect(function()
+			panel.Visible = false
+		end)
+
+		local ok, items = pcall(function()
+			return getShop:InvokeServer()
+		end)
+		if not ok or type(items) ~= "table" or #items == 0 then
+			local err = Ui.label(list, "The shop's having a cuppa. Try again in a moment.", 30, Color3.fromRGB(200, 70, 60))
+			err.LayoutOrder = 2
+			busy = false
+			return
+		end
+		for i, raw in items :: { any } do
+			if type(raw) == "table" and type(raw.key) == "string" and type(raw.id) == "number" then
+				card(raw :: Item, 10 + i)
+			end
+		end
+		busy = false
+	end
+
+	open.Activated:Connect(function()
+		local show = not panel.Visible
+		closeOthers()
+		panel.Visible = show
+		if show then
+			task.spawn(fill)
+		end
+	end)
+	-- refresh "Owned" straight after a pass purchase
+	local player = game:GetService("Players").LocalPlayer
+	for _, attr in { "DoubleCash", "AutoCollect", "GoldenChippy", "Bodyguard" } do
+		player:GetAttributeChangedSignal(attr):Connect(function()
+			if panel.Visible then
+				task.spawn(fill)
+			end
+		end)
+	end
+	return panel
+end
+
+return Shop
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="36">
+          <Properties>
+            <string name="Name">Sounds</string>
+            <string name="Source"><![CDATA[--!strict
+-- Plays sounds and music. Anything with ID 0 in Config.Sounds stays silent.
+-- Honours the player's Sound and Music settings (saved on the server).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local Sounds = {}
+
+local player = Players.LocalPlayer
+local cache: { [string]: Sound } = {}
+local music: Sound? = nil
+
+local function enabled(name: string): boolean
+	return player:GetAttribute("Setting_" .. name) ~= false
+end
+
+local function make(key: string, looped: boolean): Sound?
+	local id = (Config.Sounds :: any)[key]
+	if type(id) ~= "number" or id == 0 then
+		return nil
+	end
+	local s = cache[key]
+	if not s then
+		local created = Instance.new("Sound")
+		created.Name = "Cod_" .. key
+		created.SoundId = "rbxassetid://" .. id
+		created.Looped = looped
+		created.Volume = if looped then 0.3 else 0.6
+		created.Parent = SoundService
+		cache[key] = created
+		s = created
+	end
+	return s
+end
+
+function Sounds.play(key: string)
+	if not enabled("sound") then
+		return
+	end
+	local s = make(key, false)
+	if s then
+		s:Play()
+	end
+end
+
+local function updateMusic()
+	if enabled("music") then
+		music = music or make("Music", true)
+		if music and not music.IsPlaying then
+			music:Play()
+		end
+	elseif music then
+		music:Stop()
+	end
+end
+
+function Sounds.start()
+	player:GetAttributeChangedSignal("Setting_music"):Connect(updateMusic)
+	updateMusic()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local notify = remotes:WaitForChild("Notify") :: RemoteEvent
+	notify.OnClientEvent:Connect(function(kind: unknown)
+		if kind == "buy" then
+			Sounds.play("Purchase")
+		elseif kind == "cash" then
+			Sounds.play("CashCollect")
+		elseif kind == "rush" then
+			Sounds.play("Rush")
+		end
+	end)
+	local warning = remotes:WaitForChild("GullWarning") :: RemoteEvent
+	warning.OnClientEvent:Connect(function()
+		Sounds.play("Squawk")
+	end)
+end
+
+return Sounds
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="37">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
 -- Owner-only test menu (the server re-checks every tap).
--- A "TEST" button sits on the right edge, above the jump button.
+-- A "TEST" button sits on the left edge, under SHOP and SETTINGS.
 -- Buttons for features not built yet are left out.
 
 local LogService = game:GetService("LogService")
@@ -5135,7 +5639,7 @@ local function button(parent: Instance, text: string, colour: Color3, order: num
 	return b
 end
 
-function TestMenu.start(gui: ScreenGui)
+function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
 	local player = Players.LocalPlayer
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local action = remotes:WaitForChild("TestAction") :: RemoteEvent
@@ -5160,9 +5664,8 @@ function TestMenu.start(gui: ScreenGui)
 	local open = button(gui, "TEST", Color3.fromRGB(120, 90, 200), 0)
 	open.Name = "TestButton"
 	-- left edge, above the thumbstick, so it never covers SHOO! or jump
-	open.AnchorPoint = Vector2.new(0, 0.5)
-	open.Position = UDim2.new(0, 10, 0.4, 0)
-	open.Size = UDim2.new(0, 84, 0, 56)
+	open.Position = UDim2.new(0, 10, 0.2, 2 * 62)
+	open.Size = UDim2.new(0, 96, 0, 54)
 	open.Visible = false
 
 	local panel = Instance.new("Frame")
@@ -5243,6 +5746,11 @@ function TestMenu.start(gui: ScreenGui)
 	rushButton.Activated:Connect(function()
 		action:FireServer("rush")
 	end)
+	local pretendButton = button(list, "Pretend I own all passes", Color3.fromRGB(200, 160, 30), order)
+	order += 1
+	pretendButton.Activated:Connect(function()
+		action:FireServer("pretend")
+	end)
 	local errorsButton = button(list, "Show recent errors", Color3.fromRGB(225, 80, 70), order)
 	order += 1
 	local close = button(list, "Close", Color3.fromRGB(90, 90, 110), order)
@@ -5283,7 +5791,9 @@ function TestMenu.start(gui: ScreenGui)
 	end)
 
 	open.Activated:Connect(function()
-		panel.Visible = not panel.Visible
+		local show = not panel.Visible
+		closeOthers()
+		panel.Visible = show
 	end)
 	close.Activated:Connect(function()
 		panel.Visible = false
@@ -5298,13 +5808,14 @@ function TestMenu.start(gui: ScreenGui)
 	end
 	player:GetAttributeChangedSignal("Tester"):Connect(refresh)
 	refresh()
+	return panel
 end
 
 return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="33">
+        <Item class="ModuleScript" referent="38">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -5478,10 +5989,119 @@ return Tutorial
 ]]></string>
           </Properties>
         </Item>
+        <Item class="ModuleScript" referent="39">
+          <Properties>
+            <string name="Name">Ui</string>
+            <string name="Source"><![CDATA[--!strict
+-- Small helpers so every panel looks the same: chunky, rounded, thumb-sized.
+
+local Ui = {}
+
+Ui.FONT = Enum.Font.FredokaOne
+Ui.CREAM = Color3.fromRGB(255, 250, 235)
+Ui.INK = Color3.fromRGB(30, 40, 60)
+
+function Ui.corner(parent: Instance, px: number?)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, px or 14)
+	c.Parent = parent
+end
+
+function Ui.pad(parent: Instance, px: number)
+	local p = Instance.new("UIPadding")
+	p.PaddingTop = UDim.new(0, px)
+	p.PaddingBottom = UDim.new(0, px)
+	p.PaddingLeft = UDim.new(0, px)
+	p.PaddingRight = UDim.new(0, px)
+	p.Parent = parent
+end
+
+function Ui.label(parent: Instance, text: string, height: number, colour: Color3): TextLabel
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(1, 0, 0, height)
+	t.BackgroundTransparency = 1
+	t.Font = Ui.FONT
+	t.TextScaled = true
+	t.TextColor3 = colour
+	t.Text = text
+	t.Parent = parent
+	return t
+end
+
+function Ui.button(parent: Instance, text: string, colour: Color3): TextButton
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, 0, 0, 56) -- big enough for a thumb
+	b.BackgroundColor3 = colour
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.TextScaled = true
+	b.Font = Ui.FONT
+	b.Text = text
+	b.AutoButtonColor = true
+	Ui.corner(b)
+	local p = Instance.new("UIPadding")
+	p.PaddingTop = UDim.new(0, 8)
+	p.PaddingBottom = UDim.new(0, 8)
+	p.PaddingLeft = UDim.new(0, 6)
+	p.PaddingRight = UDim.new(0, 6)
+	p.Parent = b
+	b.Parent = parent
+	return b
+end
+
+-- A button on the left edge of the screen. Slot 0, 1, 2... stack downwards,
+-- above the thumbstick and well away from the jump and SHOO! buttons.
+function Ui.edgeButton(gui: ScreenGui, text: string, colour: Color3, slot: number): TextButton
+	local b = Ui.button(gui, text, colour)
+	b.AnchorPoint = Vector2.new(0, 0)
+	b.Position = UDim2.new(0, 10, 0.2, slot * 62)
+	b.Size = UDim2.new(0, 96, 0, 54)
+	return b
+end
+
+-- A centred pop-up panel with a scrolling list inside. Returns (panel, list).
+function Ui.panel(gui: ScreenGui, name: string, maxSize: Vector2): (Frame, ScrollingFrame)
+	local panel = Instance.new("Frame")
+	panel.Name = name
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.54)
+	panel.Size = UDim2.new(0.86, 0, 0.72, 0)
+	panel.BackgroundColor3 = Ui.CREAM
+	panel.Visible = false
+	panel.ZIndex = 5
+	panel.Parent = gui
+	Ui.corner(panel, 18)
+	local s = Instance.new("UIStroke")
+	s.Thickness = 3
+	s.Color = Ui.INK
+	s.Parent = panel
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = maxSize
+	limit.Parent = panel
+	Ui.pad(panel, 12)
+
+	local list = Instance.new("ScrollingFrame")
+	list.Size = UDim2.fromScale(1, 1)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new()
+	list.ScrollBarThickness = 6
+	list.Parent = panel
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+	return panel, list
+end
+
+return Ui
+]]></string>
+          </Properties>
+        </Item>
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="34">
+  <Item class="Workspace" referent="40">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

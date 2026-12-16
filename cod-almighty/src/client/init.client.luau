@@ -12,7 +12,19 @@ local player = Players.LocalPlayer
 local Hud = require(script.Hud)
 
 local hud = Hud.create(player:WaitForChild("PlayerGui") :: PlayerGui)
-require(script.TestMenu).start(hud.gui)
+-- Left-edge buttons: SHOP, SETTINGS, TEST. Opening one closes the others.
+local panels: { Frame } = {}
+local function closeOthers()
+	for _, p in panels do
+		p.Visible = false
+	end
+end
+table.insert(panels, require(script.Shop).start(hud.gui, closeOthers))
+table.insert(panels, require(script.Settings).start(hud.gui, closeOthers))
+table.insert(panels, require(script.TestMenu).start(hud.gui, closeOthers))
+require(script.Sounds).start()
+require(script.ChatTag).start()
+require(script.Celebrate).start(hud.gui)
 require(script.Dialogs).start(hud.gui)
 require(script.GullControls).start(hud.gui, hud.toast)
 task.spawn(require(script.Tutorial).start, hud.gui)

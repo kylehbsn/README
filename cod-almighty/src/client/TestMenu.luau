@@ -1,6 +1,6 @@
 --!strict
 -- Owner-only test menu (the server re-checks every tap).
--- A "TEST" button sits on the right edge, above the jump button.
+-- A "TEST" button sits on the left edge, under SHOP and SETTINGS.
 -- Buttons for features not built yet are left out.
 
 local LogService = game:GetService("LogService")
@@ -39,7 +39,7 @@ local function button(parent: Instance, text: string, colour: Color3, order: num
 	return b
 end
 
-function TestMenu.start(gui: ScreenGui)
+function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
 	local player = Players.LocalPlayer
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local action = remotes:WaitForChild("TestAction") :: RemoteEvent
@@ -64,9 +64,8 @@ function TestMenu.start(gui: ScreenGui)
 	local open = button(gui, "TEST", Color3.fromRGB(120, 90, 200), 0)
 	open.Name = "TestButton"
 	-- left edge, above the thumbstick, so it never covers SHOO! or jump
-	open.AnchorPoint = Vector2.new(0, 0.5)
-	open.Position = UDim2.new(0, 10, 0.4, 0)
-	open.Size = UDim2.new(0, 84, 0, 56)
+	open.Position = UDim2.new(0, 10, 0.2, 2 * 62)
+	open.Size = UDim2.new(0, 96, 0, 54)
 	open.Visible = false
 
 	local panel = Instance.new("Frame")
@@ -147,6 +146,11 @@ function TestMenu.start(gui: ScreenGui)
 	rushButton.Activated:Connect(function()
 		action:FireServer("rush")
 	end)
+	local pretendButton = button(list, "Pretend I own all passes", Color3.fromRGB(200, 160, 30), order)
+	order += 1
+	pretendButton.Activated:Connect(function()
+		action:FireServer("pretend")
+	end)
 	local errorsButton = button(list, "Show recent errors", Color3.fromRGB(225, 80, 70), order)
 	order += 1
 	local close = button(list, "Close", Color3.fromRGB(90, 90, 110), order)
@@ -187,7 +191,9 @@ function TestMenu.start(gui: ScreenGui)
 	end)
 
 	open.Activated:Connect(function()
-		panel.Visible = not panel.Visible
+		local show = not panel.Visible
+		closeOthers()
+		panel.Visible = show
 	end)
 	close.Activated:Connect(function()
 		panel.Visible = false
@@ -202,6 +208,7 @@ function TestMenu.start(gui: ScreenGui)
 	end
 	player:GetAttributeChangedSignal("Tester"):Connect(refresh)
 	refresh()
+	return panel
 end
 
 return TestMenu
