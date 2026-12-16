@@ -327,13 +327,14 @@ Config.IgnoredErrors = {
 	"SurfaceAppearance", -- avatar textures that fail to load on some devices
 }
 
--- Sounds and images: 0 means "not set yet", and the game stays silent / plain.
+-- Sounds: 0 means "not set yet" and that sound stays silent. These are
+-- original, made by tools/make_audio.py (files in art/audio).
 Config.Sounds = {
-	Purchase = 0,
-	CashCollect = 0,
-	Squawk = 0, -- seagull warning
-	Rush = 0, -- Friday Night Rush starting
-	Music = 0, -- background music (loops); must be music you own or that Roblox licenses
+	Purchase = 109022605500075,
+	CashCollect = 82021755048769,
+	Squawk = 133269765600623, -- seagull warning
+	Rush = 118937343624398, -- Friday Night Rush starting
+	Music = 120656786781087, -- background music (loops); must be music you own or that Roblox licenses
 }
 
 -- Colours (bright seaside palette), as { red, green, blue } from 0 to 255

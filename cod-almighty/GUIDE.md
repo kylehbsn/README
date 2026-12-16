@@ -74,7 +74,12 @@ Prices aren't written into the game. The shop reads them live from Roblox, so yo
 
 ---
 
-## 3. Sounds and pictures to add (optional)
+## 3. Sounds and pictures
+
+**Sounds are done.** There's an original tune ("Promenade Shuffle") and four sound effects. They were made from scratch by `tools/make_audio.py`, uploaded to your account on 16 Dec 2026 and are in the game. Roblox reviews new audio first, so they stay silent until that's approved.
+
+The steps below are only for replacing or adding sounds later.
+
 
 The game is silent until you add sounds. Anything left blank stays silent and causes no errors.
 
