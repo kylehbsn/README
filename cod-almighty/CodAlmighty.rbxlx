@@ -2867,28 +2867,40 @@ export type Hooks = {
 local Shop = {}
 
 local owned: { [Player]: { [string]: boolean } } = {}
-local pretend: { [Player]: boolean } = {} -- owner test: act as if every pass is owned
+-- Owner test: "on" acts as if every pass is owned, "off" as if none are.
+-- No entry means real ownership.
+local pretend: { [Player]: string } = {}
 local quotes: { [Player]: { [string]: { amount: number, at: number } } } = {}
 local hooks: Hooks? = nil
 
 function Shop.has(player: Player, key: string): boolean
-	if pretend[player] then
+	local mode = pretend[player]
+	if mode == "on" then
 		return true
+	elseif mode == "off" then
+		return false
 	end
+	return Shop.reallyOwns(player, key)
+end
+
+-- Ownership as Roblox says, ignoring the owner test switch.
+function Shop.reallyOwns(player: Player, key: string): boolean
 	local o = owned[player]
 	return o ~= nil and o[key] == true
 end
 
--- Test menu: pretend to own every pass (owner only, checked by TestMenu).
-function Shop.setPretend(player: Player, on: boolean)
-	pretend[player] = on or nil
+-- Test menu (owner only, checked by TestMenu): mode is "on", "off" or nil
+-- for real passes. Shown to the client as the PassTestMode attribute.
+function Shop.setPretend(player: Player, mode: string?)
+	pretend[player] = if mode == "on" or mode == "off" then mode else nil
+	player:SetAttribute("PassTestMode", pretend[player] or "real")
 	if hooks then
 		hooks.passChanged(player)
 	end
 end
 
-function Shop.isPretending(player: Player): boolean
-	return pretend[player] == true
+function Shop.pretendMode(player: Player): string?
+	return pretend[player]
 end
 
 local function checkPass(player: Player, pass: Config.PassDef): boolean
@@ -2937,7 +2949,7 @@ local function catalogue(player: Player): { any }
 			id = p.id,
 			name = p.name,
 			description = p.description,
-			owned = Shop.has(player, p.key) and not Shop.isPretending(player),
+			owned = Shop.reallyOwns(player, p.key),
 		})
 	end
 	for _, p in Config.Products do
@@ -3006,7 +3018,7 @@ function Shop.start(h: Hooks)
 		if pass then
 			if pass.id == 0 then
 				Remotes.Notify:FireClient(player, "info", pass.name .. " is coming soon!")
-			elseif not Shop.has(player, key) or Shop.isPretending(player) then
+			elseif not Shop.reallyOwns(player, key) then
 				MarketplaceService:PromptGamePassPurchase(player, pass.id)
 			end
 			return
@@ -3099,7 +3111,7 @@ export type Hooks = {
 	resetSave: (player: Player) -> boolean,
 	startRaid: (player: Player) -> boolean,
 	startRush: (player: Player) -> boolean,
-	togglePretend: (player: Player) -> boolean,
+	cyclePasses: (player: Player) -> string, -- returns the new mode
 }
 
 function TestMenu.isTester(player: Player): boolean
@@ -3155,12 +3167,12 @@ function TestMenu.start(hooks: Hooks)
 		elseif action == "rush" then
 			hooks.startRush(player)
 		elseif action == "pretend" then
-			local on = hooks.togglePretend(player)
-			Remotes.Notify:FireClient(
-				player,
-				"info",
-				if on then "TEST: pretending you own every pass." else "TEST: back to your real passes."
-			)
+			local mode = hooks.cyclePasses(player)
+			local text = if mode == "on"
+				then "TEST: every pass ON."
+				elseif mode == "off" then "TEST: every pass OFF (normal free play)."
+				else "TEST: back to your real passes."
+			Remotes.Notify:FireClient(player, "info", text)
 		elseif action == "errors" then
 			Remotes.TestErrors:FireClient(player, ErrorLog.recent())
 		end
@@ -3677,10 +3689,12 @@ function Tycoon.start()
 			Rush.start(Config.Rush.DurationSeconds, player.DisplayName .. " (test)")
 			return true
 		end,
-		togglePretend = function(player: Player): boolean
-			local on = not Shop.isPretending(player)
-			Shop.setPretend(player, on)
-			return on
+		cyclePasses = function(player: Player): string
+			-- real -> all on -> all off -> real
+			local now = Shop.pretendMode(player)
+			local nextMode = if now == nil then "on" elseif now == "on" then "off" else nil
+			Shop.setPretend(player, nextMode)
+			return nextMode or "real"
 		end,
 	})
 	Shop.start({
@@ -5764,8 +5778,19 @@ function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
 	rushButton.Activated:Connect(function()
 		action:FireServer("rush")
 	end)
-	local pretendButton = button(list, "Pretend I own all passes", Color3.fromRGB(200, 160, 30), order)
+	local pretendButton = button(list, "", Color3.fromRGB(200, 160, 30), order)
 	order += 1
+	local PASS_LABELS = {
+		real = "Passes: REAL (tap: all on)",
+		on = "Passes: ALL ON (tap: all off)",
+		off = "Passes: ALL OFF (tap: real)",
+	}
+	local function showPassMode()
+		local mode = player:GetAttribute("PassTestMode")
+		pretendButton.Text = PASS_LABELS[if type(mode) == "string" then mode else "real"] or PASS_LABELS.real
+	end
+	player:GetAttributeChangedSignal("PassTestMode"):Connect(showPassMode)
+	showPassMode()
 	pretendButton.Activated:Connect(function()
 		action:FireServer("pretend")
 	end)

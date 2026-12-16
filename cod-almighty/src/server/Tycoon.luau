@@ -501,10 +501,12 @@ function Tycoon.start()
 			Rush.start(Config.Rush.DurationSeconds, player.DisplayName .. " (test)")
 			return true
 		end,
-		togglePretend = function(player: Player): boolean
-			local on = not Shop.isPretending(player)
-			Shop.setPretend(player, on)
-			return on
+		cyclePasses = function(player: Player): string
+			-- real -> all on -> all off -> real
+			local now = Shop.pretendMode(player)
+			local nextMode = if now == nil then "on" elseif now == "on" then "off" else nil
+			Shop.setPretend(player, nextMode)
+			return nextMode or "real"
 		end,
 	})
 	Shop.start({

@@ -26,28 +26,40 @@ export type Hooks = {
 local Shop = {}
 
 local owned: { [Player]: { [string]: boolean } } = {}
-local pretend: { [Player]: boolean } = {} -- owner test: act as if every pass is owned
+-- Owner test: "on" acts as if every pass is owned, "off" as if none are.
+-- No entry means real ownership.
+local pretend: { [Player]: string } = {}
 local quotes: { [Player]: { [string]: { amount: number, at: number } } } = {}
 local hooks: Hooks? = nil
 
 function Shop.has(player: Player, key: string): boolean
-	if pretend[player] then
+	local mode = pretend[player]
+	if mode == "on" then
 		return true
+	elseif mode == "off" then
+		return false
 	end
+	return Shop.reallyOwns(player, key)
+end
+
+-- Ownership as Roblox says, ignoring the owner test switch.
+function Shop.reallyOwns(player: Player, key: string): boolean
 	local o = owned[player]
 	return o ~= nil and o[key] == true
 end
 
--- Test menu: pretend to own every pass (owner only, checked by TestMenu).
-function Shop.setPretend(player: Player, on: boolean)
-	pretend[player] = on or nil
+-- Test menu (owner only, checked by TestMenu): mode is "on", "off" or nil
+-- for real passes. Shown to the client as the PassTestMode attribute.
+function Shop.setPretend(player: Player, mode: string?)
+	pretend[player] = if mode == "on" or mode == "off" then mode else nil
+	player:SetAttribute("PassTestMode", pretend[player] or "real")
 	if hooks then
 		hooks.passChanged(player)
 	end
 end
 
-function Shop.isPretending(player: Player): boolean
-	return pretend[player] == true
+function Shop.pretendMode(player: Player): string?
+	return pretend[player]
 end
 
 local function checkPass(player: Player, pass: Config.PassDef): boolean
@@ -96,7 +108,7 @@ local function catalogue(player: Player): { any }
 			id = p.id,
 			name = p.name,
 			description = p.description,
-			owned = Shop.has(player, p.key) and not Shop.isPretending(player),
+			owned = Shop.reallyOwns(player, p.key),
 		})
 	end
 	for _, p in Config.Products do
@@ -165,7 +177,7 @@ function Shop.start(h: Hooks)
 		if pass then
 			if pass.id == 0 then
 				Remotes.Notify:FireClient(player, "info", pass.name .. " is coming soon!")
-			elseif not Shop.has(player, key) or Shop.isPretending(player) then
+			elseif not Shop.reallyOwns(player, key) then
 				MarketplaceService:PromptGamePassPurchase(player, pass.id)
 			end
 			return

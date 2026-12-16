@@ -19,7 +19,7 @@ Only the game's owner sees the purple **TEST** button on the left edge, under SH
 - **Reset my save**: tap twice to wipe your progress back to a rusty van
 - **Start a gull raid**: gulls head for your till after the warning
 - **Start a rush**: double cash for the whole server for 3 minutes (adds 3 minutes if one is running)
-- **Pretend I own all passes**: switches every pass's effect on (or back off) so you can test them before they exist. Tap again to turn it off
+- **Passes: REAL / ALL ON / ALL OFF**: each tap moves to the next. ALL OFF lets you play at normal free speed even though Roblox gives you, the creator, every pass. Resets when you rejoin
 
 ## How to play
 

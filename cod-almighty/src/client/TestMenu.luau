@@ -146,8 +146,19 @@ function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
 	rushButton.Activated:Connect(function()
 		action:FireServer("rush")
 	end)
-	local pretendButton = button(list, "Pretend I own all passes", Color3.fromRGB(200, 160, 30), order)
+	local pretendButton = button(list, "", Color3.fromRGB(200, 160, 30), order)
 	order += 1
+	local PASS_LABELS = {
+		real = "Passes: REAL (tap: all on)",
+		on = "Passes: ALL ON (tap: all off)",
+		off = "Passes: ALL OFF (tap: real)",
+	}
+	local function showPassMode()
+		local mode = player:GetAttribute("PassTestMode")
+		pretendButton.Text = PASS_LABELS[if type(mode) == "string" then mode else "real"] or PASS_LABELS.real
+	end
+	player:GetAttributeChangedSignal("PassTestMode"):Connect(showPassMode)
+	showPassMode()
 	pretendButton.Activated:Connect(function()
 		action:FireServer("pretend")
 	end)

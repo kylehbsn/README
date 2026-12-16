@@ -176,7 +176,7 @@ Use a friend added as an early tester.
 
 ### Every purchase
 
-Do this once the IDs are in. Your own purchases cost real Robux, so check the pass effects first with **TEST → Pretend I own all passes**.
+As the creator, Roblox gives you every pass for free, so they're always on for you. Use **TEST → Passes** to switch between REAL, ALL ON and ALL OFF. Products (rush and cash packs) do cost you real Robux, so a friend's purchase is the best test.
 
 - [ ] Each item shows its live price, or **Coming soon** if it has no ID yet.
 - [ ] 2x Cash doubles £/s at once, and still does after rejoining.
