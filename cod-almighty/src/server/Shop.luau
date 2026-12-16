@@ -178,12 +178,13 @@ function Shop.start(h: Hooks)
 			Remotes.Notify:FireClient(player, "info", product.name .. " is coming soon!")
 			return
 		end
+		local state = hooks and hooks.getState(player)
+		if not state then
+			-- we couldn't record the purchase safely, so don't take their Robux
+			Remotes.Notify:FireClient(player, "warn", "Your save isn't loaded, so the shop is off for now.")
+			return
+		end
 		if product.kind == "cash" then
-			local state = hooks and hooks.getState(player)
-			if not state then
-				Remotes.Notify:FireClient(player, "warn", "Your save isn't loaded, so packs are off for now.")
-				return
-			end
 			-- remember the amount they were shown, so that's what they get
 			quotes[player] = quotes[player] or {}
 			quotes[player][key] = { amount = Purchases.packAmount(state, product), at = os.clock() }

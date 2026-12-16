@@ -47,13 +47,15 @@ local function productId(key: string): number
 	return (Purchases.productByKey(key) :: Config.ProductDef).id
 end
 
-it("every paid item starts with ID 0 (Coming soon) and has a name", function()
-	for _, p in Config.Passes do
-		eq(p.id, 0, p.key)
-		ok(#p.name > 0)
-	end
-	for _, p in Config.Products do
-		eq(p.id, 0, p.key)
+it("every paid item has a name and a whole-number ID (0 = Coming soon)", function()
+	local seen: { [number]: boolean } = {}
+	for _, list in { Config.Passes :: { any }, Config.Products :: { any } } do
+		for _, p in list do
+			ok(#p.name > 0, p.key)
+			ok(type(p.id) == "number" and p.id >= 0 and p.id == math.floor(p.id), p.key .. " id")
+			ok(p.id == 0 or not seen[p.id], p.key .. " id used twice")
+			seen[p.id] = true
+		end
 	end
 	eq(#Config.Passes, 4)
 	eq(#Config.Products, 4)
@@ -86,6 +88,42 @@ it("the same receipt twice is confirmed but never granted twice", function()
 		eq(Purchases.handleReceipt(r, e), "granted")
 		eq(s.cash, cash, "no extra cash")
 		eq(#log.granted, 1)
+	end)
+end)
+
+it("the same receipt arriving while the first is still saving waits", function()
+	withIds(function()
+		local s = Economy.newState()
+		local r = { PurchaseId = "dup", PlayerId = 1, ProductId = productId("CashSmall") }
+		local inner = ""
+		local e, log = env(s, false) -- the first save will fail
+		local realSave = e.save
+		e.save = function(id)
+			-- Roblox sends the receipt again while we're still saving
+			inner = Purchases.handleReceipt(r, env(s, true))
+			return realSave(id)
+		end
+		eq(Purchases.handleReceipt(r, e), "notyet")
+		eq(inner, "notyet", "must not confirm a grant that isn't saved yet")
+		eq(s.cash, Config.Start.Cash)
+		eq(#log.granted, 0)
+		-- later it goes through once
+		eq(Purchases.handleReceipt(r, env(s, true)), "granted")
+		eq(s.cash, Config.Start.Cash + 120)
+	end)
+end)
+
+it("a save that errors counts as failed", function()
+	withIds(function()
+		local s = Economy.newState()
+		local e = env(s, true)
+		e.save = function(): boolean
+			error("DataStore exploded")
+		end
+		local r = { PurchaseId = "err", PlayerId = 1, ProductId = productId("CashSmall") }
+		eq(Purchases.handleReceipt(r, e), "notyet")
+		eq(s.cash, Config.Start.Cash)
+		eq(#s.receipts, 0)
 	end)
 end)
 

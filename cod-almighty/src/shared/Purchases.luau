@@ -13,6 +13,10 @@ local Economy = require("./Economy")
 
 local Purchases = {}
 
+-- Receipts being saved right now. If Roblox sends the same one again
+-- meanwhile, we say "not yet" rather than confirm a grant that might fail.
+local inFlight: { [string]: boolean } = {}
+
 function Purchases.passByKey(key: string): Config.PassDef?
 	for _, p in Config.Passes do
 		if p.key == key then
@@ -79,6 +83,9 @@ export type Env = {
 
 -- Returns "granted" (tell Roblox PurchaseGranted) or "notyet".
 function Purchases.handleReceipt(receipt: Receipt, env: Env): string
+	if inFlight[receipt.PurchaseId] then
+		return "notyet"
+	end
 	local state = env.getState(receipt.PlayerId)
 	if not state then
 		return "notyet"
@@ -103,7 +110,10 @@ function Purchases.handleReceipt(receipt: Receipt, env: Env): string
 		table.remove(state.receipts, 1)
 	end
 
-	if not env.save(receipt.PlayerId) then
+	inFlight[receipt.PurchaseId] = true
+	local ok, saved = pcall(env.save, receipt.PlayerId)
+	inFlight[receipt.PurchaseId] = nil
+	if not ok or not saved then
 		-- couldn't save: undo, and let Roblox ask again later
 		state.cash -= amount -- (earnings made while saving are kept)
 		local i = table.find(state.receipts, receipt.PurchaseId)

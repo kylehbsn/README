@@ -469,6 +469,7 @@ local function resetSave(player: Player): boolean
 	end
 	local fresh = Economy.newState()
 	fresh.settings = s.state.settings
+	fresh.receipts = s.state.receipts -- so a paid pack is never granted twice
 	s.state = fresh
 	s.plot:refresh(fresh)
 	publish(s)

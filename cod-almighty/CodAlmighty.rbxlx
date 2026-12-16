@@ -643,6 +643,10 @@ local Economy = require("./Economy")
 
 local Purchases = {}
 
+-- Receipts being saved right now. If Roblox sends the same one again
+-- meanwhile, we say "not yet" rather than confirm a grant that might fail.
+local inFlight: { [string]: boolean } = {}
+
 function Purchases.passByKey(key: string): Config.PassDef?
 	for _, p in Config.Passes do
 		if p.key == key then
@@ -709,6 +713,9 @@ export type Env = {
 
 -- Returns "granted" (tell Roblox PurchaseGranted) or "notyet".
 function Purchases.handleReceipt(receipt: Receipt, env: Env): string
+	if inFlight[receipt.PurchaseId] then
+		return "notyet"
+	end
 	local state = env.getState(receipt.PlayerId)
 	if not state then
 		return "notyet"
@@ -733,7 +740,10 @@ function Purchases.handleReceipt(receipt: Receipt, env: Env): string
 		table.remove(state.receipts, 1)
 	end
 
-	if not env.save(receipt.PlayerId) then
+	inFlight[receipt.PurchaseId] = true
+	local ok, saved = pcall(env.save, receipt.PlayerId)
+	inFlight[receipt.PurchaseId] = nil
+	if not ok or not saved then
 		-- couldn't save: undo, and let Roblox ask again later
 		state.cash -= amount -- (earnings made while saving are kept)
 		local i = table.find(state.receipts, receipt.PurchaseId)
@@ -3003,12 +3013,13 @@ function Shop.start(h: Hooks)
 			Remotes.Notify:FireClient(player, "info", product.name .. " is coming soon!")
 			return
 		end
+		local state = hooks and hooks.getState(player)
+		if not state then
+			-- we couldn't record the purchase safely, so don't take their Robux
+			Remotes.Notify:FireClient(player, "warn", "Your save isn't loaded, so the shop is off for now.")
+			return
+		end
 		if product.kind == "cash" then
-			local state = hooks and hooks.getState(player)
-			if not state then
-				Remotes.Notify:FireClient(player, "warn", "Your save isn't loaded, so packs are off for now.")
-				return
-			end
 			-- remember the amount they were shown, so that's what they get
 			quotes[player] = quotes[player] or {}
 			quotes[player][key] = { amount = Purchases.packAmount(state, product), at = os.clock() }
@@ -3628,6 +3639,7 @@ local function resetSave(player: Player): boolean
 	end
 	local fresh = Economy.newState()
 	fresh.settings = s.state.settings
+	fresh.receipts = s.state.receipts -- so a paid pack is never granted twice
 	s.state = fresh
 	s.plot:refresh(fresh)
 	publish(s)
