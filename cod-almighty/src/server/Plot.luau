@@ -26,6 +26,9 @@ export type Plot = typeof(setmetatable(
 		built: { [string]: Folder },
 		building: Folder?,
 		builtStage: string?,
+		extras: Folder?,
+		golden: boolean,
+		bodyguard: boolean,
 		slots: { BasePart },
 		slotLabels: { TextLabel },
 		tillPad: BasePart,
@@ -71,6 +74,8 @@ function Plot.new(index: number): Plot
 		built = {},
 		slots = {},
 		slotLabels = {},
+		golden = false,
+		bodyguard = false,
 	}, Plot) :: any
 
 	Build.part(model, {
@@ -242,6 +247,7 @@ function Plot.release(self: Plot)
 	end
 	self.tillLabel.Text = "Till: £0"
 	self.menuLabel.Text = "MENU\nChips"
+	self:setPasses(false, false)
 	self:setStage("Van")
 end
 
@@ -261,6 +267,60 @@ function Plot.setStage(self: Plot, stage: string)
 		return self:at(x, y, z)
 	end, stage)
 	self.builtStage = stage
+	self:buildExtras()
+end
+
+-- Paid-pass looks: Golden Chippy crown and glitter, and Big Ron the bodyguard.
+function Plot.buildExtras(self: Plot)
+	if self.extras then
+		self.extras:Destroy()
+		self.extras = nil
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "PassExtras"
+	local ctx = self:ctx()
+	local gold = Color3.fromRGB(255, 200, 40)
+	if self.golden then
+		local y = ctx.info.roofY
+		local base = Build.part(folder, {
+			Name = "CrownBand",
+			shape = "Cylinder",
+			Size = Vector3.new(1.4, 5, 5),
+			CFrame = self:at(-ctx.info.halfWidth + 3, y + 0.7, 2) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = gold,
+			Material = Enum.Material.Neon,
+		})
+		for i = 0, 4 do
+			local a = i / 5 * math.pi * 2
+			Build.part(folder, {
+				Name = "CrownPoint",
+				shape = "Ball",
+				Size = Vector3.new(0.9, 0.9, 0.9),
+				CFrame = self:at(-ctx.info.halfWidth + 3 + math.cos(a) * 2.2, y + 1.9, 2 + math.sin(a) * 2.2),
+				Color = Color3.fromRGB(255, 80, 120),
+				Material = Enum.Material.Neon,
+			})
+		end
+		local glitter = Instance.new("Sparkles")
+		glitter.SparkleColor = gold
+		glitter.Parent = base
+		self.ownerLabel.TextColor3 = Color3.fromRGB(170, 120, 0)
+	else
+		self.ownerLabel.TextColor3 = Color3.fromRGB(30, 90, 170)
+	end
+	if self.bodyguard then
+		UpgradeVisuals.person(folder, ctx, 20, 10.5, Color3.fromRGB(220, 40, 40), "Big Ron (Bodyguard)", 1.4)
+	end
+	folder.Parent = self.model
+	self.extras = folder
+end
+
+function Plot.setPasses(self: Plot, golden: boolean, bodyguard: boolean)
+	if self.golden ~= golden or self.bodyguard ~= bodyguard then
+		self.golden = golden
+		self.bodyguard = bodyguard
+		self:buildExtras()
+	end
 end
 
 function Plot.ctx(self: Plot): UpgradeVisuals.Ctx

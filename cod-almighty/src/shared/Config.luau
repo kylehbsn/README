@@ -164,10 +164,110 @@ Config.Leaderboard = {
 	Rows = 6,
 }
 
+-- Paid items ------------------------------------------------------------------
+-- Paste the IDs from the Creator Dashboard here. 0 = not made yet: the shop
+-- shows "Coming soon" and nothing breaks. Prices shown in the game always come
+-- live from Roblox; RobuxGuide is only a note of what to set.
+
+export type PassDef = { key: string, id: number, name: string, description: string, RobuxGuide: number }
+export type ProductDef = {
+	key: string,
+	id: number,
+	name: string,
+	description: string,
+	RobuxGuide: number,
+	kind: string, -- "rush" | "cash"
+	seconds: number?, -- cash packs: worth this many seconds of your earnings
+	minimum: number?, -- cash packs: never less than this
+}
+
+Config.Passes = {
+	{
+		key = "DoubleCash",
+		id = 0,
+		name = "2x Cash",
+		description = "Everything you earn is doubled. For good.",
+		RobuxGuide = 199,
+	},
+	{
+		key = "AutoCollect",
+		id = 0,
+		name = "Auto-collect",
+		description = "Your till empties into your bank by itself every few seconds.",
+		RobuxGuide = 149,
+	},
+	{
+		key = "GoldenChippy",
+		id = 0,
+		name = "Golden Chippy",
+		description = "A gold crown and glitter on your chippy, sparkles on you, and a gold chat tag.",
+		RobuxGuide = 249,
+	},
+	{
+		key = "Bodyguard",
+		id = 0,
+		name = "Seagull Bodyguard",
+		description = "Big Ron guards your till and sends every gull packing.",
+		RobuxGuide = 99,
+	},
+} :: { PassDef }
+
+Config.Products = {
+	{
+		key = "ServerRush",
+		id = 0,
+		name = "Server Rush",
+		description = "Start a Friday Night Rush for everyone now (or add 3 minutes to one).",
+		RobuxGuide = 49,
+		kind = "rush",
+	},
+	{
+		key = "CashSmall",
+		id = 0,
+		name = "Bag of Chips",
+		description = "Cash worth 2 minutes of your earnings.",
+		RobuxGuide = 25,
+		kind = "cash",
+		seconds = 120,
+		minimum = 100,
+	},
+	{
+		key = "CashMedium",
+		id = 0,
+		name = "Fish Supper",
+		description = "Cash worth 7 minutes of your earnings.",
+		RobuxGuide = 79,
+		kind = "cash",
+		seconds = 420,
+		minimum = 400,
+	},
+	{
+		key = "CashLarge",
+		id = 0,
+		name = "Family Feast",
+		description = "Cash worth 20 minutes of your earnings.",
+		RobuxGuide = 199,
+		kind = "cash",
+		seconds = 1200,
+		minimum = 1500,
+	},
+} :: { ProductDef }
+
+Config.PassEffects = {
+	DoubleCashMultiplier = 2,
+	AutoCollectSeconds = 5,
+	BodyguardShooSeconds = 2.5, -- Big Ron shoos each gull this fast
+}
+
+Config.Purchases = {
+	MaxReceipts = 100, -- remembered purchase ids, so nothing is granted twice
+	QuoteSeconds = 600, -- a shown pack amount is honoured for 10 minutes
+}
+
 -- Saving --------------------------------------------------------------------
 Config.Save = {
 	StoreName = "CodAlmighty_PlayerData_v1", -- changing this starts everyone afresh
-	DataVersion = 2, -- bump when the save layout changes, and add a migration
+	DataVersion = 3, -- bump when the save layout changes, and add a migration
 	AutosaveSeconds = 60,
 	LockExpirySeconds = 240, -- a crashed server's lock is ignored after this
 	LoadAttempts = 7, -- tries while another server still holds the lock
@@ -197,6 +297,7 @@ Config.Sounds = {
 	CashCollect = 0,
 	Squawk = 0, -- seagull warning
 	Rush = 0, -- Friday Night Rush starting
+	Music = 0, -- background music (loops); must be music you own or that Roblox licenses
 }
 
 -- Colours (bright seaside palette), as { red, green, blue } from 0 to 255

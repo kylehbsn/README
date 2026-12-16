@@ -9,6 +9,13 @@ local Remotes = {}
 local folder = Instance.new("Folder")
 folder.Name = "Remotes"
 
+local function func(name: string): RemoteFunction
+	local f = Instance.new("RemoteFunction")
+	f.Name = name
+	f.Parent = folder
+	return f
+end
+
 local function event(name: string): RemoteEvent
 	local e = Instance.new("RemoteEvent")
 	e.Name = name
@@ -47,6 +54,15 @@ Remotes.ClaimDaily = event("ClaimDaily")
 
 -- Client -> server: TutorialDone(). Only ever sets a "seen it" flag.
 Remotes.TutorialDone = event("TutorialDone")
+
+-- Client -> server: GetShop() returns what the shop shows (rate limited).
+Remotes.GetShop = func("GetShop")
+
+-- Client -> server: Buy(key). Checked, then Roblox shows its own prompt.
+Remotes.Buy = event("Buy")
+
+-- Client -> server: SetSetting(name, on). Only "music" or "sound", true/false.
+Remotes.SetSetting = event("SetSetting")
 
 folder.Parent = ReplicatedStorage
 

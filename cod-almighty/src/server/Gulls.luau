@@ -22,7 +22,7 @@ export type PlotLike = {
 export type Hooks = {
 	steal: (owner: Player) -> number, -- takes from the till, returns amount
 	shooed: (shooer: Player, owner: Player) -> (),
-	isProtected: (owner: Player) -> boolean, -- Seagull Bodyguard (milestone 4)
+	isProtected: (owner: Player) -> boolean, -- Seagull Bodyguard pass
 }
 
 type Gull = {
@@ -151,7 +151,7 @@ local function say(g: Gull, text: string, colour: Color3)
 	(g.tag.Parent :: BillboardGui).Enabled = true
 end
 
-local function runGull(g: Gull, plot: PlotLike, index: number, count: number)
+local function runGull(g: Gull, plot: PlotLike, index: number, count: number, guarded: boolean)
 	local r = Random.new()
 	local start = plot:at(r:NextNumber(-25, 25), 30, 75).Position
 	local centre = plot:at(15, 9, 9).Position
@@ -168,13 +168,19 @@ local function runGull(g: Gull, plot: PlotLike, index: number, count: number)
 	if g.state == "incoming" then
 		g.state = "circling"
 	end
-	local deadline = os.clock() + Config.Gulls.CircleSeconds
+	local wait = if guarded then Config.PassEffects.BodyguardShooSeconds else Config.Gulls.CircleSeconds
+	local deadline = os.clock() + wait
 	while g.state == "circling" and os.clock() < deadline do
 		angle += 0.9
 		flyTo(g, circlePoint(angle), 0.6)
 	end
 	local away = plot:at(r:NextNumber(-30, 30), 40, 90).Position
-	if g.state == "circling" then
+	if g.state == "circling" and guarded then
+		-- Big Ron sees it off: no theft (and no bonus)
+		g.state = "leaving"
+		say(g, "Big Ron: NOT TODAY!", Color3.fromRGB(255, 120, 120))
+		flyTo(g, away, 1.6)
+	elseif g.state == "circling" then
 		-- nobody shooed it: dive for the till
 		g.state = "leaving"
 		flyTo(g, plot:at(15, 5.5, 8).Position, 0.6)
@@ -201,9 +207,10 @@ end
 -- Start a raid on this player's plot (after a warning).
 function Gulls.raid(owner: Player, plot: PlotLike, stage: string)
 	local h = hooks
-	if not h or h.isProtected(owner) then
+	if not h then
 		return
 	end
+	local guarded = h.isProtected(owner)
 	local count = Config.Gulls.CountByStage[stage] or 2
 	count = math.min(count, Config.Gulls.MaxActive - activeCount)
 	if count <= 0 then
@@ -211,22 +218,6 @@ function Gulls.raid(owner: Player, plot: PlotLike, stage: string)
 	end
 	local plotPos = plot:at(0, 0, 0).Position
 	Remotes.GullWarning:FireAllClients(owner.UserId, owner.DisplayName, plotPos)
-	if Config.Sounds.Squawk ~= 0 then
-		local s = Instance.new("Sound")
-		s.SoundId = "rbxassetid://" .. Config.Sounds.Squawk
-		s.Volume = 0.8
-		local holder = Instance.new("Part")
-		holder.Anchored = true
-		holder.CanCollide = false
-		holder.Transparency = 1
-		holder.CFrame = plot:at(15, 6, 9)
-		holder.Parent = folder
-		s.Parent = holder
-		s:Play()
-		task.delay(6, function()
-			holder:Destroy()
-		end)
-	end
 	task.delay(Config.Gulls.WarningSeconds, function()
 		if not owner.Parent then
 			return
@@ -240,7 +231,7 @@ function Gulls.raid(owner: Player, plot: PlotLike, stage: string)
 			g.model:SetAttribute("OwnerUserId", owner.UserId)
 			active[g.id] = g
 			activeCount += 1
-			task.spawn(runGull, g, plot, i, count)
+			task.spawn(runGull, g, plot, i, count, guarded)
 		end
 	end)
 end

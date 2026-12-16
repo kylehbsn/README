@@ -65,6 +65,7 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 		},
 		settings = { music = state.settings.music, sound = state.settings.sound },
 		daily = { lastDay = state.daily.lastDay, streak = state.daily.streak },
+		receipts = table.clone(state.receipts),
 	}
 end
 
@@ -107,6 +108,13 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 		then math.floor(daily.lastDay)
 		else -1
 	state.daily.streak = math.floor(num(daily.streak, 0))
+	if type(data.receipts) == "table" then
+		for _, id in data.receipts do
+			if type(id) == "string" then
+				table.insert(state.receipts, id)
+			end
+		end
+	end
 	local settings: { [string]: any } = if type(data.settings) == "table" then data.settings :: any else {}
 	state.settings.music = bool(settings.music, true)
 	state.settings.sound = bool(settings.sound, true)
@@ -125,6 +133,11 @@ function SaveLogic.migrate(record: { [string]: any }): { [string]: any }
 		data.stats.tutorialDone = true
 		data.stats.gullsShooed = 0
 		record.version = 2
+	end
+	if record.version < 3 then
+		-- v3 remembers developer product receipts
+		data.receipts = {}
+		record.version = 3
 	end
 	record.version = Config.Save.DataVersion
 	return record

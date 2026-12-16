@@ -18,6 +18,7 @@ local RateLimit = require(script.Parent.RateLimit)
 local Rush = require(script.Parent.Rush)
 local Gulls = require(script.Parent.Gulls)
 local Leaderboard = require(script.Parent.Leaderboard)
+local Shop = require(script.Parent.Shop)
 
 type Session = {
 	player: Player,
@@ -29,6 +30,7 @@ type Session = {
 	branchOffered: boolean,
 	nextRaidAt: number,
 	dailyOffer: { today: number, amount: number }?,
+	lastAutoCollect: number,
 	connections: { RBXScriptConnection },
 }
 
@@ -49,11 +51,20 @@ local function notify(player: Player, kind: string, text: string)
 	Remotes.Notify:FireClient(player, kind, text)
 end
 
+-- Everything that multiplies this player's cooking right now.
+local function boostFor(player: Player): number
+	local b = Rush.multiplier()
+	if Shop.has(player, "DoubleCash") then
+		b *= Config.PassEffects.DoubleCashMultiplier
+	end
+	return b
+end
+
 local function publish(s: Session)
 	local p = s.player
 	p:SetAttribute("Cash", math.floor(s.state.cash))
 	p:SetAttribute("Till", math.floor(s.state.till))
-	p:SetAttribute("Income", Economy.incomePerSecond(s.state, Rush.multiplier()))
+	p:SetAttribute("Income", Economy.incomePerSecond(s.state, boostFor(p)))
 	p:SetAttribute("Stage", Economy.currentStage(s.state))
 	p:SetAttribute("Branches", s.state.branches)
 	p:SetAttribute("TotalEarned", math.floor(s.state.totalEarned))
@@ -174,6 +185,41 @@ local function placeCharacter(plot: Plot.Plot, character: Model)
 	end)
 end
 
+-- Turn pass looks and effects on/off. Called on join and when a pass changes.
+local sparkleName = "GoldenChippySparkles"
+local function applyCharacterLook(player: Player, character: Model?)
+	if not character then
+		return
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local existing = root:FindFirstChild(sparkleName)
+	local golden = Shop.has(player, "GoldenChippy")
+	if golden and not existing then
+		local sp = Instance.new("Sparkles")
+		sp.Name = sparkleName
+		sp.SparkleColor = Color3.fromRGB(255, 205, 60)
+		sp.Parent = root
+	elseif not golden and existing then
+		existing:Destroy()
+	end
+end
+
+local function applyPasses(player: Player)
+	player:SetAttribute("GoldenChippy", Shop.has(player, "GoldenChippy"))
+	player:SetAttribute("DoubleCash", Shop.has(player, "DoubleCash"))
+	player:SetAttribute("AutoCollect", Shop.has(player, "AutoCollect"))
+	player:SetAttribute("Bodyguard", Shop.has(player, "Bodyguard"))
+	applyCharacterLook(player, player.Character)
+	local s = sessions[player]
+	if s then
+		s.plot:setPasses(Shop.has(player, "GoldenChippy"), Shop.has(player, "Bodyguard"))
+		publish(s)
+	end
+end
+
 local function onPlayerAdded(player: Player)
 	notify(player, "info", "Opening your chippy...")
 	local loaded, reason = Saves.load(player)
@@ -204,6 +250,7 @@ local function onPlayerAdded(player: Player)
 		branchOffered = false,
 		nextRaidAt = os.clock() + nextRaidDelay(),
 		dailyOffer = nil,
+		lastAutoCollect = os.clock(),
 		connections = {},
 	}
 	sessions[player] = s
@@ -237,6 +284,7 @@ local function onPlayerAdded(player: Player)
 		s.connections,
 		player.CharacterAdded:Connect(function(character)
 			placeCharacter(plot, character)
+			task.delay(1, applyCharacterLook, player, character)
 		end)
 	)
 	if player.Character then
@@ -244,6 +292,9 @@ local function onPlayerAdded(player: Player)
 	end
 
 	plot:refresh(state)
+	applyPasses(player)
+	player:SetAttribute("Setting_music", state.settings.music)
+	player:SetAttribute("Setting_sound", state.settings.sound)
 	publish(s)
 	if state.stats.upgradesBought == 0 and state.branches == 0 then
 		notify(player, "info", "Welcome to Cod Almighty! Step on the green button to buy your first fryer.")
@@ -270,9 +321,8 @@ end
 
 local function tick(dt: number)
 	local now = os.clock()
-	local boost = Rush.multiplier()
 	for _, s in sessions do
-		Economy.cook(s.state, dt, boost)
+		Economy.cook(s.state, dt, boostFor(s.player))
 		if now >= s.nextRaidAt then
 			s.nextRaidAt = now + nextRaidDelay()
 			if s.state.stats.playSeconds >= Config.Gulls.NewPlayerGraceSeconds then
@@ -286,6 +336,15 @@ local function tick(dt: number)
 		end
 		if s.state.till > 0 and s.plot:isStandingOnTill(s.player) then
 			onTill(s.player)
+		elseif
+			s.state.till > 0
+			and Shop.has(s.player, "AutoCollect")
+			and now - s.lastAutoCollect >= Config.PassEffects.AutoCollectSeconds
+		then
+			s.lastAutoCollect = now
+			if Economy.collectTill(s.state) > 0 then
+				s.plot:refreshButtons(s.state)
+			end
 		end
 		s.plot:refreshButtons(s.state)
 		s.plot:refreshTill(s.state)
@@ -362,6 +421,34 @@ local function onTutorialDone(player: Player)
 	end
 end
 
+-- A developer product was paid for and saved.
+local function grantedProduct(player: Player, product: Config.ProductDef, amount: number)
+	local s = sessions[player]
+	if product.kind == "rush" then
+		Rush.start(Config.Rush.PurchaseAddSeconds, player.DisplayName)
+	elseif s then
+		s.plot:refreshButtons(s.state)
+		publish(s)
+		notify(player, "buy", "Thank you! +" .. Economy.formatCash(amount) .. " added to your bank.")
+	end
+end
+
+local settingLimit = RateLimit.new(10, 10)
+local function onSetSetting(player: Player, name: unknown, value: unknown)
+	local s = sessions[player]
+	if not s or not settingLimit(player) or type(value) ~= "boolean" then
+		return
+	end
+	if name == "music" then
+		s.state.settings.music = value
+	elseif name == "sound" then
+		s.state.settings.sound = value
+	else
+		return
+	end
+	player:SetAttribute("Setting_" .. (name :: string), value)
+end
+
 -- Test menu: add cash straight to the bank.
 local function giveCash(player: Player, amount: number): boolean
 	local s = sessions[player]
@@ -413,12 +500,29 @@ function Tycoon.start()
 			Rush.start(Config.Rush.DurationSeconds, player.DisplayName .. " (test)")
 			return true
 		end,
+		togglePretend = function(player: Player): boolean
+			local on = not Shop.isPretending(player)
+			Shop.setPretend(player, on)
+			return on
+		end,
+	})
+	Shop.start({
+		getState = function(player: Player): Economy.State?
+			local s = sessions[player]
+			-- only when this visit is actually being saved
+			return if s and Saves.isSaving(player) then s.state else nil
+		end,
+		save = function(player: Player): boolean
+			return Saves.save(player, false)
+		end,
+		passChanged = applyPasses,
+		grantedProduct = grantedProduct,
 	})
 	Gulls.start({
 		steal = gullSteal,
 		shooed = gullShooed,
-		isProtected = function()
-			return false -- Seagull Bodyguard pass comes in milestone 4
+		isProtected = function(owner: Player): boolean
+			return Shop.has(owner, "Bodyguard")
 		end,
 	})
 	Rush.startSchedule()
@@ -434,6 +538,7 @@ function Tycoon.start()
 	Remotes.OpenBranch.OnServerEvent:Connect(onOpenBranch)
 	Remotes.ClaimDaily.OnServerEvent:Connect(onClaimDaily)
 	Remotes.TutorialDone.OnServerEvent:Connect(onTutorialDone)
+	Remotes.SetSetting.OnServerEvent:Connect(onSetSetting)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, p in Players:GetPlayers() do

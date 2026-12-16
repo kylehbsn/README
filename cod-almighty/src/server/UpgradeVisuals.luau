@@ -476,6 +476,9 @@ local builders: { [string]: Builder } = {
 
 local UpgradeVisuals = {}
 
+UpgradeVisuals.person = person
+UpgradeVisuals.fish = fish
+
 -- True if an upgrade has its own look (otherwise it gets a labelled crate).
 function UpgradeVisuals.has(id: string): boolean
 	return builders[id] ~= nil

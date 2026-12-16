@@ -14,6 +14,7 @@ export type State = {
 	stats: Stats,
 	settings: Settings,
 	daily: Daily,
+	receipts: { string }, -- recent developer product PurchaseIds (newest last)
 }
 
 export type Daily = {
@@ -57,6 +58,7 @@ function Economy.newState(): State
 		stats = { upgradesBought = 0, playSeconds = 0, joins = 0, gullsShooed = 0, tutorialDone = false },
 		settings = { music = true, sound = true },
 		daily = { lastDay = -1, streak = 0 },
+		receipts = {},
 	}
 end
 

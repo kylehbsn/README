@@ -17,6 +17,7 @@ export type Hooks = {
 	resetSave: (player: Player) -> boolean,
 	startRaid: (player: Player) -> boolean,
 	startRush: (player: Player) -> boolean,
+	togglePretend: (player: Player) -> boolean,
 }
 
 function TestMenu.isTester(player: Player): boolean
@@ -71,6 +72,13 @@ function TestMenu.start(hooks: Hooks)
 			end
 		elseif action == "rush" then
 			hooks.startRush(player)
+		elseif action == "pretend" then
+			local on = hooks.togglePretend(player)
+			Remotes.Notify:FireClient(
+				player,
+				"info",
+				if on then "TEST: pretending you own every pass." else "TEST: back to your real passes."
+			)
 		elseif action == "errors" then
 			Remotes.TestErrors:FireClient(player, ErrorLog.recent())
 		end

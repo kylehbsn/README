@@ -214,6 +214,7 @@ it("upgrades a version 1 save: keeps progress, adds daily, skips the tutorial", 
 	eq(st.stats.joins, 4)
 	eq(st.stats.tutorialDone, true)
 	eq(st.daily.lastDay, -1)
+	eq(#st.receipts, 0)
 	eq(store.data.p1.version, Config.Save.DataVersion)
 end)
 
