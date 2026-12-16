@@ -88,8 +88,10 @@ local function onTill(player: Player)
 end
 
 local function placeCharacter(plot: Plot.Plot, character: Model)
-	task.defer(function()
-		if character.Parent then
+	task.spawn(function()
+		local root = character:WaitForChild("HumanoidRootPart", 10)
+		if root and character.Parent then
+			task.wait() -- let Roblox finish its own spawn placement first
 			character:PivotTo(plot:spawnCFrame())
 		end
 	end)
@@ -175,6 +177,9 @@ local function tick(dt: number)
 		if now - s.lastPay > Config.Economy.MaxUnpaidSeconds then
 			Economy.customerPays(s.state)
 			s.lastPay = now
+		end
+		if s.state.till > 0 and s.plot:isStandingOnTill(s.player) then
+			onTill(s.player)
 		end
 		s.plot:refreshButtons(s.state)
 		s.plot:refreshTill(s.state)

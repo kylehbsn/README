@@ -24,7 +24,7 @@ Config.Economy = {
 -- Customers (all visual: money is worked out by the server economy) --------
 Config.Customers = {
 	MaxPerPlot = 4, -- cap so cheap phones stay smooth
-	SpawnInterval = { Van = 3.5, Kiosk = 2.5, Shop = 1.8 },
+	SpawnInterval = { Van = 3.5, Kiosk = 2.5, Shop = 1.8 } :: { [string]: number },
 	WalkSpeed = 10, -- studs per second
 	ServeSeconds = 1.2,
 }
@@ -112,7 +112,7 @@ Config.Upgrades = {
 } :: { Upgrade }
 
 -- Milestone switch: only stages listed here get buttons in this build.
-Config.EnabledStages = { Van = true }
+Config.EnabledStages = { Van = true } :: { [string]: boolean }
 
 -- Sounds and images: 0 means "not set yet", and the game stays silent / plain.
 Config.Sounds = {

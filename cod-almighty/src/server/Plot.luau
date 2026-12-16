@@ -210,7 +210,8 @@ function Plot.new(index: number): Plot
 			CanTouch = false,
 		})
 		local label = Build.billboard(slot, "", 4.5, 9, 3)
-		label.Parent.Enabled = false
+		local labelGui = label.Parent :: BillboardGui
+		labelGui.Enabled = false
 		self.slots[i] = slot
 		self.slotLabels[i] = label
 		slot.Touched:Connect(function(hit)
@@ -259,6 +260,19 @@ function Plot.new(index: number): Plot
 
 	model.Parent = workspace
 	return self
+end
+
+-- True if the player's character is standing on the till pad. Used so that
+-- standing still on the pad keeps collecting (Touched only fires once).
+function Plot.isStandingOnTill(self: Plot, player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return false
+	end
+	local offset = self.tillPad.CFrame:PointToObjectSpace(root.Position)
+	local half = self.tillPad.Size / 2
+	return math.abs(offset.X) <= half.X + 1 and math.abs(offset.Z) <= half.Z + 1 and offset.Y < 6
 end
 
 -- Where the owner appears when they spawn.

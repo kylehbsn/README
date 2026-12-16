@@ -60,7 +60,7 @@ Config.Economy = {
 -- Customers (all visual: money is worked out by the server economy) --------
 Config.Customers = {
 	MaxPerPlot = 4, -- cap so cheap phones stay smooth
-	SpawnInterval = { Van = 3.5, Kiosk = 2.5, Shop = 1.8 },
+	SpawnInterval = { Van = 3.5, Kiosk = 2.5, Shop = 1.8 } :: { [string]: number },
 	WalkSpeed = 10, -- studs per second
 	ServeSeconds = 1.2,
 }
@@ -148,7 +148,7 @@ Config.Upgrades = {
 } :: { Upgrade }
 
 -- Milestone switch: only stages listed here get buttons in this build.
-Config.EnabledStages = { Van = true }
+Config.EnabledStages = { Van = true } :: { [string]: boolean }
 
 -- Sounds and images: 0 means "not set yet", and the game stays silent / plain.
 Config.Sounds = {
@@ -907,7 +907,8 @@ function Plot.new(index: number): Plot
 			CanTouch = false,
 		})
 		local label = Build.billboard(slot, "", 4.5, 9, 3)
-		label.Parent.Enabled = false
+		local labelGui = label.Parent :: BillboardGui
+		labelGui.Enabled = false
 		self.slots[i] = slot
 		self.slotLabels[i] = label
 		slot.Touched:Connect(function(hit)
@@ -956,6 +957,19 @@ function Plot.new(index: number): Plot
 
 	model.Parent = workspace
 	return self
+end
+
+-- True if the player's character is standing on the till pad. Used so that
+-- standing still on the pad keeps collecting (Touched only fires once).
+function Plot.isStandingOnTill(self: Plot, player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return false
+	end
+	local offset = self.tillPad.CFrame:PointToObjectSpace(root.Position)
+	local half = self.tillPad.Size / 2
+	return math.abs(offset.X) <= half.X + 1 and math.abs(offset.Z) <= half.Z + 1 and offset.Y < 6
 end
 
 -- Where the owner appears when they spawn.
@@ -1167,8 +1181,10 @@ local function onTill(player: Player)
 end
 
 local function placeCharacter(plot: Plot.Plot, character: Model)
-	task.defer(function()
-		if character.Parent then
+	task.spawn(function()
+		local root = character:WaitForChild("HumanoidRootPart", 10)
+		if root and character.Parent then
+			task.wait() -- let Roblox finish its own spawn placement first
 			character:PivotTo(plot:spawnCFrame())
 		end
 	end)
@@ -1255,6 +1271,9 @@ local function tick(dt: number)
 			Economy.customerPays(s.state)
 			s.lastPay = now
 		end
+		if s.state.till > 0 and s.plot:isStandingOnTill(s.player) then
+			onTill(s.player)
+		end
 		s.plot:refreshButtons(s.state)
 		s.plot:refreshTill(s.state)
 		publish(s)
@@ -1301,12 +1320,13 @@ return Tycoon
 
 local Build = require(script.Parent.Build)
 
-type Builder = (folder: Instance, at: (x: number, y: number, z: number) -> CFrame) -> ()
+type At = (x: number, y: number, z: number) -> CFrame
+type Builder = (folder: Instance, at: At) -> ()
 
 local STEEL = Color3.fromRGB(190, 195, 205)
 local OIL = Color3.fromRGB(255, 200, 60)
 
-local function fryer(folder: Instance, at, x: number, z: number, colour: Color3, sparkly: boolean)
+local function fryer(folder: Instance, at: At, x: number, z: number, colour: Color3, sparkly: boolean)
 	Build.part(folder, { Name = "FryerBody", Size = Vector3.new(4, 3.5, 3), CFrame = at(x, 1.75, z), Color = colour })
 	Build.part(folder, {
 		Name = "Oil",
@@ -1333,7 +1353,7 @@ local function fryer(folder: Instance, at, x: number, z: number, colour: Color3,
 	end
 end
 
-local function person(folder: Instance, at, x: number, z: number, shirt: Color3, name: string)
+local function person(folder: Instance, at: At, x: number, z: number, shirt: Color3, name: string)
 	Build.part(folder, { Name = "Legs", Size = Vector3.new(2, 2, 1), CFrame = at(x, 1, z), Color = Color3.fromRGB(50, 60, 90) })
 	Build.part(folder, { Name = "Body", Size = Vector3.new(2.4, 2.2, 1.2), CFrame = at(x, 3.1, z), Color = shirt })
 	Build.part(folder, {
@@ -1359,7 +1379,7 @@ local function person(folder: Instance, at, x: number, z: number, shirt: Color3,
 	tag.TextColor3 = Color3.fromRGB(255, 240, 200)
 end
 
-local function fish(folder: Instance, at, x: number, y: number, z: number, scale: number, colour: Color3)
+local function fish(folder: Instance, at: At, x: number, y: number, z: number, scale: number, colour: Color3)
 	Build.part(folder, {
 		Name = "FishBody",
 		shape = "Ball",
@@ -1933,17 +1953,20 @@ function Hud.create(playerGui: PlayerGui): Hud
 	local order = 0
 	local function toast(message: string, colour: Color3)
 		-- keep at most 3 on screen
-		local live = {}
+		local live: { TextLabel } = {}
 		for _, c in toasts:GetChildren() do
 			if c:IsA("TextLabel") then
 				table.insert(live, c)
 			end
 		end
-		table.sort(live, function(a, b)
+		table.sort(live, function(a: TextLabel, b: TextLabel)
 			return a.LayoutOrder < b.LayoutOrder
 		end)
 		while #live >= 3 do
-			table.remove(live, 1):Destroy()
+			local oldest = table.remove(live, 1)
+			if oldest then
+				oldest:Destroy()
+			end
 		end
 		order += 1
 		local t = text(toasts, "Toast", UDim2.new(1, 0, 0, 40), UDim2.new(), Color3.new(1, 1, 1))

@@ -5,12 +5,13 @@
 
 local Build = require(script.Parent.Build)
 
-type Builder = (folder: Instance, at: (x: number, y: number, z: number) -> CFrame) -> ()
+type At = (x: number, y: number, z: number) -> CFrame
+type Builder = (folder: Instance, at: At) -> ()
 
 local STEEL = Color3.fromRGB(190, 195, 205)
 local OIL = Color3.fromRGB(255, 200, 60)
 
-local function fryer(folder: Instance, at, x: number, z: number, colour: Color3, sparkly: boolean)
+local function fryer(folder: Instance, at: At, x: number, z: number, colour: Color3, sparkly: boolean)
 	Build.part(folder, { Name = "FryerBody", Size = Vector3.new(4, 3.5, 3), CFrame = at(x, 1.75, z), Color = colour })
 	Build.part(folder, {
 		Name = "Oil",
@@ -37,7 +38,7 @@ local function fryer(folder: Instance, at, x: number, z: number, colour: Color3,
 	end
 end
 
-local function person(folder: Instance, at, x: number, z: number, shirt: Color3, name: string)
+local function person(folder: Instance, at: At, x: number, z: number, shirt: Color3, name: string)
 	Build.part(folder, { Name = "Legs", Size = Vector3.new(2, 2, 1), CFrame = at(x, 1, z), Color = Color3.fromRGB(50, 60, 90) })
 	Build.part(folder, { Name = "Body", Size = Vector3.new(2.4, 2.2, 1.2), CFrame = at(x, 3.1, z), Color = shirt })
 	Build.part(folder, {
@@ -63,7 +64,7 @@ local function person(folder: Instance, at, x: number, z: number, shirt: Color3,
 	tag.TextColor3 = Color3.fromRGB(255, 240, 200)
 end
 
-local function fish(folder: Instance, at, x: number, y: number, z: number, scale: number, colour: Color3)
+local function fish(folder: Instance, at: At, x: number, y: number, z: number, scale: number, colour: Color3)
 	Build.part(folder, {
 		Name = "FishBody",
 		shape = "Ball",

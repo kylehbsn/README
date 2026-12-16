@@ -102,17 +102,20 @@ function Hud.create(playerGui: PlayerGui): Hud
 	local order = 0
 	local function toast(message: string, colour: Color3)
 		-- keep at most 3 on screen
-		local live = {}
+		local live: { TextLabel } = {}
 		for _, c in toasts:GetChildren() do
 			if c:IsA("TextLabel") then
 				table.insert(live, c)
 			end
 		end
-		table.sort(live, function(a, b)
+		table.sort(live, function(a: TextLabel, b: TextLabel)
 			return a.LayoutOrder < b.LayoutOrder
 		end)
 		while #live >= 3 do
-			table.remove(live, 1):Destroy()
+			local oldest = table.remove(live, 1)
+			if oldest then
+				oldest:Destroy()
+			end
 		end
 		order += 1
 		local t = text(toasts, "Toast", UDim2.new(1, 0, 0, 40), UDim2.new(), Color3.new(1, 1, 1))
