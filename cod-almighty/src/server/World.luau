@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
+local Scenery = require(script.Parent.Scenery)
 
 local World = {}
 
@@ -136,16 +137,9 @@ function World.build(): Folder
 			Color = Build.rgb(Config.Colours.Promenade),
 		})
 	end
-	-- Sea
-	Build.part(folder, {
-		Name = "Sea",
-		Size = Vector3.new(length + 400, 2, 300),
-		CFrame = CFrame.new(0, -3.5, 216),
-		Color = Build.rgb(Config.Colours.Sea),
-		Material = Enum.Material.Glass,
-		Transparency = 0.15,
-		CanCollide = false,
-	})
+	-- Sea (terrain water with gentle waves) and the sunny-day look
+	Scenery.lighting()
+	Scenery.sea(length, 66)
 	-- Invisible wall so nobody wanders into the sea
 	Build.part(folder, {
 		Name = "SeaWall",
@@ -192,6 +186,8 @@ function World.build(): Folder
 		end
 		prev = top
 	end
+
+	Scenery.props(folder, length)
 
 	-- Spawn on the promenade
 	local spawn = Instance.new("SpawnLocation")
