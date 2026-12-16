@@ -114,6 +114,16 @@ Config.Upgrades = {
 -- Milestone switch: only stages listed here get buttons in this build.
 Config.EnabledStages = { Van = true } :: { [string]: boolean }
 
+-- Owner-only test menu. The server checks every request.
+-- The game's owner always gets it; add other tester UserIds here.
+Config.TestMenu = {
+	Enabled = true,
+	ExtraUserIds = {} :: { number },
+	CashAmounts = { 1000, 100000 },
+	MaxErrors = 30, -- how many recent errors to keep
+	RequestsPerMinute = 30,
+}
+
 -- Sounds and images: 0 means "not set yet", and the game stays silent / plain.
 Config.Sounds = {
 	Purchase = 0,

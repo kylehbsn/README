@@ -11,6 +11,8 @@ local World = require(script.Parent.World)
 local Plot = require(script.Parent.Plot)
 local Customers = require(script.Parent.Customers)
 local Remotes = require(script.Parent.Remotes)
+local TestMenu = require(script.Parent.TestMenu)
+local ErrorLog = require(script.Parent.ErrorLog)
 
 type Session = {
 	player: Player,
@@ -187,7 +189,21 @@ local function tick(dt: number)
 	end
 end
 
+-- Test menu: add cash straight to the bank.
+local function giveCash(player: Player, amount: number): boolean
+	local s = sessions[player]
+	if not s then
+		return false
+	end
+	s.state.cash += amount
+	s.plot:refreshButtons(s.state)
+	publish(s)
+	return true
+end
+
 function Tycoon.start()
+	ErrorLog.start()
+	TestMenu.start({ giveCash = giveCash })
 	World.build()
 	for i = 1, Config.MaxPlayers do
 		local plot = Plot.new(i)

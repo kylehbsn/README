@@ -1,7 +1,6 @@
 --!strict
 -- RemoteEvents live in ReplicatedStorage.Remotes. The server creates them.
--- Milestone 1 only sends messages server -> client; the client never asks
--- the server for anything yet, so there is nothing to cheat with.
+-- Anything the client sends is checked on the server before it does anything.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,6 +19,12 @@ end
 -- Notify:FireClient(player, kind, text)
 --   kind: "buy" | "cash" | "info" | "warn"
 Remotes.Notify = event("Notify")
+
+-- Client -> server: TestAction(action, arg). Owner only, checked in TestMenu.
+Remotes.TestAction = event("TestAction")
+
+-- Server -> client: TestErrors(lines) for the test menu.
+Remotes.TestErrors = event("TestErrors")
 
 folder.Parent = ReplicatedStorage
 

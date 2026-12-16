@@ -36,3 +36,5 @@ globals:
     any: true
   task:
     any: true
+  DateTime:
+    any: true

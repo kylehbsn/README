@@ -150,6 +150,16 @@ Config.Upgrades = {
 -- Milestone switch: only stages listed here get buttons in this build.
 Config.EnabledStages = { Van = true } :: { [string]: boolean }
 
+-- Owner-only test menu. The server checks every request.
+-- The game's owner always gets it; add other tester UserIds here.
+Config.TestMenu = {
+	Enabled = true,
+	ExtraUserIds = {} :: { number },
+	CashAmounts = { 1000, 100000 },
+	MaxErrors = 30, -- how many recent errors to keep
+	RequestsPerMinute = 30,
+}
+
 -- Sounds and images: 0 means "not set yet", and the game stays silent / plain.
 Config.Sounds = {
 	Purchase = 0,
@@ -694,6 +704,54 @@ return Customers
       </Item>
       <Item class="ModuleScript" referent="10">
         <Properties>
+          <string name="Name">ErrorLog</string>
+          <string name="Source"><![CDATA[--!strict
+-- Keeps the most recent server errors and warnings so the owner can read
+-- them from the test menu on a phone or tablet.
+
+local LogService = game:GetService("LogService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local ErrorLog = {}
+
+local entries: { string } = {}
+
+local function add(kind: string, message: string)
+	local line = DateTime.now():FormatUniversalTime("HH:mm:ss", "en-gb") .. " " .. kind .. ": " .. message
+	table.insert(entries, line)
+	while #entries > Config.TestMenu.MaxErrors do
+		table.remove(entries, 1)
+	end
+end
+
+function ErrorLog.start()
+	-- Errors from any server script (with the line they came from) and warnings.
+	LogService.MessageOut:Connect(function(message, messageType)
+		if messageType == Enum.MessageType.MessageError then
+			add("ERROR", message)
+		elseif messageType == Enum.MessageType.MessageWarning then
+			add("WARN", message)
+		end
+	end)
+end
+
+-- Newest first.
+function ErrorLog.recent(): { string }
+	local out = {}
+	for i = #entries, 1, -1 do
+		table.insert(out, entries[i])
+	end
+	return out
+end
+
+return ErrorLog
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="11">
+        <Properties>
           <string name="Name">Plot</string>
           <string name="Source"><![CDATA[--!strict
 -- One player's plot: the rusty van, the till, the upgrade buttons and the
@@ -1056,13 +1114,48 @@ return Plot
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">RateLimit</string>
+          <string name="Source"><![CDATA[--!strict
+-- Per-player rate limit: at most `limit` calls per `window` seconds.
+
+local Players = game:GetService("Players")
+
+local RateLimit = {}
+
+export type Limiter = (player: Player) -> boolean
+
+function RateLimit.new(limit: number, window: number): Limiter
+	local hits: { [Player]: { number } } = {}
+	Players.PlayerRemoving:Connect(function(p)
+		hits[p] = nil
+	end)
+	return function(player: Player): boolean
+		local now = os.clock()
+		local list = hits[player] or {}
+		hits[player] = list
+		while list[1] and now - list[1] > window do
+			table.remove(list, 1)
+		end
+		if #list >= limit then
+			return false
+		end
+		table.insert(list, now)
+		return true
+	end
+end
+
+return RateLimit
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="13">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
 -- RemoteEvents live in ReplicatedStorage.Remotes. The server creates them.
--- Milestone 1 only sends messages server -> client; the client never asks
--- the server for anything yet, so there is nothing to cheat with.
+-- Anything the client sends is checked on the server before it does anything.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -1082,13 +1175,87 @@ end
 --   kind: "buy" | "cash" | "info" | "warn"
 Remotes.Notify = event("Notify")
 
+-- Client -> server: TestAction(action, arg). Owner only, checked in TestMenu.
+Remotes.TestAction = event("TestAction")
+
+-- Server -> client: TestErrors(lines) for the test menu.
+Remotes.TestErrors = event("TestErrors")
+
 folder.Parent = ReplicatedStorage
 
 return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">TestMenu</string>
+          <string name="Source"><![CDATA[--!strict
+-- Owner-only test menu. The client only shows the button; every request is
+-- checked here: owner, known action, valid arguments and a rate limit.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(script.Parent.Remotes)
+local RateLimit = require(script.Parent.RateLimit)
+local ErrorLog = require(script.Parent.ErrorLog)
+
+local TestMenu = {}
+
+export type Hooks = {
+	giveCash: (player: Player, amount: number) -> boolean,
+}
+
+function TestMenu.isTester(player: Player): boolean
+	if not Config.TestMenu.Enabled then
+		return false
+	end
+	if game.CreatorType == Enum.CreatorType.User and game.CreatorId ~= 0 and player.UserId == game.CreatorId then
+		return true
+	end
+	return table.find(Config.TestMenu.ExtraUserIds, player.UserId) ~= nil
+end
+
+function TestMenu.start(hooks: Hooks)
+	local allowed = RateLimit.new(Config.TestMenu.RequestsPerMinute, 60)
+
+	local function onJoin(player: Player)
+		-- Tells the client to show the button. Not trusted for anything.
+		player:SetAttribute("Tester", TestMenu.isTester(player))
+	end
+	Players.PlayerAdded:Connect(onJoin)
+	for _, p in Players:GetPlayers() do
+		onJoin(p)
+	end
+
+	Remotes.TestAction.OnServerEvent:Connect(function(player: Player, action: unknown, arg: unknown)
+		if not TestMenu.isTester(player) then
+			return -- not the owner: ignore silently
+		end
+		if not allowed(player) then
+			Remotes.Notify:FireClient(player, "warn", "Steady on! Too many test taps.")
+			return
+		end
+		if action == "giveCash" then
+			if type(arg) ~= "number" or not table.find(Config.TestMenu.CashAmounts, arg) then
+				return
+			end
+			if hooks.giveCash(player, arg) then
+				Remotes.Notify:FireClient(player, "cash", "TEST: +£" .. arg)
+			end
+		elseif action == "errors" then
+			Remotes.TestErrors:FireClient(player, ErrorLog.recent())
+		end
+	end)
+end
+
+return TestMenu
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
         <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
@@ -1104,6 +1271,8 @@ local World = require(script.Parent.World)
 local Plot = require(script.Parent.Plot)
 local Customers = require(script.Parent.Customers)
 local Remotes = require(script.Parent.Remotes)
+local TestMenu = require(script.Parent.TestMenu)
+local ErrorLog = require(script.Parent.ErrorLog)
 
 type Session = {
 	player: Player,
@@ -1280,7 +1449,21 @@ local function tick(dt: number)
 	end
 end
 
+-- Test menu: add cash straight to the bank.
+local function giveCash(player: Player, amount: number): boolean
+	local s = sessions[player]
+	if not s then
+		return false
+	end
+	s.state.cash += amount
+	s.plot:refreshButtons(s.state)
+	publish(s)
+	return true
+end
+
 function Tycoon.start()
+	ErrorLog.start()
+	TestMenu.start({ giveCash = giveCash })
 	World.build()
 	for i = 1, Config.MaxPlayers do
 		local plot = Plot.new(i)
@@ -1310,7 +1493,7 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="13">
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
@@ -1564,7 +1747,7 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -1777,15 +1960,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="15">
+  <Item class="StarterPlayer" referent="18">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="16">
+    <Item class="StarterPlayerScripts" referent="19">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="17">
+      <Item class="LocalScript" referent="20">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -1802,6 +1985,7 @@ local player = Players.LocalPlayer
 local Hud = require(script.Hud)
 
 local hud = Hud.create(player:WaitForChild("PlayerGui") :: PlayerGui)
+require(script.TestMenu).start(hud.gui)
 
 local function update()
 	local cash = player:GetAttribute("Cash")
@@ -1846,7 +2030,7 @@ notify.OnClientEvent:Connect(function(kind: unknown, text: unknown)
 end)
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="18">
+        <Item class="ModuleScript" referent="21">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -2004,10 +2188,188 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
+        <Item class="ModuleScript" referent="22">
+          <Properties>
+            <string name="Name">TestMenu</string>
+            <string name="Source"><![CDATA[--!strict
+-- Owner-only test menu (the server re-checks every tap).
+-- A "TEST" button sits on the right edge, above the jump button.
+-- Buttons for features not built yet are left out.
+
+local LogService = game:GetService("LogService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+
+local TestMenu = {}
+
+local FONT = Enum.Font.FredokaOne
+
+local function corner(parent: Instance)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 14)
+	c.Parent = parent
+end
+
+local function button(parent: Instance, text: string, colour: Color3, order: number): TextButton
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, 0, 0, 56) -- big enough for a thumb
+	b.BackgroundColor3 = colour
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.TextScaled = true
+	b.Font = FONT
+	b.Text = text
+	b.LayoutOrder = order
+	b.AutoButtonColor = true
+	corner(b)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 8)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.Parent = b
+	b.Parent = parent
+	return b
+end
+
+function TestMenu.start(gui: ScreenGui)
+	local player = Players.LocalPlayer
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local action = remotes:WaitForChild("TestAction") :: RemoteEvent
+	local errorsEvent = remotes:WaitForChild("TestErrors") :: RemoteEvent
+
+	-- This device's own errors, so client problems show up too.
+	local localErrors: { string } = {}
+	LogService.MessageOut:Connect(function(message, messageType)
+		if messageType == Enum.MessageType.MessageError then
+			table.insert(localErrors, DateTime.now():FormatUniversalTime("HH:mm:ss", "en-gb") .. " DEVICE ERROR: " .. message)
+			while #localErrors > Config.TestMenu.MaxErrors do
+				table.remove(localErrors, 1)
+			end
+		end
+	end)
+
+	local open = button(gui, "TEST", Color3.fromRGB(120, 90, 200), 0)
+	open.Name = "TestButton"
+	open.AnchorPoint = Vector2.new(1, 0.5)
+	open.Position = UDim2.new(1, -10, 0.4, 0)
+	open.Size = UDim2.new(0, 84, 0, 56)
+	open.Visible = false
+
+	local panel = Instance.new("Frame")
+	panel.Name = "TestPanel"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.52)
+	panel.Size = UDim2.new(0.8, 0, 0.66, 0)
+	panel.BackgroundColor3 = Color3.fromRGB(255, 250, 235)
+	panel.Visible = false
+	panel.Parent = gui
+	corner(panel)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(460, 560)
+	limit.Parent = panel
+	local padding = Instance.new("UIPadding")
+	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+		(padding :: any)[side] = UDim.new(0, 12)
+	end
+	padding.Parent = panel
+
+	local list = Instance.new("ScrollingFrame")
+	list.Size = UDim2.fromScale(1, 1)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.CanvasSize = UDim2.new()
+	list.ScrollBarThickness = 6
+	list.Parent = panel
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0, 40)
+	title.BackgroundTransparency = 1
+	title.Font = FONT
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(120, 90, 200)
+	title.Text = "Owner test menu"
+	title.LayoutOrder = 0
+	title.Parent = list
+
+	local order = 1
+	for _, amount in Config.TestMenu.CashAmounts do
+		local b = button(list, "Give " .. Economy.formatCash(amount), Color3.fromRGB(70, 180, 90), order)
+		b.Activated:Connect(function()
+			action:FireServer("giveCash", amount)
+		end)
+		order += 1
+	end
+	local errorsButton = button(list, "Show recent errors", Color3.fromRGB(225, 80, 70), order)
+	order += 1
+	local close = button(list, "Close", Color3.fromRGB(90, 90, 110), order)
+	order += 1
+
+	local log = Instance.new("TextLabel")
+	log.Size = UDim2.new(1, 0, 0, 0)
+	log.AutomaticSize = Enum.AutomaticSize.Y
+	log.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+	log.TextColor3 = Color3.fromRGB(230, 230, 230)
+	log.Font = Enum.Font.Code
+	log.TextSize = 14
+	log.TextWrapped = true
+	log.TextXAlignment = Enum.TextXAlignment.Left
+	log.TextYAlignment = Enum.TextYAlignment.Top
+	log.LayoutOrder = order
+	log.Visible = false
+	log.Parent = list
+	corner(log)
+
+	errorsButton.Activated:Connect(function()
+		action:FireServer("errors")
+	end)
+	errorsEvent.OnClientEvent:Connect(function(lines: unknown)
+		local out = {}
+		if type(lines) == "table" then
+			for _, l in lines :: { any } do
+				if type(l) == "string" then
+					table.insert(out, "SERVER " .. l)
+				end
+			end
+		end
+		for i = #localErrors, 1, -1 do
+			table.insert(out, localErrors[i])
+		end
+		log.Text = if #out == 0 then "No errors. Lovely jubbly." else table.concat(out, "\n\n")
+		log.Visible = true
+	end)
+
+	open.Activated:Connect(function()
+		panel.Visible = not panel.Visible
+	end)
+	close.Activated:Connect(function()
+		panel.Visible = false
+	end)
+
+	local function refresh()
+		local tester = player:GetAttribute("Tester") == true
+		open.Visible = tester
+		if not tester then
+			panel.Visible = false
+		end
+	end
+	player:GetAttributeChangedSignal("Tester"):Connect(refresh)
+	refresh()
+end
+
+return TestMenu
+]]></string>
+          </Properties>
+        </Item>
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="19">
+  <Item class="Workspace" referent="23">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

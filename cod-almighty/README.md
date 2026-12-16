@@ -4,13 +4,17 @@ A daft British seaside chippy tycoon for Roblox. Start with a rusty chip van, fr
 
 **Status: milestone 1 of 5.** One working plot: van, fryers, customers, till and the first 10 upgrades. Nothing saves yet (that's milestone 2).
 
-## Open it in Roblox Studio
+## Play it
 
-1. Download `CodAlmighty.rbxlx` from this folder.
-2. Open Roblox Studio and sign in.
-3. Click **File → Open from File…** and pick `CodAlmighty.rbxlx`.
-4. The world looks empty at first. That's normal: the seafront is built by the code when the game starts.
-5. Click the **Play** button (or press F5).
+The game is published (private) to your Roblox place. Open the **Roblox app**, go to **Creations** (or your profile's games), and tap **hobnob143's Place** to play. Only you can join while it's private.
+
+## Owner test menu
+
+Only the game's owner sees the purple **TEST** button on the right edge. The server checks every tap, so nobody else can use it.
+
+- **Give £1,000 / Give £100,000**: adds cash to your bank
+- **Show recent errors**: the last 30 server errors and warnings, plus errors from your own device
+- Gull raid, rush and reset-save buttons get added once those features exist
 
 ## How to play (milestone 1)
 
@@ -22,13 +26,15 @@ A daft British seaside chippy tycoon for Roblox. Start with a rusty chip van, fr
 
 ## Changing numbers
 
-Every price, timer and income value is in `src/shared/Config.luau`. Change a number, rebuild (below), and reopen the file.
+Every price, timer and income value is in `src/shared/Config.luau`. Change a number, then rebuild and upload (below).
 
 ## For whoever rebuilds it
 
 Tools: [Rojo](https://rojo.space) 7, StyLua, Selene, Lune, luau-lsp.
 
+- `./check.sh`: format, lint, type-check, tests, simulation and build in one go
 - `rojo build -o CodAlmighty.rbxlx`: build the place file
+- Upload: `PATCH https://apis.roblox.com/assets/v1/assets/{placeId}` with the place file (see Roblox's Open Cloud place publishing guide)
 - `lune run tests/run`: economy tests
 - `lune run tests/sim`: pacing simulation
 - `selene src tests` and `stylua --check src tests`: lint and format
