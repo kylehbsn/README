@@ -61,11 +61,11 @@ function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
 		end
 	end)
 
-	local open = button(gui, "TEST", Color3.fromRGB(120, 90, 200), 0)
+	local open = button(gui, "🧪 TEST", Color3.fromRGB(120, 90, 200), 0)
 	open.Name = "TestButton"
 	-- left edge, above the thumbstick, so it never covers SHOO! or jump
 	open.Position = UDim2.new(0, 10, 0.2, 2 * 62)
-	open.Size = UDim2.new(0, 96, 0, 54)
+	open.Size = UDim2.new(0, 120, 0, 54)
 	open.Visible = false
 
 	local panel = Instance.new("Frame")

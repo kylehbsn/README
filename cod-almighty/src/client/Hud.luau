@@ -43,7 +43,8 @@ local function text(parent: Instance, name: string, size: UDim2, pos: UDim2, col
 	t.Font = FONT
 	t.TextScaled = true
 	t.TextColor3 = colour
-	t.TextStrokeTransparency = 0.4
+	t.TextStrokeTransparency = 0.3
+	t.TextStrokeColor3 = Color3.fromRGB(20, 30, 50)
 	t.Text = ""
 	t.Parent = parent
 	return t
@@ -62,25 +63,65 @@ function Hud.create(playerGui: PlayerGui): Hud
 	panel.AnchorPoint = Vector2.new(0.5, 0)
 	panel.Position = UDim2.new(0.5, 0, 0, 6)
 	panel.Size = UDim2.new(0.5, 0, 0, 78)
-	panel.BackgroundColor3 = Color3.fromRGB(255, 250, 235)
+	panel.BackgroundColor3 = Color3.new(1, 1, 1)
 	panel.Parent = gui
 	corner(panel, 18)
 	stroke(panel, 3)
+	-- seaside blue, lighter at the top
+	local sky = Instance.new("UIGradient")
+	sky.Rotation = 90
+	sky.Color = ColorSequence.new(Color3.fromRGB(70, 185, 240), Color3.fromRGB(25, 105, 190))
+	sky.Parent = panel
+	-- a strip of bunting along the top edge
+	local flags = Instance.new("Frame")
+	flags.Name = "Bunting"
+	flags.BackgroundTransparency = 1
+	flags.Size = UDim2.new(1, -24, 0, 8)
+	flags.Position = UDim2.new(0, 12, 0, 0)
+	flags.Parent = panel
+	local flagLayout = Instance.new("UIListLayout")
+	flagLayout.FillDirection = Enum.FillDirection.Horizontal
+	flagLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	flagLayout.Padding = UDim.new(0, 6)
+	flagLayout.Parent = flags
+	local flagColours = {
+		Color3.fromRGB(240, 80, 80),
+		Color3.fromRGB(255, 220, 60),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(120, 220, 110),
+	}
+	for i = 1, 16 do
+		local f = Instance.new("Frame")
+		f.Size = UDim2.new(0, 10, 0, 8)
+		f.BackgroundColor3 = flagColours[(i % #flagColours) + 1]
+		f.BorderSizePixel = 0
+		f.LayoutOrder = i
+		f.Parent = flags
+		corner(f, 3)
+	end
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(250, 0)
 	limit.MaxSize = Vector2.new(420, math.huge)
 	limit.Parent = panel
 
-	local cash = text(panel, "Cash", UDim2.new(0.62, 0, 0.62, 0), UDim2.new(0.04, 0, 0.04, 0), Color3.fromRGB(40, 170, 70))
+	-- gold coin badge
+	local coin = text(panel, "Coin", UDim2.new(0, 34, 0, 34), UDim2.new(0, 10, 0, 12), Color3.fromRGB(190, 120, 0))
+	coin.BackgroundTransparency = 0
+	coin.BackgroundColor3 = Color3.fromRGB(255, 210, 60)
+	coin.TextStrokeTransparency = 1
+	coin.Text = "£"
+	corner(coin, 17)
+	stroke(coin, 2)
+	local cash = text(panel, "Cash", UDim2.new(0.62, -40, 0.58, 0), UDim2.new(0, 50, 0.08, 0), Color3.fromRGB(255, 225, 80))
 	cash.TextXAlignment = Enum.TextXAlignment.Left
 	local scale = Instance.new("UIScale")
 	scale.Parent = cash
 
-	local income = text(panel, "Income", UDim2.new(0.34, 0, 0.36, 0), UDim2.new(0.62, 0, 0.08, 0), Color3.fromRGB(60, 120, 200))
+	local income = text(panel, "Income", UDim2.new(0.34, 0, 0.36, 0), UDim2.new(0.62, 0, 0.1, 0), Color3.fromRGB(170, 255, 160))
 	income.TextXAlignment = Enum.TextXAlignment.Right
-	local stage = text(panel, "Stage", UDim2.new(0.34, 0, 0.3, 0), UDim2.new(0.62, 0, 0.5, 0), Color3.fromRGB(230, 120, 40))
+	local stage = text(panel, "Stage", UDim2.new(0.34, 0, 0.3, 0), UDim2.new(0.62, 0, 0.52, 0), Color3.new(1, 1, 1))
 	stage.TextXAlignment = Enum.TextXAlignment.Right
-	local till = text(panel, "Till", UDim2.new(0.6, 0, 0.28, 0), UDim2.new(0.04, 0, 0.66, 0), Color3.fromRGB(200, 140, 0))
+	local till = text(panel, "Till", UDim2.new(0.6, 0, 0.28, 0), UDim2.new(0.04, 0, 0.66, 0), Color3.fromRGB(255, 245, 215))
 	till.TextXAlignment = Enum.TextXAlignment.Left
 
 	-- Rush bar under the panel: "Rush in 12:34", or a gold banner during one
@@ -89,6 +130,7 @@ function Hud.create(playerGui: PlayerGui): Hud
 	rushBar.BackgroundTransparency = 0.2
 	rushBar.BackgroundColor3 = Color3.fromRGB(60, 60, 90)
 	corner(rushBar, 12)
+	stroke(rushBar, 2)
 	local rpad = Instance.new("UIPadding")
 	rpad.PaddingTop = UDim.new(0, 4)
 	rpad.PaddingBottom = UDim.new(0, 4)
@@ -136,6 +178,7 @@ function Hud.create(playerGui: PlayerGui): Hud
 		t.BackgroundColor3 = colour
 		t.Text = message
 		corner(t, 12)
+		stroke(t, 2)
 		local pad = Instance.new("UIPadding")
 		pad.PaddingLeft = UDim.new(0, 10)
 		pad.PaddingRight = UDim.new(0, 10)

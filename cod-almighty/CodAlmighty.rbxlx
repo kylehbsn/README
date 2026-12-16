@@ -4702,6 +4702,7 @@ require(script.Sounds).start()
 require(script.ChatTag).start()
 require(script.Celebrate).start(hud.gui)
 require(script.Dialogs).start(hud.gui)
+require(script.Theme).apply(hud.gui)
 require(script.GullControls).start(hud.gui, hud.toast)
 task.spawn(require(script.Tutorial).start, hud.gui)
 
@@ -5341,7 +5342,8 @@ local function text(parent: Instance, name: string, size: UDim2, pos: UDim2, col
 	t.Font = FONT
 	t.TextScaled = true
 	t.TextColor3 = colour
-	t.TextStrokeTransparency = 0.4
+	t.TextStrokeTransparency = 0.3
+	t.TextStrokeColor3 = Color3.fromRGB(20, 30, 50)
 	t.Text = ""
 	t.Parent = parent
 	return t
@@ -5360,25 +5362,65 @@ function Hud.create(playerGui: PlayerGui): Hud
 	panel.AnchorPoint = Vector2.new(0.5, 0)
 	panel.Position = UDim2.new(0.5, 0, 0, 6)
 	panel.Size = UDim2.new(0.5, 0, 0, 78)
-	panel.BackgroundColor3 = Color3.fromRGB(255, 250, 235)
+	panel.BackgroundColor3 = Color3.new(1, 1, 1)
 	panel.Parent = gui
 	corner(panel, 18)
 	stroke(panel, 3)
+	-- seaside blue, lighter at the top
+	local sky = Instance.new("UIGradient")
+	sky.Rotation = 90
+	sky.Color = ColorSequence.new(Color3.fromRGB(70, 185, 240), Color3.fromRGB(25, 105, 190))
+	sky.Parent = panel
+	-- a strip of bunting along the top edge
+	local flags = Instance.new("Frame")
+	flags.Name = "Bunting"
+	flags.BackgroundTransparency = 1
+	flags.Size = UDim2.new(1, -24, 0, 8)
+	flags.Position = UDim2.new(0, 12, 0, 0)
+	flags.Parent = panel
+	local flagLayout = Instance.new("UIListLayout")
+	flagLayout.FillDirection = Enum.FillDirection.Horizontal
+	flagLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	flagLayout.Padding = UDim.new(0, 6)
+	flagLayout.Parent = flags
+	local flagColours = {
+		Color3.fromRGB(240, 80, 80),
+		Color3.fromRGB(255, 220, 60),
+		Color3.fromRGB(255, 255, 255),
+		Color3.fromRGB(120, 220, 110),
+	}
+	for i = 1, 16 do
+		local f = Instance.new("Frame")
+		f.Size = UDim2.new(0, 10, 0, 8)
+		f.BackgroundColor3 = flagColours[(i % #flagColours) + 1]
+		f.BorderSizePixel = 0
+		f.LayoutOrder = i
+		f.Parent = flags
+		corner(f, 3)
+	end
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(250, 0)
 	limit.MaxSize = Vector2.new(420, math.huge)
 	limit.Parent = panel
 
-	local cash = text(panel, "Cash", UDim2.new(0.62, 0, 0.62, 0), UDim2.new(0.04, 0, 0.04, 0), Color3.fromRGB(40, 170, 70))
+	-- gold coin badge
+	local coin = text(panel, "Coin", UDim2.new(0, 34, 0, 34), UDim2.new(0, 10, 0, 12), Color3.fromRGB(190, 120, 0))
+	coin.BackgroundTransparency = 0
+	coin.BackgroundColor3 = Color3.fromRGB(255, 210, 60)
+	coin.TextStrokeTransparency = 1
+	coin.Text = "£"
+	corner(coin, 17)
+	stroke(coin, 2)
+	local cash = text(panel, "Cash", UDim2.new(0.62, -40, 0.58, 0), UDim2.new(0, 50, 0.08, 0), Color3.fromRGB(255, 225, 80))
 	cash.TextXAlignment = Enum.TextXAlignment.Left
 	local scale = Instance.new("UIScale")
 	scale.Parent = cash
 
-	local income = text(panel, "Income", UDim2.new(0.34, 0, 0.36, 0), UDim2.new(0.62, 0, 0.08, 0), Color3.fromRGB(60, 120, 200))
+	local income = text(panel, "Income", UDim2.new(0.34, 0, 0.36, 0), UDim2.new(0.62, 0, 0.1, 0), Color3.fromRGB(170, 255, 160))
 	income.TextXAlignment = Enum.TextXAlignment.Right
-	local stage = text(panel, "Stage", UDim2.new(0.34, 0, 0.3, 0), UDim2.new(0.62, 0, 0.5, 0), Color3.fromRGB(230, 120, 40))
+	local stage = text(panel, "Stage", UDim2.new(0.34, 0, 0.3, 0), UDim2.new(0.62, 0, 0.52, 0), Color3.new(1, 1, 1))
 	stage.TextXAlignment = Enum.TextXAlignment.Right
-	local till = text(panel, "Till", UDim2.new(0.6, 0, 0.28, 0), UDim2.new(0.04, 0, 0.66, 0), Color3.fromRGB(200, 140, 0))
+	local till = text(panel, "Till", UDim2.new(0.6, 0, 0.28, 0), UDim2.new(0.04, 0, 0.66, 0), Color3.fromRGB(255, 245, 215))
 	till.TextXAlignment = Enum.TextXAlignment.Left
 
 	-- Rush bar under the panel: "Rush in 12:34", or a gold banner during one
@@ -5387,6 +5429,7 @@ function Hud.create(playerGui: PlayerGui): Hud
 	rushBar.BackgroundTransparency = 0.2
 	rushBar.BackgroundColor3 = Color3.fromRGB(60, 60, 90)
 	corner(rushBar, 12)
+	stroke(rushBar, 2)
 	local rpad = Instance.new("UIPadding")
 	rpad.PaddingTop = UDim.new(0, 4)
 	rpad.PaddingBottom = UDim.new(0, 4)
@@ -5434,6 +5477,7 @@ function Hud.create(playerGui: PlayerGui): Hud
 		t.BackgroundColor3 = colour
 		t.Text = message
 		corner(t, 12)
+		stroke(t, 2)
 		local pad = Instance.new("UIPadding")
 		pad.PaddingLeft = UDim.new(0, 10)
 		pad.PaddingRight = UDim.new(0, 10)
@@ -5484,7 +5528,7 @@ function Settings.start(gui: ScreenGui, closeOthers: () -> ())
 	local player = Players.LocalPlayer
 	local setSetting = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SetSetting") :: RemoteEvent
 
-	local open = Ui.edgeButton(gui, "SETTINGS", Color3.fromRGB(60, 150, 220), 1)
+	local open = Ui.edgeButton(gui, "⚙️ SETTINGS", Color3.fromRGB(60, 150, 220), 1)
 	open.Name = "SettingsButton"
 	local panel, list = Ui.panel(gui, "SettingsPanel", Vector2.new(400, 330))
 	panel.Size = UDim2.new(0.8, 0, 0.6, 0)
@@ -5554,25 +5598,33 @@ type Item = {
 	amount: number?,
 }
 
-local prices: { [string]: number } = {} -- "pass:123" -> Robux
+type Info = { price: number?, icon: number? }
+local infos: { [string]: Info } = {} -- "pass:123" -> live price and icon
 
-local function livePrice(item: Item): number?
+-- Live price and icon from Roblox (cached; nil fields if Roblox didn't answer).
+local function liveInfo(item: Item): Info
 	if item.id == 0 then
-		return nil
+		return {}
 	end
 	local cacheKey = (if item.kind == "pass" then "pass:" else "product:") .. item.id
-	if prices[cacheKey] then
-		return prices[cacheKey]
+	if infos[cacheKey] then
+		return infos[cacheKey]
 	end
 	local infoType = if item.kind == "pass" then Enum.InfoType.GamePass else Enum.InfoType.Product
 	local ok, info = pcall(function()
 		return MarketplaceService:GetProductInfoAsync(item.id, infoType)
 	end)
-	if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
-		prices[cacheKey] = info.PriceInRobux
-		return info.PriceInRobux
+	if not ok or type(info) ~= "table" then
+		return {}
 	end
-	return nil
+	local result: Info = {
+		price = if type(info.PriceInRobux) == "number" then info.PriceInRobux else nil,
+		icon = if type(info.IconImageAssetId) == "number" and info.IconImageAssetId ~= 0
+			then info.IconImageAssetId
+			else nil,
+	}
+	infos[cacheKey] = result
+	return result
 end
 
 local COLOURS = {
@@ -5586,7 +5638,7 @@ function Shop.start(gui: ScreenGui, closeOthers: () -> ())
 	local getShop = remotes:WaitForChild("GetShop") :: RemoteFunction
 	local buy = remotes:WaitForChild("Buy") :: RemoteEvent
 
-	local open = Ui.edgeButton(gui, "SHOP", Color3.fromRGB(240, 150, 20), 0)
+	local open = Ui.edgeButton(gui, "🛒 SHOP", Color3.fromRGB(240, 150, 20), 0)
 	open.Name = "ShopButton"
 	local panel, list = Ui.panel(gui, "ShopPanel", Vector2.new(520, 620))
 
@@ -5599,15 +5651,41 @@ function Shop.start(gui: ScreenGui, closeOthers: () -> ())
 		frame.LayoutOrder = order
 		frame.Parent = list
 		Ui.corner(frame)
+		local outline = Instance.new("UIStroke")
+		outline.Thickness = 2
+		outline.Color = Color3.fromRGB(220, 210, 190)
+		outline.Parent = frame
 		Ui.pad(frame, 10)
 		local layout = Instance.new("UIListLayout")
 		layout.Padding = UDim.new(0, 6)
 		layout.SortOrder = Enum.SortOrder.LayoutOrder
 		layout.Parent = frame
 
-		local name = Ui.label(frame, item.name, 30, COLOURS[item.kind] or COLOURS.pass)
+		-- header: icon on the left, name beside it
+		local header = Instance.new("Frame")
+		header.Size = UDim2.new(1, 0, 0, 64)
+		header.BackgroundTransparency = 1
+		header.LayoutOrder = 1
+		header.Parent = frame
+		local icon = Instance.new("ImageLabel")
+		icon.Size = UDim2.new(0, 64, 0, 64)
+		icon.BackgroundColor3 = COLOURS[item.kind] or COLOURS.pass
+		icon.Image = ""
+		icon.Parent = header
+		Ui.corner(icon, 32)
+		local name = Ui.label(header, item.name, 34, COLOURS[item.kind] or COLOURS.pass)
+		name.Size = UDim2.new(1, -76, 0, 34)
+		name.Position = UDim2.new(0, 76, 0.5, 0)
+		name.AnchorPoint = Vector2.new(0, 0.5)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.LayoutOrder = 1
+		name.TextStrokeTransparency = 0.6
+		task.spawn(function()
+			local info = liveInfo(item)
+			if info.icon and icon.Parent then
+				icon.Image = "rbxassetid://" .. info.icon
+				icon.BackgroundColor3 = Color3.new(1, 1, 1)
+			end
+		end)
 		local desc = Ui.label(frame, item.description, 0, Ui.INK)
 		desc.TextScaled = false
 		desc.TextSize = 18
@@ -5647,9 +5725,9 @@ function Shop.start(gui: ScreenGui, closeOthers: () -> ())
 			return
 		end
 		task.spawn(function()
-			local price = livePrice(item)
+			local info = liveInfo(item)
 			if b.Parent then
-				b.Text = if price then "Buy for R$ " .. price else "Buy"
+				b.Text = if info.price then "Buy for R$ " .. info.price else "Buy"
 			end
 		end)
 		b.Activated:Connect(function()
@@ -5871,11 +5949,11 @@ function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
 		end
 	end)
 
-	local open = button(gui, "TEST", Color3.fromRGB(120, 90, 200), 0)
+	local open = button(gui, "🧪 TEST", Color3.fromRGB(120, 90, 200), 0)
 	open.Name = "TestButton"
 	-- left edge, above the thumbstick, so it never covers SHOO! or jump
 	open.Position = UDim2.new(0, 10, 0.2, 2 * 62)
-	open.Size = UDim2.new(0, 96, 0, 54)
+	open.Size = UDim2.new(0, 120, 0, 54)
 	open.Visible = false
 
 	local panel = Instance.new("Frame")
@@ -6037,6 +6115,86 @@ return TestMenu
           </Properties>
         </Item>
         <Item class="ModuleScript" referent="39">
+          <Properties>
+            <string name="Name">Theme</string>
+            <string name="Source"><![CDATA[--!strict
+-- One look for every button on screen: a glossy chunky finish, a dark
+-- outline and a little squish when pressed. Applied to everything in the
+-- HUD, including buttons made later, so the whole interface matches.
+
+local TweenService = game:GetService("TweenService")
+
+local Theme = {}
+
+local INK = Color3.fromRGB(30, 40, 60)
+local SHEEN = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(245, 245, 245)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(205, 205, 215)),
+})
+local PRESS = TweenInfo.new(0.08, Enum.EasingStyle.Quad)
+local RELEASE = TweenInfo.new(0.18, Enum.EasingStyle.Back)
+
+local function styleButton(b: TextButton)
+	if b:GetAttribute("Themed") then
+		return
+	end
+	b:SetAttribute("Themed", true)
+	if not b:FindFirstChildOfClass("UIGradient") then
+		local g = Instance.new("UIGradient")
+		g.Color = SHEEN
+		g.Rotation = 90
+		g.Parent = b
+	end
+	if not b:FindFirstChildOfClass("UIStroke") then
+		local s = Instance.new("UIStroke")
+		s.Thickness = 3
+		s.Color = INK
+		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		s.Parent = b
+	end
+	b.TextStrokeTransparency = 0.55
+	b.TextStrokeColor3 = INK
+	local scale = b:FindFirstChildOfClass("UIScale")
+	if not scale then
+		local created = Instance.new("UIScale")
+		created.Parent = b
+		scale = created
+	end
+	local sc = scale :: UIScale
+	b.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1 then
+			TweenService:Create(sc, PRESS, { Scale = 0.92 }):Play()
+		end
+	end)
+	b.InputEnded:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1 then
+			TweenService:Create(sc, RELEASE, { Scale = 1 }):Play()
+		end
+	end)
+end
+
+function Theme.apply(gui: ScreenGui)
+	for _, d in gui:GetDescendants() do
+		if d:IsA("TextButton") then
+			styleButton(d)
+		end
+	end
+	gui.DescendantAdded:Connect(function(d)
+		if d:IsA("TextButton") then
+			-- wait a frame so the maker has finished setting it up
+			task.defer(styleButton, d)
+		end
+	end)
+end
+
+return Theme
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="40">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -6210,7 +6368,7 @@ return Tutorial
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="40">
+        <Item class="ModuleScript" referent="41">
           <Properties>
             <string name="Name">Ui</string>
             <string name="Source"><![CDATA[--!strict
@@ -6275,7 +6433,7 @@ function Ui.edgeButton(gui: ScreenGui, text: string, colour: Color3, slot: numbe
 	local b = Ui.button(gui, text, colour)
 	b.AnchorPoint = Vector2.new(0, 0)
 	b.Position = UDim2.new(0, 10, 0.2, slot * 62)
-	b.Size = UDim2.new(0, 96, 0, 54)
+	b.Size = UDim2.new(0, 120, 0, 54)
 	return b
 end
 
@@ -6322,7 +6480,7 @@ return Ui
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="41">
+  <Item class="Workspace" referent="42">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

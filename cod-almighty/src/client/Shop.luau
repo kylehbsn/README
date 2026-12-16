@@ -21,25 +21,33 @@ type Item = {
 	amount: number?,
 }
 
-local prices: { [string]: number } = {} -- "pass:123" -> Robux
+type Info = { price: number?, icon: number? }
+local infos: { [string]: Info } = {} -- "pass:123" -> live price and icon
 
-local function livePrice(item: Item): number?
+-- Live price and icon from Roblox (cached; nil fields if Roblox didn't answer).
+local function liveInfo(item: Item): Info
 	if item.id == 0 then
-		return nil
+		return {}
 	end
 	local cacheKey = (if item.kind == "pass" then "pass:" else "product:") .. item.id
-	if prices[cacheKey] then
-		return prices[cacheKey]
+	if infos[cacheKey] then
+		return infos[cacheKey]
 	end
 	local infoType = if item.kind == "pass" then Enum.InfoType.GamePass else Enum.InfoType.Product
 	local ok, info = pcall(function()
 		return MarketplaceService:GetProductInfoAsync(item.id, infoType)
 	end)
-	if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
-		prices[cacheKey] = info.PriceInRobux
-		return info.PriceInRobux
+	if not ok or type(info) ~= "table" then
+		return {}
 	end
-	return nil
+	local result: Info = {
+		price = if type(info.PriceInRobux) == "number" then info.PriceInRobux else nil,
+		icon = if type(info.IconImageAssetId) == "number" and info.IconImageAssetId ~= 0
+			then info.IconImageAssetId
+			else nil,
+	}
+	infos[cacheKey] = result
+	return result
 end
 
 local COLOURS = {
@@ -53,7 +61,7 @@ function Shop.start(gui: ScreenGui, closeOthers: () -> ())
 	local getShop = remotes:WaitForChild("GetShop") :: RemoteFunction
 	local buy = remotes:WaitForChild("Buy") :: RemoteEvent
 
-	local open = Ui.edgeButton(gui, "SHOP", Color3.fromRGB(240, 150, 20), 0)
+	local open = Ui.edgeButton(gui, "🛒 SHOP", Color3.fromRGB(240, 150, 20), 0)
 	open.Name = "ShopButton"
 	local panel, list = Ui.panel(gui, "ShopPanel", Vector2.new(520, 620))
 
@@ -66,15 +74,41 @@ function Shop.start(gui: ScreenGui, closeOthers: () -> ())
 		frame.LayoutOrder = order
 		frame.Parent = list
 		Ui.corner(frame)
+		local outline = Instance.new("UIStroke")
+		outline.Thickness = 2
+		outline.Color = Color3.fromRGB(220, 210, 190)
+		outline.Parent = frame
 		Ui.pad(frame, 10)
 		local layout = Instance.new("UIListLayout")
 		layout.Padding = UDim.new(0, 6)
 		layout.SortOrder = Enum.SortOrder.LayoutOrder
 		layout.Parent = frame
 
-		local name = Ui.label(frame, item.name, 30, COLOURS[item.kind] or COLOURS.pass)
+		-- header: icon on the left, name beside it
+		local header = Instance.new("Frame")
+		header.Size = UDim2.new(1, 0, 0, 64)
+		header.BackgroundTransparency = 1
+		header.LayoutOrder = 1
+		header.Parent = frame
+		local icon = Instance.new("ImageLabel")
+		icon.Size = UDim2.new(0, 64, 0, 64)
+		icon.BackgroundColor3 = COLOURS[item.kind] or COLOURS.pass
+		icon.Image = ""
+		icon.Parent = header
+		Ui.corner(icon, 32)
+		local name = Ui.label(header, item.name, 34, COLOURS[item.kind] or COLOURS.pass)
+		name.Size = UDim2.new(1, -76, 0, 34)
+		name.Position = UDim2.new(0, 76, 0.5, 0)
+		name.AnchorPoint = Vector2.new(0, 0.5)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.LayoutOrder = 1
+		name.TextStrokeTransparency = 0.6
+		task.spawn(function()
+			local info = liveInfo(item)
+			if info.icon and icon.Parent then
+				icon.Image = "rbxassetid://" .. info.icon
+				icon.BackgroundColor3 = Color3.new(1, 1, 1)
+			end
+		end)
 		local desc = Ui.label(frame, item.description, 0, Ui.INK)
 		desc.TextScaled = false
 		desc.TextSize = 18
@@ -114,9 +148,9 @@ function Shop.start(gui: ScreenGui, closeOthers: () -> ())
 			return
 		end
 		task.spawn(function()
-			local price = livePrice(item)
+			local info = liveInfo(item)
 			if b.Parent then
-				b.Text = if price then "Buy for R$ " .. price else "Buy"
+				b.Text = if info.price then "Buy for R$ " .. info.price else "Buy"
 			end
 		end)
 		b.Activated:Connect(function()

@@ -60,7 +60,7 @@ function Ui.edgeButton(gui: ScreenGui, text: string, colour: Color3, slot: numbe
 	local b = Ui.button(gui, text, colour)
 	b.AnchorPoint = Vector2.new(0, 0)
 	b.Position = UDim2.new(0, 10, 0.2, slot * 62)
-	b.Size = UDim2.new(0, 96, 0, 54)
+	b.Size = UDim2.new(0, 120, 0, 54)
 	return b
 end
 

@@ -26,6 +26,7 @@ require(script.Sounds).start()
 require(script.ChatTag).start()
 require(script.Celebrate).start(hud.gui)
 require(script.Dialogs).start(hud.gui)
+require(script.Theme).apply(hud.gui)
 require(script.GullControls).start(hud.gui, hud.toast)
 task.spawn(require(script.Tutorial).start, hud.gui)
 

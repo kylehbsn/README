@@ -15,7 +15,7 @@ function Settings.start(gui: ScreenGui, closeOthers: () -> ())
 	local player = Players.LocalPlayer
 	local setSetting = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SetSetting") :: RemoteEvent
 
-	local open = Ui.edgeButton(gui, "SETTINGS", Color3.fromRGB(60, 150, 220), 1)
+	local open = Ui.edgeButton(gui, "⚙️ SETTINGS", Color3.fromRGB(60, 150, 220), 1)
 	open.Name = "SettingsButton"
 	local panel, list = Ui.panel(gui, "SettingsPanel", Vector2.new(400, 330))
 	panel.Size = UDim2.new(0.8, 0, 0.6, 0)
