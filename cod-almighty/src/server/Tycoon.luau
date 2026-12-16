@@ -19,6 +19,7 @@ local Rush = require(script.Parent.Rush)
 local Gulls = require(script.Parent.Gulls)
 local Leaderboard = require(script.Parent.Leaderboard)
 local Shop = require(script.Parent.Shop)
+local Rigs = require(script.Parent.Rigs)
 
 type Session = {
 	player: Player,
@@ -538,6 +539,7 @@ end
 
 function Tycoon.start()
 	ErrorLog.start()
+	Rigs.init() -- make the character template first (waits briefly for Roblox)
 	Saves.setLostLockHandler(function(player)
 		Remotes.SaveStatus:FireClient(player, SAVE_MESSAGES["lost-lock"])
 	end)

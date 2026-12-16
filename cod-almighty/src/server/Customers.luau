@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
+local Rigs = require(script.Parent.Rigs)
 
 local Customers = {}
 
@@ -50,6 +51,16 @@ type Npc = {
 	vip: string?, -- name, if this one is a VIP
 	prompt: ProximityPrompt,
 	onServe: ((player: Player) -> ())?,
+	rootHeight: number, -- root centre above the ground
+	rig: boolean, -- a proper character (true) or the old block person
+}
+
+local TROUSERS = {
+	Color3.fromRGB(50, 60, 90),
+	Color3.fromRGB(70, 70, 75),
+	Color3.fromRGB(110, 85, 60),
+	Color3.fromRGB(40, 90, 140),
+	Color3.fromRGB(200, 190, 160),
 }
 
 -- One shared pool for the whole server.
@@ -57,7 +68,44 @@ local pool: { Npc } = {}
 local storage = Instance.new("Folder")
 storage.Name = "CustomerPool"
 
-local function makeNpc(): Npc
+local function finishNpc(model: Model, root: BasePart, tag: TextLabel, rootHeight: number, rig: boolean): Npc
+	local sparkles = Instance.new("Sparkles")
+	sparkles.SparkleColor = Color3.fromRGB(255, 210, 60)
+	sparkles.Enabled = false
+	sparkles.Parent = root
+	-- VIPs are served with a prompt (tap on phones, F on keyboard, Y on a controller)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Serve"
+	prompt.ObjectText = "VIP"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = Config.Vip.PromptDistance
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	prompt.Enabled = false
+	prompt.Parent = root
+	model.Parent = storage
+	local npc: Npc = {
+		model = model,
+		root = root,
+		tag = tag,
+		busy = false,
+		vip = nil,
+		prompt = prompt,
+		onServe = nil,
+		rootHeight = rootHeight,
+		rig = rig,
+	}
+	prompt.Triggered:Connect(function(player)
+		local fn = npc.onServe
+		if fn then
+			fn(player)
+		end
+	end)
+	return npc
+end
+
+local function makeBlockNpc(): Npc
 	local model = Instance.new("Model")
 	model.Name = "Customer"
 	local root = Build.part(model, {
@@ -120,30 +168,58 @@ local function makeNpc(): Npc
 	local tag = Build.billboard(head, "", 2.5, 4, 1.5)
 	tag.TextColor3 = Color3.fromRGB(120, 255, 120);
 	(tag.Parent :: BillboardGui).Enabled = false
-	local sparkles = Instance.new("Sparkles")
-	sparkles.SparkleColor = Color3.fromRGB(255, 210, 60)
-	sparkles.Enabled = false
-	sparkles.Parent = root
-	-- VIPs are served with a prompt (tap on phones, F on keyboard, Y on a controller)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Serve"
-	prompt.ObjectText = "VIP"
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = Config.Vip.PromptDistance
-	prompt.RequiresLineOfSight = false
-	prompt.KeyboardKeyCode = Enum.KeyCode.F
-	prompt.GamepadKeyCode = Enum.KeyCode.ButtonY
-	prompt.Enabled = false
-	prompt.Parent = root
-	model.Parent = storage
-	local npc: Npc = { model = model, root = root, tag = tag, busy = false, vip = nil, prompt = prompt, onServe = nil }
-	prompt.Triggered:Connect(function(player)
-		local fn = npc.onServe
-		if fn then
-			fn(player)
-		end
-	end)
-	return npc
+	return finishNpc(model, root, tag, ROOT_HEIGHT, false)
+end
+
+-- A proper character, with hats, hair and a chip cone fitted to it.
+local function makeRigNpc(): Npc?
+	local r = Random.new()
+	local scales = { 0.8, 1, 1, 1.08 }
+	local model = Rigs.rig({
+		skin = SKINS[1],
+		shirt = SHIRTS[1],
+		trousers = TROUSERS[1],
+		scale = scales[r:NextInteger(1, #scales)],
+	})
+	if not model then
+		return nil
+	end
+	model.Name = "Customer"
+	local root = model.PrimaryPart :: BasePart
+	local head = model:FindFirstChild("Head") :: BasePart
+	local hs = Rigs.size(model, "Head")
+	local function piece(name: string, size: Vector3, colour: Color3, onPart: string, offset: CFrame, hidden: boolean, material: Enum.Material?)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = colour
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.CastShadow = false
+		p.Transparency = if hidden then 1 else 0
+		Rigs.attach(model, onPart, p, offset)
+	end
+	piece("Hat", Vector3.new(hs.X * 1.15, hs.Y * 0.28, hs.Z * 1.15), HATS[1], "Head", CFrame.new(0, hs.Y * 0.52, 0), true)
+	piece("Hair", Vector3.new(hs.X * 1.06, hs.Y * 0.32, hs.Z * 1.06), HAIRS[1], "Head", CFrame.new(0, hs.Y * 0.42, hs.Z * 0.06), true)
+	piece("VipHat", Vector3.new(hs.X * 0.8, hs.Y * 0.95, hs.Z * 0.8), Color3.fromRGB(25, 25, 30), "Head", CFrame.new(0, hs.Y * 1.0, 0), true)
+	piece("VipBand", Vector3.new(hs.X * 0.86, hs.Y * 0.18, hs.Z * 0.86), Color3.fromRGB(255, 200, 40), "Head", CFrame.new(0, hs.Y * 0.64, 0), true, Enum.Material.Neon)
+	local cone = Instance.new("WedgePart")
+	cone.Name = "Cone"
+	cone.Size = Vector3.new(0.5, 0.8, 0.5)
+	cone.Color = Color3.fromRGB(240, 80, 70)
+	cone.Transparency = 1
+	cone.CastShadow = false
+	Rigs.attach(model, "RightHand", cone, CFrame.new(0, 0.1, -0.45) * CFrame.Angles(math.pi, 0, 0))
+	piece("ConeChips", Vector3.new(0.45, 0.35, 0.45), Color3.fromRGB(255, 215, 90), "RightHand", CFrame.new(0, 0.65, -0.45), true)
+	local tag = Build.billboard(head, "", 2.5, 4, 1.5)
+	tag.TextColor3 = Color3.fromRGB(120, 255, 120);
+	(tag.Parent :: BillboardGui).Enabled = false
+	return finishNpc(model, root, tag, Rigs.rootHeight(model), true)
+end
+
+local function makeNpc(): Npc
+	return makeRigNpc() or makeBlockNpc()
 end
 
 local function takeNpc(): Npc
@@ -161,8 +237,14 @@ end
 
 local function dress(npc: Npc)
 	local r = Random.new()
-	npc.root.Color = SHIRTS[r:NextInteger(1, #SHIRTS)];
-	(npc.model:FindFirstChild("Head") :: BasePart).Color = SKINS[r:NextInteger(1, #SKINS)]
+	local shirt = SHIRTS[r:NextInteger(1, #SHIRTS)]
+	local skin = SKINS[r:NextInteger(1, #SKINS)]
+	if npc.rig then
+		Rigs.dress(npc.model, { skin = skin, shirt = shirt, trousers = TROUSERS[r:NextInteger(1, #TROUSERS)] })
+	else
+		npc.root.Color = shirt;
+		(npc.model:FindFirstChild("Head") :: BasePart).Color = skin
+	end
 	local hat = npc.model:FindFirstChild("Hat") :: BasePart
 	local showHat = r:NextNumber() < 0.5
 	hat.Transparency = if showHat then 0 else 1
@@ -172,7 +254,7 @@ local function dress(npc: Npc)
 	hair.Color = HAIRS[r:NextInteger(1, #HAIRS)]
 	for _, child in npc.model:GetChildren() do
 		if child.Name == "Arm" and child:IsA("BasePart") then
-			child.Color = npc.root.Color
+			child.Color = shirt
 		end
 	end
 	Customers.showChips(npc, false)
@@ -213,7 +295,7 @@ end
 
 -- Walk in a straight line, facing where we go. Yields until there.
 local function walkTo(npc: Npc, ground: Vector3)
-	local target = ground + Vector3.new(0, ROOT_HEIGHT, 0)
+	local target = ground + Vector3.new(0, npc.rootHeight, 0)
 	local from = npc.root.Position
 	local flat = Vector3.new(target.X - from.X, 0, target.Z - from.Z)
 	local dist = flat.Magnitude
@@ -294,7 +376,7 @@ end
 
 local function runCustomer(q: Queue, npc: Npc)
 	dress(npc)
-	npc.root.CFrame = CFrame.new(q.points.spawn + Vector3.new(0, ROOT_HEIGHT, 0))
+	npc.root.CFrame = CFrame.new(q.points.spawn + Vector3.new(0, npc.rootHeight, 0))
 	npc.model.Parent = workspace
 	table.insert(q.line, npc)
 	walkTo(npc, q.points.entry)

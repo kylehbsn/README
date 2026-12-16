@@ -5,6 +5,7 @@
 -- the buttons (z -13..-7) and the menu board (-5.5, 13).
 
 local Build = require(script.Parent.Build)
+local Rigs = require(script.Parent.Rigs)
 local Buildings = require(script.Parent.Buildings)
 
 export type Ctx = {
@@ -54,7 +55,61 @@ local function fryer(folder: Instance, ctx: Ctx, x: number, z: number, size: num
 	end
 end
 
-local function person(folder: Instance, ctx: Ctx, x: number, z: number, shirt: Color3, name: string, scale: number)
+local STAFF_SKINS = {
+	Color3.fromRGB(255, 220, 190),
+	Color3.fromRGB(230, 185, 145),
+	Color3.fromRGB(190, 135, 95),
+	Color3.fromRGB(120, 80, 55),
+}
+
+-- A member of staff standing still, facing the customers.
+-- style "guard" = sunglasses, no apron (Big Ron); otherwise a chef.
+local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt: Color3, name: string, scale: number, style: string?): boolean
+	local skin = STAFF_SKINS[(#name % #STAFF_SKINS) + 1]
+	local model = Rigs.rig({
+		skin = skin,
+		shirt = shirt,
+		trousers = Color3.fromRGB(45, 50, 70),
+		scale = scale,
+	})
+	if not model then
+		return false
+	end
+	model.Name = name
+	local hs = Rigs.size(model, "Head")
+	local ts = Rigs.size(model, "UpperTorso")
+	local function piece(size: Vector3, colour: Color3, onPart: string, offset: CFrame)
+		local p = Instance.new("Part")
+		p.Size = size
+		p.Color = colour
+		p.Material = Enum.Material.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.CastShadow = false
+		Rigs.attach(model, onPart, p, offset)
+	end
+	if style == "guard" then
+		piece(Vector3.new(hs.X * 0.9, hs.Y * 0.18, 0.1), Color3.fromRGB(15, 15, 20), "Head", CFrame.new(0, hs.Y * 0.08, -hs.Z * 0.5))
+	else
+		-- chef's hat and apron
+		piece(Vector3.new(hs.X * 0.95, hs.Y * 0.9, hs.Z * 0.95), WHITE, "Head", CFrame.new(0, hs.Y * 0.85, 0))
+		piece(Vector3.new(ts.X * 0.75, ts.Y * 1.3, 0.1), WHITE, "UpperTorso", CFrame.new(0, -ts.Y * 0.25, -ts.Z * 0.5 - 0.05))
+	end
+	local head = model:FindFirstChild("Head") :: BasePart
+	local tag = Build.billboard(head, name, 2.2 * scale, 5, 1.4)
+	tag.TextColor3 = Color3.fromRGB(255, 240, 200)
+	local height = Rigs.rootHeight(model)
+	-- face the sea (+Z), where the customers are
+	model:PivotTo(ctx.at(x, height, z) * CFrame.Angles(0, math.pi, 0))
+	model.Parent = folder
+	return true
+end
+
+local function person(folder: Instance, ctx: Ctx, x: number, z: number, shirt: Color3, name: string, scale: number, style: string?)
+	if rigPerson(folder, ctx, x, z, shirt, name, scale, style) then
+		return
+	end
+	-- fallback: block person
 	local at = ctx.at
 	local s = scale
 	part(folder, { Name = "Legs", Size = Vector3.new(2, 2, 1) * s, CFrame = at(x, 1 * s, z), Color = Color3.fromRGB(50, 60, 90) })

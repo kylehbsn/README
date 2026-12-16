@@ -352,7 +352,7 @@ function Plot.buildExtras(self: Plot)
 		self.ownerLabel.TextColor3 = Color3.fromRGB(30, 90, 170)
 	end
 	if self.bodyguard then
-		UpgradeVisuals.person(folder, ctx, 20, 10.5, Color3.fromRGB(220, 40, 40), "Big Ron (Bodyguard)", 1.4)
+		UpgradeVisuals.person(folder, ctx, 20, 10.5, Color3.fromRGB(220, 40, 40), "Big Ron (Bodyguard)", 1.4, "guard")
 	end
 	folder.Parent = self.model
 	self.extras = folder
