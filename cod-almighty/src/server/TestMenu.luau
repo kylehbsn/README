@@ -18,6 +18,8 @@ export type Hooks = {
 	startRaid: (player: Player) -> boolean,
 	startRush: (player: Player) -> boolean,
 	cyclePasses: (player: Player) -> string, -- returns the new mode
+	toggleNight: () -> boolean, -- returns true if it's now night
+	drizzle: () -> (),
 }
 
 function TestMenu.isTester(player: Player): boolean
@@ -79,6 +81,11 @@ function TestMenu.start(hooks: Hooks)
 				elseif mode == "off" then "TEST: every pass OFF (normal free play)."
 				else "TEST: back to your real passes."
 			Remotes.Notify:FireClient(player, "info", text)
+		elseif action == "night" then
+			local isNight = hooks.toggleNight()
+			Remotes.Notify:FireClient(player, "info", if isNight then "TEST: skipping to nightfall..." else "TEST: back to a sunny afternoon.")
+		elseif action == "drizzle" then
+			hooks.drizzle()
 		elseif action == "errors" then
 			Remotes.TestErrors:FireClient(player, ErrorLog.recent())
 		end

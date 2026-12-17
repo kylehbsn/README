@@ -20,6 +20,7 @@ local Gulls = require(script.Parent.Gulls)
 local Leaderboard = require(script.Parent.Leaderboard)
 local Shop = require(script.Parent.Shop)
 local Rigs = require(script.Parent.Rigs)
+local Weather = require(script.Parent.Weather)
 
 type Session = {
 	player: Player,
@@ -157,6 +158,7 @@ local function onTill(player: Player)
 		s.plot:refreshTill(s.state)
 		publish(s)
 		notify(player, "cash", "+" .. Economy.formatCash(amount))
+		Remotes.Fx:FireClient(player, "coins", s.plot.tillPad.Position, amount)
 	end
 end
 
@@ -544,7 +546,10 @@ function Tycoon.start()
 		Remotes.SaveStatus:FireClient(player, SAVE_MESSAGES["lost-lock"])
 	end)
 	Saves.start()
+	Weather.start()
 	TestMenu.start({
+		toggleNight = Weather.toggleNight,
+		drizzle = Weather.drizzle,
 		giveCash = giveCash,
 		resetSave = resetSave,
 		startRaid = function(player: Player): boolean

@@ -28,6 +28,12 @@ Buildings.Info = {
 
 local WHITE = Color3.new(1, 1, 1)
 
+-- Windows glow warmly at night (see Weather).
+local function glowAtNight(part: BasePart): BasePart
+	CollectionService:AddTag(part, "NightGlow")
+	return part
+end
+
 local function stripes(folder: Instance, at: At, width: number, y: number, z: number, a: Color3, b: Color3)
 	local n = math.floor(width / 2)
 	local w = width / n
@@ -116,14 +122,14 @@ local function van(folder: Instance, at: At)
 	for _, z in { 0.9, 7.1 } do
 		Build.part(folder, { Name = "TailLight", Size = Vector3.new(0.2, 0.8, 0.6), CFrame = at(-7.05, 2.6, z), Color = Color3.fromRGB(230, 50, 50), Material = Enum.Material.Neon })
 	end
-	Build.part(folder, {
+	glowAtNight(Build.part(folder, {
 		Name = "CabWindow",
 		Size = Vector3.new(2.2, 1.8, 0.1),
 		CFrame = at(8.6, 4.6, 7.31),
 		Color = Color3.fromRGB(170, 220, 255),
 		Material = Enum.Material.Glass,
 		Transparency = 0.3,
-	})
+	}))
 	Build.part(folder, {
 		Name = "Exhaust",
 		shape = "Cylinder",
@@ -213,7 +219,7 @@ local function kiosk(folder: Instance, at: At)
 	end
 	-- side door with a porthole window
 	Build.part(folder, { Name = "SideDoor", Size = Vector3.new(0.2, 7, 3.4), CFrame = at(-10.05, 3.5 + 1.5, 1), Color = blue, Material = Enum.Material.WoodPlanks })
-	Build.part(folder, {
+	glowAtNight(Build.part(folder, {
 		Name = "Porthole",
 		shape = "Cylinder",
 		Size = Vector3.new(0.3, 1.4, 1.4),
@@ -221,7 +227,7 @@ local function kiosk(folder: Instance, at: At)
 		Color = Color3.fromRGB(170, 220, 255),
 		Material = Enum.Material.Glass,
 		Transparency = 0.2,
-	})
+	}))
 	-- rolled-up shutter above the hatch
 	Build.part(folder, {
 		Name = "Shutter",
@@ -252,14 +258,14 @@ local function kiosk(folder: Instance, at: At)
 	openSign(folder, at, -8.45, 6.6, 7.6)
 	stripes(folder, at, 16, 7.9, 8.8, Color3.fromRGB(230, 70, 70), WHITE)
 	-- side window
-	Build.part(folder, {
+	glowAtNight(Build.part(folder, {
 		Name = "SideWindow",
 		Size = Vector3.new(0.1, 3, 5),
 		CFrame = at(10.05, 5.5, 2.5),
 		Color = Color3.fromRGB(170, 220, 255),
 		Material = Enum.Material.Glass,
 		Transparency = 0.3,
-	})
+	}))
 	counter(folder, at, 14)
 end
 
@@ -348,14 +354,14 @@ local function shop(folder: Instance, at: At)
 	for _, x in { -7, 0, 7 } do
 		Build.part(folder, { Name = "Frame", Size = Vector3.new(3.4, 3.4, 0.2), CFrame = at(x, 11, 7.55), Color = cream })
 		Build.part(folder, { Name = "Sill", Size = Vector3.new(3.8, 0.3, 0.6), CFrame = at(x, 9.2, 7.75), Color = cream, Material = Enum.Material.Limestone })
-		Build.part(folder, {
+		glowAtNight(Build.part(folder, {
 			Name = "UpWindow",
 			Size = Vector3.new(2.8, 2.8, 0.1),
 			CFrame = at(x, 11, 7.7),
 			Color = glass,
 			Material = Enum.Material.Glass,
 			Transparency = 0.2,
-		})
+		}))
 	end
 	stripes(folder, at, 24, 8, 8.9, navy, WHITE)
 	-- chimney with a puff of smoke

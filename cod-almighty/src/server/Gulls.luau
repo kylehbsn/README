@@ -188,6 +188,7 @@ local function runGull(g: Gull, plot: PlotLike, index: number, count: number, gu
 		-- nobody shooed it: dive for the till
 		g.state = "leaving"
 		flyTo(g, plot:at(15, 5.5, 8).Position, 0.6)
+		Remotes.Fx:FireAllClients("dust", plot:at(15, 4.5, 8).Position)
 		local owner = g.owner
 		local took = 0
 		if owner and owner.Parent and hooks then
@@ -269,6 +270,7 @@ function Gulls.start(h: Hooks)
 		end
 		local owner = g.owner
 		g.state = "leaving"
+		Remotes.Fx:FireAllClients("feathers", g.root.Position)
 		if owner and owner.Parent and hooks then
 			hooks.shooed(player, owner)
 		end

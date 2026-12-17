@@ -67,6 +67,10 @@ Remotes.Buy = event("Buy")
 -- Client -> server: SetSetting(name, on). Only "music" or "sound", true/false.
 Remotes.SetSetting = event("SetSetting")
 
+-- Server -> client: Fx(kind, position, amount?) for little effects:
+--   "coins" (banked the till), "feathers" (gull shooed), "dust" (gull dived)
+Remotes.Fx = event("Fx")
+
 folder.Parent = ReplicatedStorage
 
 return Remotes

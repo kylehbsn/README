@@ -162,6 +162,16 @@ function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
 	pretendButton.Activated:Connect(function()
 		action:FireServer("pretend")
 	end)
+	local nightButton = button(list, "Day / night", Color3.fromRGB(70, 70, 140), order)
+	order += 1
+	nightButton.Activated:Connect(function()
+		action:FireServer("night")
+	end)
+	local drizzleButton = button(list, "Start a drizzle", Color3.fromRGB(100, 140, 170), order)
+	order += 1
+	drizzleButton.Activated:Connect(function()
+		action:FireServer("drizzle")
+	end)
 	local errorsButton = button(list, "Show recent errors", Color3.fromRGB(225, 80, 70), order)
 	order += 1
 	local close = button(list, "Close", Color3.fromRGB(90, 90, 110), order)

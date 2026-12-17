@@ -329,6 +329,16 @@ Config.Save = {
 
 -- Owner-only test menu. The server checks every request.
 -- The game's owner always gets it; add other tester UserIds here.
+-- Day and night, and the odd drizzle (looks only: never changes earnings) ---
+Config.Ambience = {
+	DayNightEnabled = true,
+	CycleSeconds = 20 * 60, -- one full day; most of it is sunny daytime
+	DrizzleEnabled = true,
+	DrizzleMinGap = 8 * 60, -- seconds between drizzles (random in this range)
+	DrizzleMaxGap = 16 * 60,
+	DrizzleSeconds = 75,
+}
+
 Config.TestMenu = {
 	Enabled = true,
 	ExtraUserIds = {} :: { number },
