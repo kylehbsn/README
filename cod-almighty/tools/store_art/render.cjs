@@ -1,10 +1,10 @@
 // Renders art/store/icon.png (512x512) and thumbnail.png (1920x1080).
 // Needs lucky.ttf (Luckiest Guy) and fredoka.ttf (Fredoka) from Google Fonts next to this file.
-// Run: NODE_PATH=$(npm root -g) node render.js
+// Run: NODE_PATH=$(npm root -g) node render.cjs
 const { chromium } = require("playwright");
 const path = require("path");
 const fs = require("fs");
-const P = require("./parts.js");
+const P = require("./parts.cjs");
 const dir = __dirname;
 
 const fonts = `<style>

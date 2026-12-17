@@ -4,6 +4,7 @@
 -- All plain parts and built-in effects, so it stays cheap on phones
 -- (Roblox scales the effects down on low graphics settings by itself).
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -63,8 +64,8 @@ function Scenery.sea(length: number, shoreZ: number)
 	terrain.WaterColor = Build.rgb(Config.Colours.Sea)
 	terrain.WaterTransparency = 0.5
 	terrain.WaterReflectance = 0.5
-	terrain.WaterWaveSize = 0.12
-	terrain.WaterWaveSpeed = 8
+	terrain.WaterWaveSize = 0.22
+	terrain.WaterWaveSpeed = 11
 	local depth = 12
 	local top = -2.6 -- just below the sand, so the beach meets the water
 	local size = Vector3.new(length + 600, depth, 360)
@@ -142,6 +143,311 @@ local function headland(parent: Instance, x: number, z: number)
 	Build.part(parent, { Name = "Cliff", Size = Vector3.new(160, 40, 80), CFrame = CFrame.new(x, 14, z), Color = Color3.fromRGB(240, 238, 225), Material = Enum.Material.Limestone, CanCollide = false })
 	Build.part(parent, { Name = "Grass", Size = Vector3.new(164, 6, 84), CFrame = CFrame.new(x, 36, z), Color = Color3.fromRGB(110, 190, 90), Material = Enum.Material.Grass, CanCollide = false })
 	Build.part(parent, { Name = "Hill", shape = "Ball", Size = Vector3.new(90, 40, 70), CFrame = CFrame.new(x, 38, z + 10), Color = Color3.fromRGB(100, 180, 80), Material = Enum.Material.Grass, CanCollide = false })
+end
+
+-- Things that gently bob on the water (moved on each player's device by
+-- client/Ambience, so it costs the server nothing).
+local function bob(model: Instance, amount: number)
+	CollectionService:AddTag(model, "Bob")
+	model:SetAttribute("BobAmount", amount)
+end
+
+local function plain(parent: Instance, props: Build.PartProps): BasePart
+	props.CanCollide = false
+	props.CanQuery = false
+	props.CanTouch = false
+	return Build.part(parent, props)
+end
+
+local function boat(parent: Instance, at: CFrame, hull: Color3, sail: boolean)
+	local m = Instance.new("Model")
+	m.Name = "Boat"
+	local base = plain(m, { Name = "Hull", Size = Vector3.new(4, 2, 12), CFrame = at * CFrame.new(0, 0.6, 0), Color = hull, Material = Enum.Material.WoodPlanks })
+	plain(m, { Name = "Bow", shape = "Wedge", Size = Vector3.new(4, 2, 4), CFrame = at * CFrame.new(0, 0.6, -8), Color = hull, Material = Enum.Material.WoodPlanks })
+	plain(m, { Name = "Stripe", Size = Vector3.new(4.1, 0.4, 12), CFrame = at * CFrame.new(0, 1.3, 0), Color = Color3.new(1, 1, 1) })
+	if sail then
+		plain(m, { Name = "Mast", Size = Vector3.new(0.3, 12, 0.3), CFrame = at * CFrame.new(0, 7, -1), Color = Color3.fromRGB(150, 110, 70) })
+		plain(m, { Name = "Sail", shape = "Wedge", Size = Vector3.new(0.15, 10, 6), CFrame = at * CFrame.new(0, 7, 2.2), Color = Color3.fromRGB(250, 245, 230) })
+	else
+		plain(m, { Name = "Cabin", Size = Vector3.new(3, 2.6, 4), CFrame = at * CFrame.new(0, 2.9, 2), Color = Color3.new(1, 1, 1) })
+		plain(m, { Name = "Window", Size = Vector3.new(3.1, 0.8, 1), CFrame = at * CFrame.new(0, 3.2, 0.4), Color = Color3.fromRGB(60, 110, 160), Material = Enum.Material.Glass })
+		plain(m, { Name = "Funnel", shape = "Cylinder", Size = Vector3.new(1.6, 0.8, 0.8), CFrame = at * CFrame.new(0, 4.9, 3) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(230, 70, 60) })
+	end
+	m.PrimaryPart = base
+	m.Parent = parent
+	bob(m, 0.5)
+end
+
+local function buoy(parent: Instance, pos: Vector3, colour: Color3)
+	local m = Instance.new("Model")
+	m.Name = "Buoy"
+	local body = plain(m, { Name = "Float", shape = "Ball", Size = Vector3.new(2.4, 2.4, 2.4), CFrame = CFrame.new(pos), Color = colour })
+	plain(m, { Name = "Pole", Size = Vector3.new(0.3, 2.4, 0.3), CFrame = CFrame.new(pos + Vector3.new(0, 2, 0)), Color = Color3.fromRGB(40, 40, 45) })
+	plain(m, { Name = "Light", shape = "Ball", Size = Vector3.new(0.6, 0.6, 0.6), CFrame = CFrame.new(pos + Vector3.new(0, 3.3, 0)), Color = Color3.fromRGB(255, 230, 120), Material = Enum.Material.Neon })
+	m.PrimaryPart = body
+	m.Parent = parent
+	bob(m, 0.35)
+end
+
+-- Boats on the horizon, buoys and a strip of foam that washes in and out.
+function Scenery.seaLife(parent: Instance, length: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "SeaLife"
+	folder.Parent = parent
+	boat(folder, CFrame.new(-120, -2.6, 170) * CFrame.Angles(0, math.rad(70), 0), Color3.fromRGB(60, 120, 200), true)
+	boat(folder, CFrame.new(60, -2.6, 230) * CFrame.Angles(0, math.rad(-100), 0), Color3.fromRGB(220, 70, 60), false)
+	boat(folder, CFrame.new(190, -2.6, 150) * CFrame.Angles(0, math.rad(20), 0), Color3.fromRGB(250, 200, 60), true)
+	local colours = { Color3.fromRGB(240, 70, 60), Color3.fromRGB(255, 200, 40) }
+	local i = 0
+	for x = -length / 2 + 40, length / 2 - 40, 80 do
+		i += 1
+		buoy(folder, Vector3.new(x, -2.4, 96 + (i % 2) * 14), colours[(i % 2) + 1])
+	end
+	-- foam along the water's edge, washed in and out on each device
+	for x = -length / 2, length / 2 - 1, 63 do
+		local foam = plain(folder, {
+			Name = "Foam",
+			Size = Vector3.new(63, 0.1, 1.6),
+			CFrame = CFrame.new(x + 31.5, -2.45, 67.2),
+			Color = Color3.new(1, 1, 1),
+			Transparency = 0.3,
+			CastShadow = false,
+		})
+		CollectionService:AddTag(foam, "Foam")
+	end
+end
+
+local function lighthouse(parent: Instance, base: Vector3)
+	local white = Color3.fromRGB(250, 250, 245)
+	local red = Color3.fromRGB(220, 50, 50)
+	for k = 0, 5 do
+		local r = 7 - k * 0.35
+		plain(parent, {
+			Name = "Tower",
+			shape = "Cylinder",
+			Size = Vector3.new(4, r, r),
+			CFrame = CFrame.new(base + Vector3.new(0, 2 + k * 4, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = if k % 2 == 0 then white else red,
+		})
+	end
+	local top = base + Vector3.new(0, 24, 0)
+	plain(parent, { Name = "Gallery", shape = "Cylinder", Size = Vector3.new(0.6, 7.5, 7.5), CFrame = CFrame.new(top) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(40, 40, 45) })
+	local lamp = plain(parent, {
+		Name = "Lamp",
+		shape = "Cylinder",
+		Size = Vector3.new(3, 4, 4),
+		CFrame = CFrame.new(top + Vector3.new(0, 1.8, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(255, 240, 160),
+		Material = Enum.Material.Neon,
+	})
+	plain(parent, { Name = "Dome", shape = "Ball", Size = Vector3.new(4.6, 3, 4.6), CFrame = CFrame.new(top + Vector3.new(0, 3.6, 0)), Color = red })
+	-- the sweeping beam (spun on each device; brighter at night)
+	local beam = plain(parent, {
+		Name = "LighthouseBeam",
+		Size = Vector3.new(1.5, 1.5, 70),
+		CFrame = CFrame.new(top + Vector3.new(0, 1.8, 35)),
+		Color = Color3.fromRGB(255, 245, 190),
+		Material = Enum.Material.Neon,
+		Transparency = 0.85,
+		CastShadow = false,
+	})
+	beam:SetAttribute("Pivot", lamp.Position)
+	CollectionService:AddTag(beam, "LighthouseBeam")
+end
+
+-- A long old pier out to sea past the end of the promenade (scenery only).
+local function pier(parent: Instance, x: number)
+	local wood = Color3.fromRGB(150, 110, 75)
+	local deckY = 5
+	local z0, z1 = 70, 230
+	plain(parent, { Name = "PierDeck", Size = Vector3.new(14, 1, z1 - z0), CFrame = CFrame.new(x, deckY, (z0 + z1) / 2), Color = wood, Material = Enum.Material.WoodPlanks })
+	for z = z0 + 4, z1 - 4, 16 do
+		for side = -1, 1, 2 do
+			plain(parent, { Name = "PierLeg", Size = Vector3.new(1, 16, 1), CFrame = CFrame.new(x + side * 6, deckY - 8, z), Color = Color3.fromRGB(90, 70, 55), Material = Enum.Material.Wood })
+		end
+	end
+	for side = -1, 1, 2 do
+		plain(parent, { Name = "PierRail", Size = Vector3.new(0.4, 0.4, z1 - z0), CFrame = CFrame.new(x + side * 6.8, deckY + 3, (z0 + z1) / 2), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
+	end
+	-- pavilion at the end, with a dome and flags
+	local pz = z1 - 12
+	plain(parent, { Name = "Pavilion", Size = Vector3.new(20, 10, 20), CFrame = CFrame.new(x, deckY + 5.5, pz), Color = Color3.fromRGB(250, 245, 230) })
+	plain(parent, { Name = "PavilionBand", Size = Vector3.new(20.4, 1.2, 20.4), CFrame = CFrame.new(x, deckY + 9.5, pz), Color = Color3.fromRGB(40, 150, 140) })
+	plain(parent, { Name = "PavilionDome", shape = "Ball", Size = Vector3.new(16, 12, 16), CFrame = CFrame.new(x, deckY + 11, pz), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
+	plain(parent, { Name = "FlagPole", Size = Vector3.new(0.3, 6, 0.3), CFrame = CFrame.new(x, deckY + 19, pz), Color = Color3.new(1, 1, 1) })
+	plain(parent, { Name = "Flag", Size = Vector3.new(0.1, 1.6, 2.6), CFrame = CFrame.new(x, deckY + 21, pz + 1.4), Color = Color3.fromRGB(240, 80, 80) })
+end
+
+-- Headland lighthouse and the far pier.
+function Scenery.landmarks(parent: Instance, length: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "Landmarks"
+	folder.Parent = parent
+	lighthouse(folder, Vector3.new(-length / 2 - 40, 39, 168))
+	pier(folder, length / 2 + 40)
+end
+
+-- Little things that make the sand look lived in: shells, seaweed,
+-- footprints and rock pools.
+function Scenery.beachDetails(parent: Instance, length: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "BeachDetails"
+	folder.Parent = parent
+	local r = Random.new(7)
+	for _ = 1, 40 do
+		local x = r:NextNumber(-length / 2 + 6, length / 2 - 6)
+		local z = r:NextNumber(20, 62)
+		Build.groundDecal(folder, "shell", CFrame.new(x, -1.97, z) * CFrame.Angles(0, r:NextNumber(0, 6.28), 0), 1.2, 1.2)
+	end
+	for _ = 1, 14 do
+		local x = r:NextNumber(-length / 2 + 6, length / 2 - 6)
+		Build.groundDecal(folder, "seaweed", CFrame.new(x, -1.97, r:NextNumber(60, 64)) * CFrame.Angles(0, r:NextNumber(0, 6.28), 0), 2.5, 2.5)
+	end
+	for _ = 1, 8 do
+		local x = r:NextNumber(-length / 2 + 10, length / 2 - 10)
+		Build.groundDecal(folder, "footprints", CFrame.new(x, -1.97, r:NextNumber(56, 62)) * CFrame.Angles(0, r:NextNumber(-0.6, 0.6), 0), 2, 4)
+	end
+	-- rock pools: a ring of rocks round a shallow pool with a starfish
+	for _, x in { -200, -72, 72, 200 } do
+		local centre = Vector3.new(x + 6, -2, 45)
+		for k = 0, 9 do
+			local a = k / 10 * math.pi * 2
+			plain(folder, {
+				Name = "Rock",
+				shape = "Ball",
+				Size = Vector3.new(1.8, 1.2, 1.6) * r:NextNumber(0.8, 1.3),
+				CFrame = CFrame.new(centre + Vector3.new(math.cos(a) * 3.4, 0.3, math.sin(a) * 2.6)),
+				Color = Color3.fromRGB(110 + r:NextInteger(0, 30), 105 + r:NextInteger(0, 25), 100),
+				Material = Enum.Material.Slate,
+			})
+		end
+		plain(folder, {
+			Name = "Pool",
+			shape = "Cylinder",
+			Size = Vector3.new(0.2, 6.4, 6.4),
+			CFrame = CFrame.new(centre + Vector3.new(0, 0.05, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = Color3.fromRGB(70, 170, 200),
+			Material = Enum.Material.Glass,
+			Transparency = 0.2,
+			CastShadow = false,
+		})
+		for arm = 0, 4 do
+			local a = arm / 5 * math.pi * 2
+			plain(folder, {
+				Name = "Starfish",
+				Size = Vector3.new(0.35, 0.12, 0.9),
+				CFrame = CFrame.new(centre + Vector3.new(1, 0.18, 0.5)) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, 0.35),
+				Color = Color3.fromRGB(255, 130, 80),
+			})
+		end
+	end
+end
+
+local function bench(parent: Instance, x: number, z: number)
+	local wood = Color3.fromRGB(160, 110, 70)
+	local iron = Color3.fromRGB(40, 60, 60)
+	Build.part(parent, { Name = "BenchSeat", Size = Vector3.new(5, 0.3, 1.6), CFrame = CFrame.new(x, 1.5, z), Color = wood, Material = Enum.Material.WoodPlanks })
+	Build.part(parent, { Name = "BenchBack", Size = Vector3.new(5, 1.4, 0.25), CFrame = CFrame.new(x, 2.5, z - 0.8) * CFrame.Angles(math.rad(-12), 0, 0), Color = wood, Material = Enum.Material.WoodPlanks })
+	for side = -1, 1, 2 do
+		Build.part(parent, { Name = "BenchLeg", Size = Vector3.new(0.3, 1.5, 1.6), CFrame = CFrame.new(x + side * 2.2, 0.75, z), Color = iron, Material = Enum.Material.Metal })
+	end
+end
+
+local function bin(parent: Instance, x: number, z: number)
+	local green = Color3.fromRGB(40, 110, 70)
+	Build.part(parent, { Name = "Bin", shape = "Cylinder", Size = Vector3.new(2.6, 1.6, 1.6), CFrame = CFrame.new(x, 1.3, z) * CFrame.Angles(0, 0, math.pi / 2), Color = green, Material = Enum.Material.Metal })
+	Build.part(parent, { Name = "BinLid", shape = "Cylinder", Size = Vector3.new(0.3, 1.8, 1.8), CFrame = CFrame.new(x, 2.7, z) * CFrame.Angles(0, 0, math.pi / 2), Color = green, Material = Enum.Material.Metal })
+end
+
+local function phoneBox(parent: Instance, x: number, z: number)
+	local red = Color3.fromRGB(205, 30, 35)
+	local box = Build.part(parent, { Name = "PhoneBox", Size = Vector3.new(3.2, 7.5, 3.2), CFrame = CFrame.new(x, 3.75, z), Color = red })
+	Build.part(parent, { Name = "PhoneRoof", Size = Vector3.new(3.6, 0.6, 3.6), CFrame = CFrame.new(x, 7.8, z), Color = red })
+	for _, face in { Vector3.new(0, 0, -1.62), Vector3.new(1.62, 0, 0), Vector3.new(-1.62, 0, 0) } do
+		local horizontal = face.X == 0
+		Build.part(parent, {
+			Name = "PhoneGlass",
+			Size = if horizontal then Vector3.new(2.4, 4.4, 0.1) else Vector3.new(0.1, 4.4, 2.4),
+			CFrame = CFrame.new(Vector3.new(x, 3.8, z) + face),
+			Color = Color3.fromRGB(200, 230, 240),
+			Material = Enum.Material.Glass,
+			Transparency = 0.4,
+		})
+	end
+	local sign = Build.part(parent, { Name = "PhoneSign", Size = Vector3.new(2.6, 0.6, 0.1), CFrame = CFrame.new(x, 6.9, z - 1.65), Color = Color3.fromRGB(30, 30, 30) })
+	Build.label(sign, Enum.NormalId.Front, "TELEPHONE", Color3.new(1, 1, 1))
+	local _ = box
+end
+
+local function iceCreamVan(parent: Instance, x: number, z: number)
+	local pink = Color3.fromRGB(255, 170, 200)
+	local white = Color3.fromRGB(250, 250, 250)
+	Build.part(parent, { Name = "IceVanBody", Size = Vector3.new(12, 6, 6), CFrame = CFrame.new(x, 3.8, z), Color = white })
+	Build.part(parent, { Name = "IceVanSkirt", Size = Vector3.new(12.1, 1.6, 6.1), CFrame = CFrame.new(x, 1.6, z), Color = pink })
+	Build.part(parent, { Name = "IceVanCab", Size = Vector3.new(3, 4.4, 5.6), CFrame = CFrame.new(x - 7.4, 3, z), Color = pink })
+	Build.part(parent, { Name = "IceVanScreen", Size = Vector3.new(0.2, 1.8, 4.8), CFrame = CFrame.new(x - 8.95, 3.8, z), Color = Color3.fromRGB(170, 220, 255), Material = Enum.Material.Glass, Transparency = 0.3 })
+	Build.part(parent, { Name = "IceVanHatch", Size = Vector3.new(5, 2.4, 0.1), CFrame = CFrame.new(x + 1, 4.6, z + 3.02), Color = Color3.fromRGB(60, 45, 40) })
+	local sign = Build.part(parent, { Name = "IceVanSign", Size = Vector3.new(6, 1.4, 0.1), CFrame = CFrame.new(x + 1, 6.3, z + 3.05) * CFrame.Angles(0, math.pi, 0), Color = pink })
+	Build.label(sign, Enum.NormalId.Front, "ICES  99p", Color3.fromRGB(120, 40, 80))
+	for _, w in { { -6, -3.05 }, { -6, 3.05 }, { 3.5, -3.05 }, { 3.5, 3.05 } } do
+		Build.part(parent, { Name = "Wheel", shape = "Cylinder", Size = Vector3.new(0.6, 1.8, 1.8), CFrame = CFrame.new(x + w[1], 0.9, z + w[2]) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(40, 40, 40) })
+	end
+	-- giant cone on the roof
+	Build.part(parent, { Name = "RoofCone", shape = "Wedge", Size = Vector3.new(1.6, 2.6, 1.6), CFrame = CFrame.new(x + 2, 8.1, z) * CFrame.Angles(math.pi, 0, 0), Color = Color3.fromRGB(220, 170, 100) })
+	Build.part(parent, { Name = "RoofScoop", shape = "Ball", Size = Vector3.new(2.2, 2.2, 2.2), CFrame = CFrame.new(x + 2, 9.8, z), Color = Color3.fromRGB(255, 240, 220) })
+	Build.part(parent, { Name = "RoofScoop2", shape = "Ball", Size = Vector3.new(1.8, 1.8, 1.8), CFrame = CFrame.new(x + 2, 11.2, z), Color = pink })
+end
+
+-- Promenade life: cycle lane, drains, benches, bins, a phone box and an ice
+-- cream van at the far end. `lamps` are the lamp x positions (for baskets).
+function Scenery.promenade(parent: Instance, length: number, lamps: { number })
+	local folder = Instance.new("Folder")
+	folder.Name = "PromenadeLife"
+	folder.Parent = parent
+	-- cycle lane: two painted lines with bike symbols
+	for _, z in { 0.9, 4.1 } do
+		plain(folder, { Name = "LaneLine", Size = Vector3.new(length, 0.02, 0.25), CFrame = CFrame.new(0, 0.01, z), Color = Color3.fromRGB(250, 250, 250), CastShadow = false })
+	end
+	for x = -length / 2 + 20, length / 2 - 20, 48 do
+		Build.groundDecal(folder, "bike", CFrame.new(x, 0.03, 2.5) * CFrame.Angles(0, math.pi / 2, 0), 2.4, 2.4)
+	end
+	-- drain covers by the railings
+	for x = -length / 2 + 32, length / 2 - 32, 48 do
+		local drain = plain(folder, { Name = "Drain", Size = Vector3.new(1.6, 0.04, 1.6), CFrame = CFrame.new(x, 0.02, 15), Color = Color3.fromRGB(70, 70, 75), CastShadow = false })
+		Build.texture(drain, "drain", 1.6, 1.6, { Enum.NormalId.Top })
+	end
+	-- benches facing the sea, with a bin beside every other one
+	local n = 0
+	for _, lx in lamps do
+		local x = lx + 12
+		if math.abs(x) > 14 and x < length / 2 - 40 and x > -length / 2 + 30 then
+			n += 1
+			local seat = Instance.new("Model")
+			seat.Name = "Bench"
+			bench(seat, x, 12.6)
+			if n % 2 == 0 then
+				bin(seat, x + 4, 13.2)
+			end
+			seat.Parent = folder
+		end
+	end
+	-- hanging flower baskets on the lamp posts
+	local flowers = { Color3.fromRGB(255, 100, 160), Color3.fromRGB(255, 200, 40), Color3.fromRGB(180, 110, 255) }
+	for i, lx in lamps do
+		plain(folder, { Name = "BasketArm", Size = Vector3.new(1.6, 0.2, 0.2), CFrame = CFrame.new(lx - 0.9, 8.2, 14.5), Color = Color3.fromRGB(40, 150, 140) })
+		plain(folder, { Name = "Basket", shape = "Ball", Size = Vector3.new(1.5, 1.1, 1.5), CFrame = CFrame.new(lx - 1.6, 7.3, 14.5), Color = Color3.fromRGB(70, 150, 60) })
+		for k = 0, 2 do
+			plain(folder, {
+				Name = "Flower",
+				shape = "Ball",
+				Size = Vector3.new(0.45, 0.45, 0.45),
+				CFrame = CFrame.new(lx - 1.6 + math.cos(k * 2.1) * 0.55, 7.85, 14.5 + math.sin(k * 2.1) * 0.55),
+				Color = flowers[((i + k) % #flowers) + 1],
+			})
+		end
+	end
+	phoneBox(folder, -length / 2 + 22, 12)
+	iceCreamVan(folder, length / 2 - 28, 7)
 end
 
 -- Beach and promenade clutter. Nothing here can be stood in front of a plot.

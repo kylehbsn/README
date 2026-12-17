@@ -38,7 +38,8 @@ end
 local function fryer(folder: Instance, ctx: Ctx, x: number, z: number, size: number, colour: Color3, sparkly: boolean)
 	local at = ctx.at
 	local w, h, d = 4 * size, 3.5 * size, 3 * size
-	local body = part(folder, { Name = "FryerBody", Size = Vector3.new(w, h, d), CFrame = at(x, h / 2, z), Color = colour })
+	local body = part(folder, { Name = "FryerBody", Size = Vector3.new(w, h, d), CFrame = at(x, h / 2, z), Color = colour, Material = Enum.Material.Metal })
+	Build.texture(body, "steel", 4, 4, Build.SIDE_FACES, colour:Lerp(Color3.new(1, 1, 1), 0.25))
 	local oil = part(folder, {
 		Name = "Oil",
 		Size = Vector3.new(w - 0.8, 0.2, d - 0.8),
@@ -233,11 +234,14 @@ local builders: { [string]: Builder } = {
 	vansign = function(folder, ctx)
 		local board = part(folder, {
 			Name = "Sign",
-			Size = Vector3.new(12, 2.4, 0.4),
-			CFrame = ctx.at(0, ctx.info.roofY + 1.7, 7.2) * CFrame.Angles(0, math.pi, 0),
+			Size = Vector3.new(12, 3, 0.4),
+			CFrame = ctx.at(0, ctx.info.roofY + 2, 7.2) * CFrame.Angles(0, math.pi, 0),
 			Color = Color3.fromRGB(30, 90, 170),
 		})
-		Build.label(board, Enum.NormalId.Front, "COD ALMIGHTY", Color3.fromRGB(255, 230, 90))
+		-- hand-painted sign art, or plain text if the picture isn't available
+		if not Build.decal(board, "shop_sign", Enum.NormalId.Front) then
+			Build.label(board, Enum.NormalId.Front, "COD ALMIGHTY", Color3.fromRGB(255, 230, 90))
+		end
 	end,
 	sausage = function(folder, ctx)
 		part(folder, {
@@ -398,7 +402,8 @@ local builders: { [string]: Builder } = {
 	end,
 	range = function(folder, ctx)
 		local at = ctx.at
-		part(folder, { Name = "Range", Size = Vector3.new(4, 4, 7), CFrame = at(-20.5, 2, -10.5), Color = STEEL })
+		local range = part(folder, { Name = "Range", Size = Vector3.new(4, 4, 7), CFrame = at(-20.5, 2, -10.5), Color = STEEL, Material = Enum.Material.Metal })
+		Build.texture(range, "steel", 4, 4)
 		for _, z in { -12.5, -10.5, -8.5 } do
 			local oil = part(folder, {
 				Name = "Oil",
@@ -514,7 +519,8 @@ local builders: { [string]: Builder } = {
 	end,
 	display = function(folder, ctx)
 		local at = ctx.at
-		part(folder, { Name = "Cabinet", Size = Vector3.new(3.6, 3, 1.6), CFrame = at(10.5, 1.5, 8.6), Color = STEEL })
+		local cabinet = part(folder, { Name = "Cabinet", Size = Vector3.new(3.6, 3, 1.6), CFrame = at(10.5, 1.5, 8.6), Color = STEEL, Material = Enum.Material.Metal })
+		Build.texture(cabinet, "steel", 4, 4)
 		part(folder, {
 			Name = "Glass",
 			Size = Vector3.new(3.6, 1.4, 1.6),

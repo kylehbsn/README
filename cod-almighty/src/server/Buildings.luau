@@ -40,6 +40,24 @@ local function stripes(folder: Instance, at: At, width: number, y: number, z: nu
 	end
 end
 
+-- Tiled back wall seen through the serving hatch.
+local function tileHatch(hatch: BasePart)
+	Build.texture(hatch, "tiles", 2, 2, { Enum.NormalId.Back })
+end
+
+-- A poster stuck on the front (+Z) at (x, y, z).
+local function poster(folder: Instance, at: At, name: string, x: number, y: number, z: number, w: number, h: number)
+	local p = Build.part(folder, {
+		Name = "Poster",
+		Size = Vector3.new(w, h, 0.05),
+		CFrame = at(x, y, z),
+		Color = Color3.fromRGB(255, 248, 225),
+		CanCollide = false,
+		CastShadow = false,
+	})
+	Build.decal(p, name, Enum.NormalId.Back)
+end
+
 local function counter(folder: Instance, at: At, width: number)
 	Build.part(folder, {
 		Name = "Counter",
@@ -54,7 +72,9 @@ local function van(folder: Instance, at: At)
 	local cream = Build.rgb(Config.Colours.VanCream)
 	local rust = Build.rgb(Config.Colours.VanRust)
 	local teal = Color3.fromRGB(120, 200, 220)
-	Build.part(folder, { Name = "VanBody", Size = Vector3.new(14, 7, 7), CFrame = at(0, 4.5, 4), Color = cream })
+	local body = Build.part(folder, { Name = "VanBody", Size = Vector3.new(14, 7, 7), CFrame = at(0, 4.5, 4), Color = cream })
+	-- two-tone paint with rust and grime (our own texture), stretched over each long side
+	Build.texture(body, "van_side", 14, 7, { Enum.NormalId.Front, Enum.NormalId.Back })
 	Build.part(folder, {
 		Name = "VanRoof",
 		Size = Vector3.new(14.4, 0.5, 7.4),
@@ -117,22 +137,16 @@ local function van(folder: Instance, at: At)
 			Material = Enum.Material.Metal,
 		})
 	end
-	-- rust patches, because it has seen things
-	for _, r in { { -5.5, 2.2, 1.2 }, { 5, 6.8, 0.8 }, { -2, 1.6, 0.9 }, { 4.5, 2, 1.3 } } do
-		Build.part(folder, {
-			Name = "Rust",
-			Size = Vector3.new(r[3] * 1.6, r[3], 0.1),
-			CFrame = at(r[1], r[2], 7.55),
-			Color = rust,
-			Material = Enum.Material.CorrodedMetal,
-		})
-	end
-	Build.part(folder, {
+	-- (the rust patches are painted into the van_side texture now)
+	local _ = rust
+	tileHatch(Build.part(folder, {
 		Name = "Hatch",
 		Size = Vector3.new(8, 3.5, 0.1),
 		CFrame = at(0, 5, 7.55),
 		Color = Color3.fromRGB(60, 45, 40),
-	})
+	}))
+	poster(folder, at, "poster_fresh", -5.6, 4.6, 7.58, 2, 2.67)
+	poster(folder, at, "poster_prices", 5.5, 4.8, 7.58, 2.6, 1.95)
 	Build.part(folder, {
 		Name = "Awning",
 		Size = Vector3.new(9, 0.3, 2.4),
@@ -146,13 +160,14 @@ end
 local function kiosk(folder: Instance, at: At)
 	local blue = Color3.fromRGB(70, 150, 230)
 	-- body: 20 wide, 10 deep, 9.5 tall, front at z = 7.5
-	Build.part(folder, {
+	local body = Build.part(folder, {
 		Name = "Body",
 		Size = Vector3.new(20, 9.5, 10),
 		CFrame = at(0, 4.75, 2.5),
 		Color = WHITE,
 		Material = Enum.Material.WoodPlanks,
 	})
+	Build.texture(body, "planks", 8, 8)
 	Build.part(folder, {
 		Name = "Base",
 		Size = Vector3.new(20.4, 1.5, 10.4),
@@ -202,12 +217,14 @@ local function kiosk(folder: Instance, at: At)
 			Material = Enum.Material.Wood,
 		})
 	end
-	Build.part(folder, {
+	tileHatch(Build.part(folder, {
 		Name = "Hatch",
 		Size = Vector3.new(14, 3.8, 0.1),
 		CFrame = at(0, 5.3, 7.55),
 		Color = Color3.fromRGB(60, 45, 40),
-	})
+	}))
+	poster(folder, at, "poster_fresh", -8.45, 4.4, 7.58, 2, 2.67)
+	poster(folder, at, "poster_prices", 8.45, 4.6, 7.58, 2, 1.5)
 	stripes(folder, at, 16, 7.9, 8.8, Color3.fromRGB(230, 70, 70), WHITE)
 	-- side window
 	Build.part(folder, {
@@ -227,13 +244,14 @@ local function shop(folder: Instance, at: At)
 	local navy = Color3.fromRGB(30, 60, 120)
 	local glass = Color3.fromRGB(170, 220, 255)
 	-- body: 24 wide, 11.5 deep, 15 tall, front at z = 7.5
-	Build.part(folder, {
+	local body = Build.part(folder, {
 		Name = "Body",
 		Size = Vector3.new(24, 15, 11.5),
 		CFrame = at(0, 7.5, 1.75),
 		Color = brick,
 		Material = Enum.Material.Brick,
 	})
+	Build.texture(body, "brick", 8, 8)
 	Build.part(folder, {
 		Name = "Parapet",
 		Size = Vector3.new(25, 1, 12.5),
@@ -281,12 +299,15 @@ local function shop(folder: Instance, at: At)
 		Color = Color3.fromRGB(40, 40, 45),
 		Material = Enum.Material.Metal,
 	})
-	Build.part(folder, {
+	tileHatch(Build.part(folder, {
 		Name = "Hatch",
 		Size = Vector3.new(10, 3.8, 0.1),
 		CFrame = at(0, 5.3, 7.8),
 		Color = Color3.fromRGB(60, 45, 40),
-	})
+	}))
+	-- posters stuck inside the shop windows
+	poster(folder, at, "poster_fresh", -9.9, 4.1, 7.88, 1.8, 2.4)
+	poster(folder, at, "poster_prices", 9.7, 4.3, 7.88, 2.4, 1.8)
 	for _, x in { -8.5, 8.5 } do
 		Build.part(folder, {
 			Name = "Window",
@@ -312,13 +333,13 @@ local function shop(folder: Instance, at: At)
 	end
 	stripes(folder, at, 24, 8, 8.9, navy, WHITE)
 	-- chimney with a puff of smoke
-	Build.part(folder, {
+	Build.texture(Build.part(folder, {
 		Name = "Chimney",
 		Size = Vector3.new(2, 4, 2),
 		CFrame = at(-8, 17, -1),
 		Color = brick,
 		Material = Enum.Material.Brick,
-	})
+	}), "brick", 8, 8)
 	local smoke = Instance.new("Smoke")
 	smoke.Size = 2
 	smoke.RiseVelocity = 3

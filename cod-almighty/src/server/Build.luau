@@ -1,7 +1,15 @@
 --!strict
 -- Small helpers for building chunky low-poly things out of plain parts.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Images = require(ReplicatedStorage.Shared.Images)
+
 local Build = {}
+
+local ALL_FACES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom }
+local SIDE_FACES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
+Build.ALL_FACES = ALL_FACES
+Build.SIDE_FACES = SIDE_FACES
 
 export type PartProps = { [string]: any }
 
@@ -34,6 +42,59 @@ function Build.part(parent: Instance, props: PartProps): BasePart
 		end
 	end
 	p.Parent = parent
+	return p
+end
+
+-- Tile one of our textures (art/textures) over some faces of a part.
+-- studs = how big one copy of the picture is. colour tints it (multiplies).
+-- Does nothing if that texture hasn't been uploaded.
+function Build.texture(part: BasePart, name: string, studsU: number, studsV: number, faces: { Enum.NormalId }?, colour: Color3?): { Texture }
+	local made = {}
+	local image = Images.get(Images.textures, name)
+	if image == "" then
+		return made
+	end
+	for _, face in faces or SIDE_FACES do
+		local t = Instance.new("Texture")
+		t.Name = "Tex_" .. name
+		t.Texture = image
+		t.Face = face
+		t.StudsPerTileU = studsU
+		t.StudsPerTileV = studsV
+		t.Color3 = colour or Color3.new(1, 1, 1)
+		t.Parent = part
+		table.insert(made, t)
+	end
+	return made
+end
+
+-- Stretch one picture once over a single face (posters, signs, decals).
+function Build.decal(part: BasePart, name: string, face: Enum.NormalId, folder: { [string]: number }?): Decal?
+	local image = Images.get(folder or Images.textures, name)
+	if image == "" then
+		return nil
+	end
+	local d = Instance.new("Decal")
+	d.Name = "Decal_" .. name
+	d.Texture = image
+	d.Face = face
+	d.Parent = part
+	return d
+end
+
+-- A thin flat part lying on the ground with a picture on top (shells, footprints...).
+function Build.groundDecal(parent: Instance, name: string, cf: CFrame, w: number, l: number): BasePart
+	local p = Build.part(parent, {
+		Name = "Ground_" .. name,
+		Size = Vector3.new(w, 0.05, l),
+		CFrame = cf,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+	})
+	Build.decal(p, name, Enum.NormalId.Top)
 	return p
 end
 

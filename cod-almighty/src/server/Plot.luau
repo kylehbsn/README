@@ -87,7 +87,7 @@ function Plot.new(index: number): Plot
 	})
 
 	-- Paved path from the promenade to the serving hatch, for the queue
-	Build.part(model, {
+	local path = Build.part(model, {
 		Name = "Path",
 		Size = Vector3.new(7, 0.2, 12),
 		CFrame = cf * CFrame.new(0, 0.15, 14),
@@ -95,6 +95,7 @@ function Plot.new(index: number): Plot
 		Material = Enum.Material.Pavement,
 		CanCollide = false,
 	})
+	Build.texture(path, "paving", 4, 4, { Enum.NormalId.Top })
 	-- White picket fence down the sides and across the back
 	local fenceWhite = Color3.fromRGB(250, 250, 245)
 	local half = World.PlotSize / 2
@@ -135,7 +136,16 @@ function Plot.new(index: number): Plot
 		Color = Color3.fromRGB(30, 30, 30),
 		Material = Enum.Material.Slate,
 	})
-	self.menuLabel = Build.label(menu, Enum.NormalId.Front, "MENU\nChips", Color3.new(1, 1, 1))
+	-- chalk on a real-looking blackboard
+	Build.decal(menu, "chalkboard", Enum.NormalId.Front)
+	self.menuLabel = Build.label(menu, Enum.NormalId.Front, "MENU\nChips", Color3.fromRGB(245, 245, 235))
+	self.menuLabel.Font = Enum.Font.PermanentMarker
+	local menuPad = Instance.new("UIPadding")
+	menuPad.PaddingTop = UDim.new(0.08, 0)
+	menuPad.PaddingBottom = UDim.new(0.08, 0)
+	menuPad.PaddingLeft = UDim.new(0.1, 0)
+	menuPad.PaddingRight = UDim.new(0.1, 0)
+	menuPad.Parent = self.menuLabel
 
 	-- Till and the golden collect pad
 	Build.part(model, {

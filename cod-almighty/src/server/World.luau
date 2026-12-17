@@ -2,6 +2,7 @@
 -- Builds the seafront: sand, sea, promenade, beach huts, bunting and the
 -- six empty plot pads. Everything is made from plain parts at start-up.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
@@ -28,13 +29,15 @@ local HUT_COLOURS = {
 }
 
 local function beachHut(parent: Instance, pos: Vector3, colour: Color3)
-	Build.part(parent, {
+	local hut = Build.part(parent, {
 		Name = "Hut",
 		Size = Vector3.new(6, 7, 6),
 		CFrame = CFrame.new(pos + Vector3.new(0, 3.5, 0)),
 		Color = colour,
 		Material = Enum.Material.WoodPlanks,
 	})
+	-- painted boards, tinted the hut's colour
+	Build.texture(hut, "planks", 6, 6, Build.SIDE_FACES, colour)
 	Build.part(parent, {
 		Name = "Door",
 		Size = Vector3.new(2.6, 5, 0.3),
@@ -95,21 +98,23 @@ function World.build(): Folder
 		Material = Enum.Material.Asphalt,
 	})
 	-- Strip the plots sit on
-	Build.part(folder, {
+	local strip = Build.part(folder, {
 		Name = "PlotStrip",
 		Size = Vector3.new(length, 1, 40),
 		CFrame = CFrame.new(0, -0.5, -20),
 		Color = Color3.fromRGB(200, 200, 190),
 		Material = Enum.Material.Pavement,
 	})
+	Build.texture(strip, "paving", 8, 8, { Enum.NormalId.Top })
 	-- Promenade
-	Build.part(folder, {
+	local prom = Build.part(folder, {
 		Name = "Promenade",
 		Size = Vector3.new(length, 1, 16),
 		CFrame = CFrame.new(0, -0.5, 8),
 		Color = Build.rgb(Config.Colours.Promenade),
 		Material = Enum.Material.Pavement,
 	})
+	Build.texture(prom, "paving", 8, 8, { Enum.NormalId.Top })
 	-- Railings at the front of the promenade
 	Build.part(folder, {
 		Name = "Railing",
@@ -128,13 +133,14 @@ function World.build(): Folder
 		})
 	end
 	-- Beach (slightly lower) with steps down
-	Build.part(folder, {
+	local beach = Build.part(folder, {
 		Name = "Beach",
 		Size = Vector3.new(length, 1, 50),
 		CFrame = CFrame.new(0, -2.5, 41),
 		Color = Build.rgb(Config.Colours.Sand),
 		Material = Enum.Material.Sand,
 	})
+	Build.texture(beach, "sand", 16, 16, { Enum.NormalId.Top })
 	for i = 1, 3 do
 		Build.part(folder, {
 			Name = "Step",
@@ -171,7 +177,9 @@ function World.build(): Folder
 	deco.Name = "Bunting"
 	deco.Parent = folder
 	local prev: Vector3? = nil
+	local lampXs = {}
 	for x = -length / 2 + 10, length / 2 - 10, 24 do
+		table.insert(lampXs, x)
 		Build.part(deco, {
 			Name = "Lamp",
 			Size = Vector3.new(0.6, 10, 0.6),
@@ -179,7 +187,7 @@ function World.build(): Folder
 			Color = Color3.fromRGB(40, 150, 140),
 			Material = Enum.Material.Metal,
 		})
-		Build.part(deco, {
+		local lampTop = Build.part(deco, {
 			Name = "LampTop",
 			shape = "Ball",
 			Size = Vector3.new(1.6, 1.6, 1.6),
@@ -187,6 +195,15 @@ function World.build(): Folder
 			Color = Color3.fromRGB(255, 250, 220),
 			Material = Enum.Material.Neon,
 		})
+		-- glows at night (DayNight switches these on) and flashes in a rush
+		local glow = Instance.new("PointLight")
+		glow.Range = 18
+		glow.Brightness = 1.6
+		glow.Color = Color3.fromRGB(255, 220, 160)
+		glow.Enabled = false
+		glow.Parent = lampTop
+		CollectionService:AddTag(glow, "NightLight")
+		CollectionService:AddTag(lampTop, "RushLamp")
 		local top = Vector3.new(x, 9.6, 14.5)
 		if prev then
 			bunting(deco, prev, top, 8)
@@ -195,6 +212,30 @@ function World.build(): Folder
 	end
 
 	Scenery.props(folder, length)
+	Scenery.promenade(folder, length, lampXs)
+	Scenery.beachDetails(folder, length)
+	Scenery.landmarks(folder, length)
+	Scenery.seaLife(folder, length)
+
+	-- Puddles: invisible until it drizzles (see Weather)
+	local r = Random.new(11)
+	for _ = 1, 22 do
+		local puddle = Build.part(folder, {
+			Name = "Puddle",
+			shape = "Cylinder",
+			Size = Vector3.new(0.05, r:NextNumber(2.5, 5), r:NextNumber(2.5, 5)),
+			CFrame = CFrame.new(r:NextNumber(-length / 2 + 10, length / 2 - 10), 0.03, r:NextNumber(1, 14)) * CFrame.Angles(0, 0, math.pi / 2),
+			Color = Color3.fromRGB(120, 150, 170),
+			Material = Enum.Material.Glass,
+			Reflectance = 0.3,
+			Transparency = 1,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+		})
+		CollectionService:AddTag(puddle, "Puddle")
+	end
 
 	-- Spawn on the promenade
 	local spawn = Instance.new("SpawnLocation")
