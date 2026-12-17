@@ -155,6 +155,16 @@ After any update, refresh old servers at **Configurations → Server management 
 - [ ] Daily reward: after TEST → Reset my save, the pop-up shows and Claim adds cash.
 - [ ] The tutorial shows after a reset, and Skip works.
 - [ ] Settings: Music and Sound switch ON/OFF and stay that way after rejoining.
+- [ ] Looks: brick shop walls, painted kiosk boards, a rusty two-tone van, posters, a chalkboard menu and a neon OPEN sign.
+- [ ] Upgrade buttons show a little picture next to the name and price.
+- [ ] Seafront: benches, bins, a phone box, an ice cream van, a lighthouse, a far-off pier, boats and buoys bobbing, rock pools and shells.
+- [ ] The chip tray on the counter fills up as your till does, and empties when you bank it (coins burst out).
+- [ ] Shooing a gull puffs feathers; a gull that dives kicks up dust.
+- [ ] TEST → Day / night: lamps light up and windows glow. Tap again for daytime.
+- [ ] TEST → Start a drizzle: rain, puddles and "Typical British summer!".
+- [ ] During a rush: lamps flash party colours and confetti pops.
+- [ ] Customers wear hats, glasses, scarves, bags and patterned shirts; they munch chips as they leave. Chefs toss chips; Big Ron folds his arms in hi-vis.
+- [ ] Rejoining shows the Cod Almighty loading screen with a tip.
 - [ ] TEST → Show recent errors says "No errors" (avatar SurfaceAppearance messages are ignored).
 
 ### Phone-sized screen

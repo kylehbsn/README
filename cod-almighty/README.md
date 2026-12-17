@@ -19,6 +19,8 @@ Only the game's owner sees the purple **TEST** button on the left edge, under SH
 - **Reset my save**: tap twice to wipe your progress back to a rusty van
 - **Start a gull raid**: gulls head for your till after the warning
 - **Start a rush**: double cash for the whole server for 3 minutes (adds 3 minutes if one is running)
+- **Day / night**: skips to nightfall (or back to the afternoon) to check lamps and glowing windows
+- **Start a drizzle**: a short shower with puddles, for checking the rain
 - **Passes: REAL / ALL ON / ALL OFF**: each tap moves to the next. ALL OFF lets you play at normal free speed even though Roblox gives you, the creator, every pass. Resets when you rejoin
 
 ## How to play

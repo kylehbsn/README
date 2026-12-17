@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Images = require(ReplicatedStorage.Shared.Images)
 local Build = require(script.Parent.Build)
 local World = require(script.Parent.World)
 local UpgradeVisuals = require(script.Parent.UpgradeVisuals)
@@ -32,6 +33,7 @@ export type Plot = typeof(setmetatable(
 		bodyguard: boolean,
 		slots: { BasePart },
 		slotLabels: { TextLabel },
+		slotIcons: { ImageLabel },
 		tillPad: BasePart,
 		tillLabel: TextLabel,
 		ownerLabel: TextLabel,
@@ -75,6 +77,7 @@ function Plot.new(index: number): Plot
 		built = {},
 		slots = {},
 		slotLabels = {},
+		slotIcons = {},
 		trayChips = {},
 		golden = false,
 		bodyguard = false,
@@ -206,11 +209,19 @@ function Plot.new(index: number): Plot
 			Transparency = 1,
 			CanTouch = false,
 		})
-		local label = Build.billboard(slot, "", 4.5, 9, 3)
+		local label = Build.billboard(slot, "", 4.5, 11, 3)
 		local labelGui = label.Parent :: BillboardGui
 		labelGui.Enabled = false
+		-- a picture of the upgrade on the left, the name and price on the right
+		local icon = Instance.new("ImageLabel")
+		icon.Name = "Icon"
+		icon.BackgroundTransparency = 1
+		icon.Size = UDim2.fromScale(0.27, 1)
+		icon.ScaleType = Enum.ScaleType.Fit
+		icon.Parent = labelGui
 		self.slots[i] = slot
 		self.slotLabels[i] = label
+		self.slotIcons[i] = icon
 		slot.Touched:Connect(function(hit)
 			local player = playerFromHit(hit)
 			if not player or player ~= self.owner or not self.onButton then
@@ -452,6 +463,16 @@ end
 
 Plot.BRANCH_ID = "__branch"
 
+-- Show a picture next to a button's text, or just the text if there's none.
+function Plot.setIcon(self: Plot, i: number, image: string)
+	local icon = self.slotIcons[i]
+	local label = self.slotLabels[i]
+	icon.Image = image
+	icon.Visible = image ~= ""
+	label.Size = if image ~= "" then UDim2.fromScale(0.73, 1) else UDim2.fromScale(1, 1)
+	label.Position = if image ~= "" then UDim2.fromScale(0.27, 0) else UDim2.fromScale(0, 0)
+end
+
 function Plot.refreshButtons(self: Plot, state: Economy.State)
 	local available = Economy.available(state)
 	local branch = Economy.canOpenBranch(state)
@@ -459,6 +480,7 @@ function Plot.refreshButtons(self: Plot, state: Economy.State)
 		local u = available[i]
 		local label = self.slotLabels[i]
 		local gui = label.Parent :: BillboardGui
+		self:setIcon(i, if u and not (branch and i == 2) then Images.get(Images.upgrades, u.id) else "")
 		if branch and i == 2 then
 			-- the middle button becomes the new-branch button
 			local bonus = math.floor((state.branches + 1) * Config.Economy.BranchBonus * 100 + 0.5)

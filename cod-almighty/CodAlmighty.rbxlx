@@ -23,15 +23,158 @@
       <bool name="CharacterAutoLoads">true</bool>
     </Properties>
   </Item>
-  <Item class="ReplicatedStorage" referent="2">
+  <Item class="ReplicatedFirst" referent="2">
+    <Properties>
+      <string name="Name">ReplicatedFirst</string>
+    </Properties>
+    <Item class="LocalScript" referent="3">
+      <Properties>
+        <string name="Name">Loading</string>
+        <string name="Source"><![CDATA[--!strict
+-- Our own loading screen: the Cod Almighty banner and a few daft tips,
+-- shown until the game has loaded and your chippy is ready. Runs first,
+-- before anything else arrives, so it only uses things it carries itself.
+
+local Players = game:GetService("Players")
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
+local TweenService = game:GetService("TweenService")
+
+local LOADING_IMAGE = require(script:WaitForChild("LoadingImage")) :: number
+local MIN_SECONDS = 2.5
+local MAX_SECONDS = 15
+
+local TIPS = {
+	"Tip: stand on the gold pad to bank your till.",
+	"Tip: tap a seagull to shoo it. It'll be back. They always come back.",
+	"Tip: the Friday Night Rush means double cash for everyone!",
+	"Tip: serve VIPs quickly for a posh tip.",
+	"Tip: a new branch gives you +25% for good.",
+	"Fact: mushy peas count as one of your five a day. Probably.",
+	"Fact: Big Ron has never once smiled. Allegedly.",
+	"Tip: gulls only nick cash from the till, never from your bank.",
+}
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "LoadingScreen"
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 100
+gui.ResetOnSpawn = false
+
+local back = Instance.new("Frame")
+back.Size = UDim2.fromScale(1, 1)
+back.BackgroundColor3 = Color3.fromRGB(58, 166, 234)
+back.BorderSizePixel = 0
+back.Parent = gui
+local gradient = Instance.new("UIGradient")
+gradient.Rotation = 90
+gradient.Color = ColorSequence.new(Color3.fromRGB(58, 166, 234), Color3.fromRGB(189, 238, 255))
+gradient.Parent = back
+
+local banner = Instance.new("ImageLabel")
+banner.AnchorPoint = Vector2.new(0.5, 0.5)
+banner.Position = UDim2.fromScale(0.5, 0.42)
+banner.Size = UDim2.fromScale(0.8, 0.55)
+banner.BackgroundTransparency = 1
+banner.ScaleType = Enum.ScaleType.Fit
+banner.Image = if LOADING_IMAGE ~= 0 then "rbxassetid://" .. LOADING_IMAGE else ""
+banner.Parent = back
+
+local title = Instance.new("TextLabel")
+title.AnchorPoint = Vector2.new(0.5, 0.5)
+title.Position = UDim2.fromScale(0.5, 0.42)
+title.Size = UDim2.fromScale(0.8, 0.15)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.FredokaOne
+title.TextScaled = true
+title.TextColor3 = Color3.fromRGB(255, 214, 70)
+title.TextStrokeTransparency = 0
+title.Text = "COD ALMIGHTY"
+title.Visible = LOADING_IMAGE == 0 -- only if the picture is missing
+title.Parent = back
+
+local tip = Instance.new("TextLabel")
+tip.AnchorPoint = Vector2.new(0.5, 0)
+tip.Position = UDim2.fromScale(0.5, 0.75)
+tip.Size = UDim2.fromScale(0.85, 0.08)
+tip.BackgroundTransparency = 1
+tip.Font = Enum.Font.FredokaOne
+tip.TextScaled = true
+tip.TextColor3 = Color3.fromRGB(30, 40, 60)
+tip.Text = TIPS[math.random(1, #TIPS)]
+tip.Parent = back
+local tipSize = Instance.new("UITextSizeConstraint")
+tipSize.MaxTextSize = 34
+tipSize.Parent = tip
+
+local status = Instance.new("TextLabel")
+status.AnchorPoint = Vector2.new(0.5, 0)
+status.Position = UDim2.fromScale(0.5, 0.86)
+status.Size = UDim2.fromScale(0.6, 0.06)
+status.BackgroundTransparency = 1
+status.Font = Enum.Font.FredokaOne
+status.TextScaled = true
+status.TextColor3 = Color3.new(1, 1, 1)
+status.TextStrokeTransparency = 0.4
+status.Text = "Heating the fryers"
+status.Parent = back
+local statusSize = Instance.new("UITextSizeConstraint")
+statusSize.MaxTextSize = 28
+statusSize.Parent = status
+
+gui.Parent = playerGui
+ReplicatedFirst:RemoveDefaultLoadingScreen()
+
+local started = os.clock()
+local function ready(): boolean
+	-- loaded, and the server has given us a chippy (our cash shows up)
+	return game:IsLoaded() and player:GetAttribute("Cash") ~= nil
+end
+
+local steps = 0
+local lastTip = os.clock()
+while os.clock() - started < MAX_SECONDS and not (ready() and os.clock() - started >= MIN_SECONDS) do
+	steps += 1
+	status.Text = "Heating the fryers" .. string.rep(".", steps % 4)
+	if os.clock() - lastTip > 3.5 then
+		lastTip = os.clock()
+		tip.Text = TIPS[math.random(1, #TIPS)]
+	end
+	task.wait(0.35)
+end
+
+local fade = TweenInfo.new(0.6)
+TweenService:Create(back, fade, { BackgroundTransparency = 1 }):Play()
+TweenService:Create(banner, fade, { ImageTransparency = 1 }):Play()
+for _, label in { title, tip, status } do
+	TweenService:Create(label, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+end
+task.wait(0.7)
+gui:Destroy()
+]]></string>
+      </Properties>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">LoadingImage</string>
+          <string name="Source"><![CDATA[--!strict
+-- Made by tools/gen_images.py: the loading screen picture (0 = none).
+return 138236627934136
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ReplicatedStorage" referent="5">
     <Properties>
       <string name="Name">ReplicatedStorage</string>
     </Properties>
-    <Item class="Folder" referent="3">
+    <Item class="Folder" referent="6">
       <Properties>
         <string name="Name">Shared</string>
       </Properties>
-      <Item class="ModuleScript" referent="4">
+      <Item class="ModuleScript" referent="7">
         <Properties>
           <string name="Name">Config</string>
           <string name="Source"><![CDATA[--!strict
@@ -415,7 +558,7 @@ return Config
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="5">
+      <Item class="ModuleScript" referent="8">
         <Properties>
           <string name="Name">Economy</string>
           <string name="Source"><![CDATA[--!strict
@@ -739,7 +882,7 @@ return Economy
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="6">
+      <Item class="ModuleScript" referent="9">
         <Properties>
           <string name="Name">Images</string>
           <string name="Source"><![CDATA[--!strict
@@ -824,7 +967,7 @@ return Images
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="7">
+      <Item class="ModuleScript" referent="10">
         <Properties>
           <string name="Name">Purchases</string>
           <string name="Source"><![CDATA[--!strict
@@ -959,7 +1102,7 @@ return Purchases
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="8">
+      <Item class="ModuleScript" referent="11">
         <Properties>
           <string name="Name">SaveLogic</string>
           <string name="Source"><![CDATA[--!strict
@@ -1250,11 +1393,11 @@ return SaveLogic
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="9">
+  <Item class="ServerScriptService" referent="12">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="10">
+    <Item class="Script" referent="13">
       <Properties>
         <string name="Name">Server</string>
         <token name="RunContext">0</token>
@@ -1264,7 +1407,7 @@ local Tycoon = require(script.Tycoon)
 Tycoon.start()
 ]]></string>
       </Properties>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="14">
         <Properties>
           <string name="Name">Build</string>
           <string name="Source"><![CDATA[--!strict
@@ -1446,7 +1589,7 @@ return Build
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="15">
         <Properties>
           <string name="Name">Buildings</string>
           <string name="Source"><![CDATA[--!strict
@@ -1851,7 +1994,7 @@ return Buildings
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="13">
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">Customers</string>
           <string name="Source"><![CDATA[--!strict
@@ -2413,7 +2556,7 @@ return Customers
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">ErrorLog</string>
           <string name="Source"><![CDATA[--!strict
@@ -2466,7 +2609,7 @@ return ErrorLog
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">Gulls</string>
           <string name="Source"><![CDATA[--!strict
@@ -2753,7 +2896,7 @@ return Gulls
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">Leaderboard</string>
           <string name="Source"><![CDATA[--!strict
@@ -2849,7 +2992,7 @@ return Leaderboard
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">Plot</string>
           <string name="Source"><![CDATA[--!strict
@@ -2862,6 +3005,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Images = require(ReplicatedStorage.Shared.Images)
 local Build = require(script.Parent.Build)
 local World = require(script.Parent.World)
 local UpgradeVisuals = require(script.Parent.UpgradeVisuals)
@@ -2886,6 +3030,7 @@ export type Plot = typeof(setmetatable(
 		bodyguard: boolean,
 		slots: { BasePart },
 		slotLabels: { TextLabel },
+		slotIcons: { ImageLabel },
 		tillPad: BasePart,
 		tillLabel: TextLabel,
 		ownerLabel: TextLabel,
@@ -2929,6 +3074,7 @@ function Plot.new(index: number): Plot
 		built = {},
 		slots = {},
 		slotLabels = {},
+		slotIcons = {},
 		trayChips = {},
 		golden = false,
 		bodyguard = false,
@@ -3060,11 +3206,19 @@ function Plot.new(index: number): Plot
 			Transparency = 1,
 			CanTouch = false,
 		})
-		local label = Build.billboard(slot, "", 4.5, 9, 3)
+		local label = Build.billboard(slot, "", 4.5, 11, 3)
 		local labelGui = label.Parent :: BillboardGui
 		labelGui.Enabled = false
+		-- a picture of the upgrade on the left, the name and price on the right
+		local icon = Instance.new("ImageLabel")
+		icon.Name = "Icon"
+		icon.BackgroundTransparency = 1
+		icon.Size = UDim2.fromScale(0.27, 1)
+		icon.ScaleType = Enum.ScaleType.Fit
+		icon.Parent = labelGui
 		self.slots[i] = slot
 		self.slotLabels[i] = label
+		self.slotIcons[i] = icon
 		slot.Touched:Connect(function(hit)
 			local player = playerFromHit(hit)
 			if not player or player ~= self.owner or not self.onButton then
@@ -3306,6 +3460,16 @@ end
 
 Plot.BRANCH_ID = "__branch"
 
+-- Show a picture next to a button's text, or just the text if there's none.
+function Plot.setIcon(self: Plot, i: number, image: string)
+	local icon = self.slotIcons[i]
+	local label = self.slotLabels[i]
+	icon.Image = image
+	icon.Visible = image ~= ""
+	label.Size = if image ~= "" then UDim2.fromScale(0.73, 1) else UDim2.fromScale(1, 1)
+	label.Position = if image ~= "" then UDim2.fromScale(0.27, 0) else UDim2.fromScale(0, 0)
+end
+
 function Plot.refreshButtons(self: Plot, state: Economy.State)
 	local available = Economy.available(state)
 	local branch = Economy.canOpenBranch(state)
@@ -3313,6 +3477,7 @@ function Plot.refreshButtons(self: Plot, state: Economy.State)
 		local u = available[i]
 		local label = self.slotLabels[i]
 		local gui = label.Parent :: BillboardGui
+		self:setIcon(i, if u and not (branch and i == 2) then Images.get(Images.upgrades, u.id) else "")
 		if branch and i == 2 then
 			-- the middle button becomes the new-branch button
 			local bonus = math.floor((state.branches + 1) * Config.Economy.BranchBonus * 100 + 0.5)
@@ -3353,7 +3518,7 @@ return Plot
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">RateLimit</string>
           <string name="Source"><![CDATA[--!strict
@@ -3389,7 +3554,7 @@ return RateLimit
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
@@ -3471,7 +3636,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">Rigs</string>
           <string name="Source"><![CDATA[--!strict
@@ -3672,7 +3837,7 @@ return Rigs
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">Rush</string>
           <string name="Source"><![CDATA[--!strict
@@ -3751,7 +3916,7 @@ return Rush
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">Saves</string>
           <string name="Source"><![CDATA[--!strict
@@ -3944,7 +4109,7 @@ return Saves
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">Scenery</string>
           <string name="Source"><![CDATA[--!strict
@@ -4432,7 +4597,7 @@ return Scenery
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">Shop</string>
           <string name="Source"><![CDATA[--!strict
@@ -4685,7 +4850,7 @@ return Shop
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">TestMenu</string>
           <string name="Source"><![CDATA[--!strict
@@ -4786,7 +4951,7 @@ return TestMenu
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
@@ -5435,7 +5600,7 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
@@ -6087,7 +6252,7 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">Weather</string>
           <string name="Source"><![CDATA[--!strict
@@ -6237,7 +6402,7 @@ return Weather
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -6501,15 +6666,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="30">
+  <Item class="StarterPlayer" referent="33">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="31">
+    <Item class="StarterPlayerScripts" referent="34">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="32">
+      <Item class="LocalScript" referent="35">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -6615,7 +6780,7 @@ notify.OnClientEvent:Connect(function(kind: unknown, text: unknown)
 end)
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="33">
+        <Item class="ModuleScript" referent="36">
           <Properties>
             <string name="Name">Ambience</string>
             <string name="Source"><![CDATA[--!strict
@@ -6980,7 +7145,7 @@ return Ambience
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="34">
+        <Item class="ModuleScript" referent="37">
           <Properties>
             <string name="Name">Celebrate</string>
             <string name="Source"><![CDATA[--!strict
@@ -7099,7 +7264,7 @@ return Celebrate
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="35">
+        <Item class="ModuleScript" referent="38">
           <Properties>
             <string name="Name">ChatTag</string>
             <string name="Source"><![CDATA[--!strict
@@ -7131,7 +7296,7 @@ return ChatTag
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="36">
+        <Item class="ModuleScript" referent="39">
           <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
@@ -7310,7 +7475,7 @@ return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="37">
+        <Item class="ModuleScript" referent="40">
           <Properties>
             <string name="Name">Goals</string>
             <string name="Source"><![CDATA[--!strict
@@ -7423,7 +7588,7 @@ return Goals
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="38">
+        <Item class="ModuleScript" referent="41">
           <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
@@ -7613,7 +7778,7 @@ return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="39">
+        <Item class="ModuleScript" referent="42">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -7827,7 +7992,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="40">
+        <Item class="ModuleScript" referent="43">
           <Properties>
             <string name="Name">NpcAnimator</string>
             <string name="Source"><![CDATA[--!strict
@@ -8012,7 +8177,7 @@ return NpcAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="41">
+        <Item class="ModuleScript" referent="44">
           <Properties>
             <string name="Name">Settings</string>
             <string name="Source"><![CDATA[--!strict
@@ -8076,7 +8241,7 @@ return Settings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="42">
+        <Item class="ModuleScript" referent="45">
           <Properties>
             <string name="Name">Shop</string>
             <string name="Source"><![CDATA[--!strict
@@ -8300,7 +8465,7 @@ return Shop
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="43">
+        <Item class="ModuleScript" referent="46">
           <Properties>
             <string name="Name">Sounds</string>
             <string name="Source"><![CDATA[--!strict
@@ -8387,7 +8552,7 @@ return Sounds
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="44">
+        <Item class="ModuleScript" referent="47">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
@@ -8628,7 +8793,7 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="45">
+        <Item class="ModuleScript" referent="48">
           <Properties>
             <string name="Name">Theme</string>
             <string name="Source"><![CDATA[--!strict
@@ -8708,7 +8873,7 @@ return Theme
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="46">
+        <Item class="ModuleScript" referent="49">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -8882,7 +9047,7 @@ return Tutorial
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="47">
+        <Item class="ModuleScript" referent="50">
           <Properties>
             <string name="Name">Ui</string>
             <string name="Source"><![CDATA[--!strict
@@ -8994,7 +9159,7 @@ return Ui
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="48">
+  <Item class="Workspace" referent="51">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>
