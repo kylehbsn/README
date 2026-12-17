@@ -4,6 +4,8 @@
 -- Kept clear: the queue (x = 0, z 9..23), the till (x 12..18, z 6..13),
 -- the buttons (z -13..-7) and the menu board (-5.5, 13).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Images = require(ReplicatedStorage.Shared.Images)
 local Build = require(script.Parent.Build)
 local Rigs = require(script.Parent.Rigs)
 local Buildings = require(script.Parent.Buildings)
@@ -49,6 +51,15 @@ local function fryer(folder: Instance, ctx: Ctx, x: number, z: number, size: num
 	})
 	part(folder, { Name = "Handle", Size = Vector3.new(0.3, 0.3, 2), CFrame = at(x, h + 0.5, z + d / 2 + 0.1), Color = STEEL })
 	steam(oil, 3 + size * 2)
+	local bubbles = Instance.new("ParticleEmitter")
+	bubbles.Rate = 6
+	bubbles.Lifetime = NumberRange.new(0.3, 0.6)
+	bubbles.Speed = NumberRange.new(0.5, 1.2)
+	bubbles.SpreadAngle = Vector2.new(40, 40)
+	bubbles.Size = NumberSequence.new(0.18, 0.05)
+	bubbles.Color = ColorSequence.new(Color3.fromRGB(255, 235, 150))
+	bubbles.LightEmission = 0.4
+	bubbles.Parent = oil
 	if sparkly then
 		local s = Instance.new("Sparkles")
 		s.SparkleColor = Color3.fromRGB(255, 240, 120)
@@ -79,24 +90,44 @@ local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt
 	model.Name = name
 	local hs = Rigs.size(model, "Head")
 	local ts = Rigs.size(model, "UpperTorso")
-	local function piece(size: Vector3, colour: Color3, onPart: string, offset: CFrame, kind: string?)
+	local function piece(size: Vector3, colour: Color3, onPart: string, offset: CFrame, kind: string?, material: Enum.Material?): Part
 		local p = Instance.new("Part")
 		p.Size = size
 		p.Color = colour
-		p.Material = Enum.Material.SmoothPlastic
+		p.Material = material or Enum.Material.SmoothPlastic
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.CastShadow = false
 		Rigs.attach(model, onPart, p, offset * Rigs.shape(p, kind))
+		return p
 	end
 	if style == "guard" then
 		piece(Vector3.new(hs.X * 0.9, hs.Y * 0.18, 0.1), Color3.fromRGB(15, 15, 20), "Head", CFrame.new(0, hs.Y * 0.08, -hs.Z * 0.5 - 0.03))
+		-- hi-vis jacket with reflective stripes
+		local hiVis = Color3.fromRGB(215, 255, 40)
+		piece(Vector3.new(ts.X * 1.06, ts.Y * 0.98, ts.Z * 1.1), hiVis, "UpperTorso", CFrame.new(0, -ts.Y * 0.02, 0))
+		for _, y in { -0.18, 0.12 } do
+			piece(Vector3.new(ts.X * 1.08, ts.Y * 0.08, ts.Z * 1.12), Color3.fromRGB(220, 225, 230), "UpperTorso", CFrame.new(0, ts.Y * y, 0), nil, Enum.Material.Neon)
+		end
+		local vest = piece(Vector3.new(ts.X * 0.5, ts.Y * 0.2, 0.05), Color3.fromRGB(20, 20, 25), "UpperTorso", CFrame.new(0, ts.Y * 0.33, ts.Z * 0.56 + 0.03))
+		local back = Build.label(vest, Enum.NormalId.Back, "SECURITY", Color3.new(1, 1, 1))
+		back.Font = Enum.Font.GothamBlack
+		model:SetAttribute("Staff", "guard")
 	else
-		-- chef's hat and apron
 		-- chef's hat: a band, then a puffy top, sitting on the head
 		piece(Vector3.new(hs.Y * 0.5, hs.X * 0.92, hs.Z * 0.92), WHITE, "Head", CFrame.new(0, hs.Y * 0.62, 0), "cylinder")
 		piece(Vector3.new(hs.X * 1.15, hs.Y * 0.6, hs.Z * 1.15), WHITE, "Head", CFrame.new(0, hs.Y * 0.98, 0), "dome")
-		piece(Vector3.new(ts.X * 0.75, ts.Y * 1.3, 0.1), WHITE, "UpperTorso", CFrame.new(0, -ts.Y * 0.25, -ts.Z * 0.5 - 0.05))
+		-- apron with the chippy's badge on it
+		local apron = piece(Vector3.new(ts.X * 0.75, ts.Y * 1.3, 0.1), WHITE, "UpperTorso", CFrame.new(0, -ts.Y * 0.25, -ts.Z * 0.5 - 0.05))
+		local badge = piece(Vector3.new(ts.X * 0.32, ts.X * 0.32, 0.02), WHITE, "UpperTorso", CFrame.new(0, -ts.Y * 0.05, -ts.Z * 0.5 - 0.11))
+		badge.Transparency = 1
+		Build.decal(badge, "cod", Enum.NormalId.Front, Images.upgrades)
+		local _ = apron
+		-- red neckerchief: a knot at the collar and a little triangle
+		local red = Color3.fromRGB(220, 45, 50)
+		piece(Vector3.new(ts.Y * 0.14, ts.X * 0.55, ts.Z * 1.05), red, "UpperTorso", CFrame.new(0, ts.Y * 0.47, 0), "cylinder")
+		piece(Vector3.new(0.05, ts.Y * 0.28, ts.X * 0.28), red, "UpperTorso", CFrame.new(0, ts.Y * 0.32, -ts.Z * 0.5 - 0.12) * CFrame.Angles(0, math.pi / 2, math.rad(45)))
+		model:SetAttribute("Staff", "chef")
 	end
 	local head = model:FindFirstChild("Head") :: BasePart
 	local tag = Build.billboard(head, name, 2.2 * scale, 5, 1.4)
@@ -441,15 +472,59 @@ local builders: { [string]: Builder } = {
 	end,
 	statue = function(folder, ctx)
 		local at = ctx.at
-		part(folder, {
-			Name = "Plinth",
-			Size = Vector3.new(4, 2, 4),
-			CFrame = at(19, 1, -16),
-			Color = Color3.fromRGB(200, 200, 205),
-			Material = Enum.Material.Marble,
+		local marble = Color3.fromRGB(225, 225, 230)
+		-- stepped marble plinth with a plaque
+		part(folder, { Name = "PlinthStep", Size = Vector3.new(6, 0.8, 6), CFrame = at(19, 0.4, -16), Color = marble, Material = Enum.Material.Marble })
+		local plinth = part(folder, { Name = "Plinth", Size = Vector3.new(4.4, 3, 4.4), CFrame = at(19, 2.3, -16), Color = marble, Material = Enum.Material.Marble })
+		local plaque = Build.label(plinth, Enum.NormalId.Back, "OUR\nCOD", Color3.fromRGB(120, 85, 20))
+		plaque.Font = Enum.Font.Bodoni
+		part(folder, { Name = "PlinthTop", Size = Vector3.new(5, 0.6, 5), CFrame = at(19, 4.1, -16), Color = marble, Material = Enum.Material.Marble })
+		-- a big bronze cod leaping off it, tail on the plinth
+		local bronze = Color3.fromRGB(190, 140, 70)
+		local cf = at(19, 8.6, -16) * CFrame.Angles(0, math.rad(-20), math.rad(-75))
+		part(folder, { Name = "CodBody", shape = "Ball", Size = Vector3.new(6.5, 3.2, 2), CFrame = cf, Color = bronze, Material = Enum.Material.Metal })
+		part(folder, { Name = "CodHead", shape = "Ball", Size = Vector3.new(2.6, 2.6, 1.9), CFrame = cf * CFrame.new(-2.6, 0.1, 0), Color = bronze, Material = Enum.Material.Metal })
+		for side = -1, 1, 2 do
+			part(folder, {
+				Name = "CodTail",
+				shape = "Wedge",
+				Size = Vector3.new(0.4, 1.6, 2.4),
+				CFrame = cf * CFrame.new(3.9, side * 0.9, 0) * CFrame.Angles(0, math.pi / 2, if side == 1 then 0 else math.pi),
+				Color = bronze,
+				Material = Enum.Material.Metal,
+			})
+			part(folder, {
+				Name = "CodEye",
+				shape = "Ball",
+				Size = Vector3.new(0.6, 0.6, 0.3),
+				CFrame = cf * CFrame.new(-3.1, 0.5, side * 0.85),
+				Color = Color3.fromRGB(30, 25, 20),
+			})
+		end
+		part(folder, { Name = "CodFin", shape = "Wedge", Size = Vector3.new(0.3, 1.2, 2), CFrame = cf * CFrame.new(0.2, 1.8, 0) * CFrame.Angles(0, math.pi / 2, 0), Color = bronze, Material = Enum.Material.Metal })
+		-- and a crown, obviously
+		local crown = part(folder, {
+			Name = "CodCrown",
+			shape = "Cylinder",
+			Size = Vector3.new(0.9, 2, 2),
+			CFrame = cf * CFrame.new(-4.3, 0, 0), -- the body's long axis is nearly upright
+			Color = GOLD,
+			Material = Enum.Material.Neon,
 		})
-		-- a cod standing proudly on its tail
-		fish(folder, at(19, 6.5, -16) * CFrame.Angles(0, 0, math.rad(80)), 2, Color3.fromRGB(150, 160, 170), Enum.Material.Metal)
+		local shine = Instance.new("Sparkles")
+		shine.SparkleColor = GOLD
+		shine.Parent = crown
+		-- spotlights on the ground pointing up at it
+		for _, dx in { -3.4, 3.4 } do
+			local lamp = part(folder, { Name = "Uplight", Size = Vector3.new(0.8, 0.5, 0.8), CFrame = at(19 + dx, 0.25, -12.5), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
+			local light = Instance.new("SpotLight")
+			light.Face = Enum.NormalId.Top
+			light.Angle = 50
+			light.Range = 14
+			light.Brightness = 3
+			light.Color = Color3.fromRGB(255, 230, 170)
+			light.Parent = lamp
+		end
 	end,
 	lights = function(folder, ctx)
 		local w = ctx.info.halfWidth

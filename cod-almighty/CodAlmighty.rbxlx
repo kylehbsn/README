@@ -1444,6 +1444,7 @@ return Build
 -- All three share the same front line (z = 7.5) and serving counter spot,
 -- so the queue, till and buttons never move. Plot space: +Z faces the sea.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
@@ -1455,14 +1456,15 @@ export type Info = {
 	roofY: number, -- top of the roof
 	halfWidth: number, -- half the width of the front
 	frontZ: number, -- the front face
+	trayX: number, -- where the chip tray sits on the counter
 }
 
 local Buildings = {}
 
 Buildings.Info = {
-	Van = { roofY = 8.5, halfWidth = 7, frontZ = 7.5 },
-	Kiosk = { roofY = 10, halfWidth = 10, frontZ = 7.5 },
-	Shop = { roofY = 15.5, halfWidth = 12, frontZ = 7.5 },
+	Van = { roofY = 8.5, halfWidth = 7, frontZ = 7.5, trayX = -3 },
+	Kiosk = { roofY = 10, halfWidth = 10, frontZ = 7.5, trayX = -5.6 },
+	Shop = { roofY = 15.5, halfWidth = 12, frontZ = 7.5, trayX = -6.6 },
 } :: { [string]: Info }
 
 local WHITE = Color3.new(1, 1, 1)
@@ -1497,6 +1499,27 @@ local function poster(folder: Instance, at: At, name: string, x: number, y: numb
 		CastShadow = false,
 	})
 	Build.decal(p, name, Enum.NormalId.Back)
+end
+
+-- A glowing neon OPEN sign (flickers now and then on each device).
+local function openSign(folder: Instance, at: At, x: number, y: number, z: number)
+	local board = Build.part(folder, {
+		Name = "OpenSign",
+		Size = Vector3.new(2.4, 0.9, 0.1),
+		CFrame = at(x, y, z) * CFrame.Angles(0, math.pi, 0),
+		Color = Color3.fromRGB(20, 15, 30),
+		CanCollide = false,
+		CastShadow = false,
+	})
+	local label = Build.label(board, Enum.NormalId.Front, "OPEN", Color3.fromRGB(255, 80, 170))
+	local gui = label.Parent :: SurfaceGui
+	gui.LightInfluence = 0
+	gui.Brightness = 2.5
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(255, 160, 220)
+	stroke.Thickness = 2
+	stroke.Parent = label
+	CollectionService:AddTag(label, "NeonFlicker")
 end
 
 local function counter(folder: Instance, at: At, width: number)
@@ -1588,6 +1611,7 @@ local function van(folder: Instance, at: At)
 	}))
 	poster(folder, at, "poster_fresh", -5.6, 4.6, 7.58, 2, 2.67)
 	poster(folder, at, "poster_prices", 5.5, 4.8, 7.58, 2.6, 1.95)
+	openSign(folder, at, 5.5, 6.75, 7.6)
 	Build.part(folder, {
 		Name = "Awning",
 		Size = Vector3.new(9, 0.3, 2.4),
@@ -1666,6 +1690,7 @@ local function kiosk(folder: Instance, at: At)
 	}))
 	poster(folder, at, "poster_fresh", -8.45, 4.4, 7.58, 2, 2.67)
 	poster(folder, at, "poster_prices", 8.45, 4.6, 7.58, 2, 1.5)
+	openSign(folder, at, -8.45, 6.6, 7.6)
 	stripes(folder, at, 16, 7.9, 8.8, Color3.fromRGB(230, 70, 70), WHITE)
 	-- side window
 	Build.part(folder, {
@@ -1749,6 +1774,7 @@ local function shop(folder: Instance, at: At)
 	-- posters stuck inside the shop windows
 	poster(folder, at, "poster_fresh", -9.9, 4.1, 7.88, 1.8, 2.4)
 	poster(folder, at, "poster_prices", 9.7, 4.3, 7.88, 2.4, 1.8)
+	openSign(folder, at, -8.3, 5.85, 7.9)
 	for _, x in { -8.5, 8.5 } do
 		Build.part(folder, {
 			Name = "Window",
@@ -1824,6 +1850,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
 local Rigs = require(script.Parent.Rigs)
+local Images = require(ReplicatedStorage.Shared.Images)
 
 local Customers = {}
 
@@ -2013,10 +2040,50 @@ local function makeRigNpc(): Npc?
 		p.CastShadow = false
 		p.Transparency = if hidden then 1 else 0
 		Rigs.attach(model, onPart, p, offset * Rigs.shape(p, kind))
+		return p
 	end
+	-- an optional extra (hats, glasses, bags...), switched on by dress()
+	local function extra(group: string, name: string, size: Vector3, colour: Color3, onPart: string, offset: CFrame, kind: string?, keepColour: boolean?): BasePart
+		local p = piece(name, size, colour, onPart, offset, true, nil, kind)
+		p:SetAttribute("Acc", group)
+		p:SetAttribute("KeepColour", keepColour == true)
+		return p
+	end
+	local ts = Rigs.size(model, "UpperTorso")
 	-- all round, and sitting on top of the head so nothing cuts across the face
 	-- flat cap, tipped forward a touch
-	piece("Hat", Vector3.new(hs.Y * 0.2, hs.X * 1.12, hs.Z * 1.12), HATS[1], "Head", CFrame.new(0, hs.Y * 0.5, hs.Z * 0.02) * CFrame.Angles(math.rad(-8), 0, 0), true, nil, "cylinder")
+	piece("Hat", Vector3.new(hs.Y * 0.2, hs.X * 1.12, hs.Z * 1.12), HATS[1], "Head", CFrame.new(0, hs.Y * 0.5, hs.Z * 0.02) * CFrame.Angles(math.rad(-8), 0, 0), true, nil, "cylinder"):SetAttribute(
+		"Acc",
+		"hat:flat"
+	)
+	-- baseball cap (brim at the front, which is -Z)
+	extra("hat:cap", "CapCrown", Vector3.new(hs.X * 1.05, hs.Y * 0.5, hs.Z * 1.05), HATS[1], "Head", CFrame.new(0, hs.Y * 0.38, 0), "dome")
+	extra("hat:cap", "CapBrim", Vector3.new(hs.X * 0.8, hs.Y * 0.06, hs.Z * 0.5), HATS[1], "Head", CFrame.new(0, hs.Y * 0.34, -hs.Z * 0.62))
+	-- bucket hat
+	extra("hat:bucket", "BucketTop", Vector3.new(hs.Y * 0.36, hs.X * 1.02, hs.Z * 1.02), HATS[1], "Head", CFrame.new(0, hs.Y * 0.56, 0), "cylinder")
+	extra("hat:bucket", "BucketBrim", Vector3.new(hs.Y * 0.06, hs.X * 1.45, hs.Z * 1.45), HATS[1], "Head", CFrame.new(0, hs.Y * 0.4, 0), "cylinder")
+	-- big floppy sun hat with a ribbon
+	extra("hat:sun", "SunBrim", Vector3.new(hs.Y * 0.05, hs.X * 2, hs.Z * 2), Color3.fromRGB(240, 220, 160), "Head", CFrame.new(0, hs.Y * 0.42, 0), "cylinder", true)
+	extra("hat:sun", "SunTop", Vector3.new(hs.X * 1.02, hs.Y * 0.55, hs.Z * 1.02), Color3.fromRGB(240, 220, 160), "Head", CFrame.new(0, hs.Y * 0.45, 0), "dome", true)
+	extra("hat:sun", "SunRibbon", Vector3.new(hs.Y * 0.1, hs.X * 1.04, hs.Z * 1.04), HATS[2], "Head", CFrame.new(0, hs.Y * 0.5, 0), "cylinder")
+	-- sunglasses, a scarf, a backpack and a shopping bag
+	extra("glasses", "Sunglasses", Vector3.new(hs.X * 0.9, hs.Y * 0.16, 0.08), Color3.fromRGB(20, 20, 28), "Head", CFrame.new(0, hs.Y * 0.08, -hs.Z * 0.5 - 0.04), nil, true)
+	extra("scarf", "ScarfRing", Vector3.new(ts.Y * 0.2, ts.X * 0.62, ts.Z * 1.1), HATS[2], "UpperTorso", CFrame.new(0, ts.Y * 0.46, 0), "cylinder")
+	extra("scarf", "ScarfTail", Vector3.new(ts.X * 0.18, ts.Y * 0.5, 0.1), HATS[2], "UpperTorso", CFrame.new(ts.X * 0.18, ts.Y * 0.18, -ts.Z * 0.5 - 0.06))
+	extra("backpack", "Backpack", Vector3.new(ts.X * 0.7, ts.Y * 0.75, ts.Z * 0.5), HATS[3], "UpperTorso", CFrame.new(0, -ts.Y * 0.02, ts.Z * 0.5 + ts.Z * 0.25))
+	extra("bag", "ShoppingBag", Vector3.new(0.75, 0.85, 0.35), Color3.fromRGB(250, 250, 245), "LeftHand", CFrame.new(0, -0.6, 0), nil, true)
+	extra("bag", "BagHandle", Vector3.new(0.08, 0.35, 0.3), Color3.fromRGB(250, 250, 245), "LeftHand", CFrame.new(0, -0.05, 0), nil, true)
+	-- shirt patterns (tinted the shirt's colour in dress())
+	local torso = model:FindFirstChild("UpperTorso") :: BasePart
+	for _, face in Build.SIDE_FACES do
+		local t = Instance.new("Texture")
+		t.Name = "ShirtPattern"
+		t.Face = face
+		t.StudsPerTileU = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then ts.Z else ts.X
+		t.StudsPerTileV = ts.Y
+		t.Transparency = 1
+		t.Parent = torso
+	end
 	-- hair: a dome over the top and back of the head
 	piece("Hair", Vector3.new(hs.X * 1.06, hs.Y * 0.55, hs.Z * 1.08), HAIRS[1], "Head", CFrame.new(0, hs.Y * 0.36, hs.Z * 0.08), true, nil, "dome")
 	piece("VipHat", Vector3.new(hs.Y * 0.95, hs.X * 0.8, hs.Z * 0.8), Color3.fromRGB(25, 25, 30), "Head", CFrame.new(0, hs.Y * 0.95, 0), true, nil, "cylinder")
@@ -2028,6 +2095,7 @@ local function makeRigNpc(): Npc?
 	cone.Transparency = 1
 	cone.CastShadow = false
 	Rigs.attach(model, "RightHand", cone, CFrame.new(0, 0.1, -0.45) * CFrame.Angles(math.pi, 0, 0))
+	Build.texture(cone, "chip_paper", 0.6, 0.6, Build.ALL_FACES) -- wrapped in chip paper
 	piece("ConeChips", Vector3.new(0.45, 0.35, 0.45), Color3.fromRGB(255, 215, 90), "RightHand", CFrame.new(0, 0.65, -0.45), true)
 	local tag = Build.billboard(head, "", 2.5, 4, 1.5)
 	tag.TextColor3 = Color3.fromRGB(120, 255, 120);
@@ -2052,22 +2120,78 @@ local function takeNpc(): Npc
 	return npc
 end
 
+local PATTERNS = { "", "", "", "shirt_stripes", "shirt_hawaiian", "shirt_hoodie", "shirt_football" }
+local ACC_COLOURS = {
+	Color3.fromRGB(240, 70, 70),
+	Color3.fromRGB(60, 120, 220),
+	Color3.fromRGB(255, 200, 50),
+	Color3.fromRGB(90, 190, 110),
+	Color3.fromRGB(250, 250, 250),
+	Color3.fromRGB(40, 40, 50),
+}
+
+-- Pick this customer's outfit: shirt pattern, hat or hair, and extras.
+local function dressRig(npc: Npc, r: Random, shirt: Color3)
+	local torso = npc.model:FindFirstChild("UpperTorso")
+	local pattern = PATTERNS[r:NextInteger(1, #PATTERNS)]
+	local image = Images.get(Images.textures, pattern)
+	if torso then
+		for _, t in torso:GetChildren() do
+			if t:IsA("Texture") and t.Name == "ShirtPattern" then
+				-- the hoodie pocket is only on the front
+				local show = image ~= "" and (pattern ~= "shirt_hoodie" or t.Face == Enum.NormalId.Front)
+				t.Texture = image
+				t.Color3 = shirt
+				t.Transparency = if show then 0 else 1
+			end
+		end
+	end
+	local hats = { "hat:flat", "hat:cap", "hat:bucket", "hat:sun" }
+	local on: { [string]: boolean } = {}
+	if npc.vip == nil and r:NextNumber() < 0.55 then
+		on[hats[r:NextInteger(1, #hats)]] = true
+	end
+	on.glasses = r:NextNumber() < 0.25
+	on.scarf = r:NextNumber() < 0.15
+	on.backpack = r:NextNumber() < 0.15
+	on.bag = r:NextNumber() < 0.2
+	local colours: { [string]: Color3 } = {}
+	for _, p in npc.model:GetChildren() do
+		local group = p:GetAttribute("Acc")
+		if p:IsA("BasePart") and type(group) == "string" then
+			p.Transparency = if on[group] then 0 else 1
+			if on[group] and p:GetAttribute("KeepColour") ~= true then
+				colours[group] = colours[group] or ACC_COLOURS[r:NextInteger(1, #ACC_COLOURS)]
+				p.Color = colours[group]
+			end
+		end
+	end
+	local hatOn = false
+	for _, h in hats do
+		hatOn = hatOn or on[h] == true
+	end
+	return hatOn
+end
+
 local function dress(npc: Npc)
 	local r = Random.new()
 	local shirt = SHIRTS[r:NextInteger(1, #SHIRTS)]
 	local skin = SKINS[r:NextInteger(1, #SKINS)]
+	local hat = npc.model:FindFirstChild("Hat") :: BasePart
+	local hair = npc.model:FindFirstChild("Hair") :: BasePart
+	local showHat
 	if npc.rig then
 		Rigs.dress(npc.model, { skin = skin, shirt = shirt, trousers = TROUSERS[r:NextInteger(1, #TROUSERS)] })
+		showHat = dressRig(npc, r, shirt)
 	else
 		npc.root.Color = shirt;
 		(npc.model:FindFirstChild("Head") :: BasePart).Color = skin
+		showHat = r:NextNumber() < 0.5
+		hat.Transparency = if showHat then 0 else 1
+		hat.Color = HATS[r:NextInteger(1, #HATS)]
 	end
-	local hat = npc.model:FindFirstChild("Hat") :: BasePart
-	local showHat = r:NextNumber() < 0.5
-	hat.Transparency = if showHat then 0 else 1
-	hat.Color = HATS[r:NextInteger(1, #HATS)]
-	local hair = npc.model:FindFirstChild("Hair") :: BasePart
-	hair.Transparency = if showHat then 1 else 0
+	local isVip = npc.vip ~= nil
+	hair.Transparency = if showHat or isVip then 1 else 0
 	hair.Color = HAIRS[r:NextInteger(1, #HAIRS)]
 	for _, child in npc.model:GetChildren() do
 		if child.Name == "Arm" and child:IsA("BasePart") then
@@ -2075,7 +2199,6 @@ local function dress(npc: Npc)
 		end
 	end
 	Customers.showChips(npc, false)
-	local isVip = npc.vip ~= nil
 	for _, name in { "VipHat", "VipBand" } do
 		(npc.model:FindFirstChild(name) :: BasePart).Transparency = if isVip then 0 else 1
 	end
@@ -2093,6 +2216,8 @@ local function dress(npc: Npc)
 end
 
 function Customers.showChips(npc: Npc, on: boolean)
+	-- walking off munching (animated on each device by NpcAnimator)
+	npc.model:SetAttribute("Eating", on)
 	for _, name in { "Cone", "ConeChips" } do
 		local p = npc.model:FindFirstChild(name)
 		if p and p:IsA("BasePart") then
@@ -2738,6 +2863,7 @@ export type Plot = typeof(setmetatable(
 		building: Folder?,
 		builtStage: string?,
 		extras: Folder?,
+		trayChips: { BasePart },
 		golden: boolean,
 		bodyguard: boolean,
 		slots: { BasePart },
@@ -2785,6 +2911,7 @@ function Plot.new(index: number): Plot
 		built = {},
 		slots = {},
 		slotLabels = {},
+		trayChips = {},
 		golden = false,
 		bodyguard = false,
 	}, Plot) :: any
@@ -3031,7 +3158,39 @@ function Plot.setStage(self: Plot, stage: string)
 		return self:at(x, y, z)
 	end, stage)
 	self.builtStage = stage
+	self:buildTray()
 	self:buildExtras()
+end
+
+-- A tray of chips on the counter that piles up as the till fills.
+function Plot.buildTray(self: Plot)
+	local building = self.building :: Folder
+	local x = Buildings.Info[self.builtStage or "Van"].trayX
+	Build.part(building, {
+		Name = "ChipTray",
+		Size = Vector3.new(1.8, 0.25, 1.2),
+		CFrame = self:at(x, 4.18, 8.7),
+		Color = Color3.fromRGB(200, 205, 210),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+	})
+	local chips = {}
+	local r = Random.new(self.index)
+	for i = 1, 18 do
+		local layer = (i - 1) // 6
+		chips[i] = Build.part(building, {
+			Name = "TrayChip",
+			Size = Vector3.new(0.18, 0.18, 0.9),
+			CFrame = self:at(x + r:NextNumber(-0.65, 0.65), 4.42 + layer * 0.17, 8.7 + r:NextNumber(-0.2, 0.2))
+				* CFrame.Angles(0, r:NextNumber(-0.5, 0.5), r:NextNumber(-0.3, 0.3)),
+			Color = Color3.fromRGB(255, 210, 90),
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+			Transparency = 1,
+		})
+	end
+	self.trayChips = chips
 end
 
 -- Paid-pass looks: Golden Chippy crown and glitter, and Big Ron the bodyguard.
@@ -3164,6 +3323,12 @@ end
 
 function Plot.refreshTill(self: Plot, state: Economy.State)
 	self.tillLabel.Text = "Till: " .. Economy.formatCash(state.till) .. "\nStep here to collect"
+	-- the chip tray fills up as the till does (measured in seconds of earnings)
+	local seconds = state.till / math.max(Economy.incomePerSecond(state), 1)
+	local shown = math.clamp(math.floor(seconds / 4), 0, #self.trayChips)
+	for i, chip in self.trayChips do
+		chip.Transparency = if i <= shown then 0 else 1
+	end
 end
 
 return Plot
@@ -5245,6 +5410,8 @@ return Tycoon
 -- Kept clear: the queue (x = 0, z 9..23), the till (x 12..18, z 6..13),
 -- the buttons (z -13..-7) and the menu board (-5.5, 13).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Images = require(ReplicatedStorage.Shared.Images)
 local Build = require(script.Parent.Build)
 local Rigs = require(script.Parent.Rigs)
 local Buildings = require(script.Parent.Buildings)
@@ -5290,6 +5457,15 @@ local function fryer(folder: Instance, ctx: Ctx, x: number, z: number, size: num
 	})
 	part(folder, { Name = "Handle", Size = Vector3.new(0.3, 0.3, 2), CFrame = at(x, h + 0.5, z + d / 2 + 0.1), Color = STEEL })
 	steam(oil, 3 + size * 2)
+	local bubbles = Instance.new("ParticleEmitter")
+	bubbles.Rate = 6
+	bubbles.Lifetime = NumberRange.new(0.3, 0.6)
+	bubbles.Speed = NumberRange.new(0.5, 1.2)
+	bubbles.SpreadAngle = Vector2.new(40, 40)
+	bubbles.Size = NumberSequence.new(0.18, 0.05)
+	bubbles.Color = ColorSequence.new(Color3.fromRGB(255, 235, 150))
+	bubbles.LightEmission = 0.4
+	bubbles.Parent = oil
 	if sparkly then
 		local s = Instance.new("Sparkles")
 		s.SparkleColor = Color3.fromRGB(255, 240, 120)
@@ -5320,24 +5496,44 @@ local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt
 	model.Name = name
 	local hs = Rigs.size(model, "Head")
 	local ts = Rigs.size(model, "UpperTorso")
-	local function piece(size: Vector3, colour: Color3, onPart: string, offset: CFrame, kind: string?)
+	local function piece(size: Vector3, colour: Color3, onPart: string, offset: CFrame, kind: string?, material: Enum.Material?): Part
 		local p = Instance.new("Part")
 		p.Size = size
 		p.Color = colour
-		p.Material = Enum.Material.SmoothPlastic
+		p.Material = material or Enum.Material.SmoothPlastic
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.CastShadow = false
 		Rigs.attach(model, onPart, p, offset * Rigs.shape(p, kind))
+		return p
 	end
 	if style == "guard" then
 		piece(Vector3.new(hs.X * 0.9, hs.Y * 0.18, 0.1), Color3.fromRGB(15, 15, 20), "Head", CFrame.new(0, hs.Y * 0.08, -hs.Z * 0.5 - 0.03))
+		-- hi-vis jacket with reflective stripes
+		local hiVis = Color3.fromRGB(215, 255, 40)
+		piece(Vector3.new(ts.X * 1.06, ts.Y * 0.98, ts.Z * 1.1), hiVis, "UpperTorso", CFrame.new(0, -ts.Y * 0.02, 0))
+		for _, y in { -0.18, 0.12 } do
+			piece(Vector3.new(ts.X * 1.08, ts.Y * 0.08, ts.Z * 1.12), Color3.fromRGB(220, 225, 230), "UpperTorso", CFrame.new(0, ts.Y * y, 0), nil, Enum.Material.Neon)
+		end
+		local vest = piece(Vector3.new(ts.X * 0.5, ts.Y * 0.2, 0.05), Color3.fromRGB(20, 20, 25), "UpperTorso", CFrame.new(0, ts.Y * 0.33, ts.Z * 0.56 + 0.03))
+		local back = Build.label(vest, Enum.NormalId.Back, "SECURITY", Color3.new(1, 1, 1))
+		back.Font = Enum.Font.GothamBlack
+		model:SetAttribute("Staff", "guard")
 	else
-		-- chef's hat and apron
 		-- chef's hat: a band, then a puffy top, sitting on the head
 		piece(Vector3.new(hs.Y * 0.5, hs.X * 0.92, hs.Z * 0.92), WHITE, "Head", CFrame.new(0, hs.Y * 0.62, 0), "cylinder")
 		piece(Vector3.new(hs.X * 1.15, hs.Y * 0.6, hs.Z * 1.15), WHITE, "Head", CFrame.new(0, hs.Y * 0.98, 0), "dome")
-		piece(Vector3.new(ts.X * 0.75, ts.Y * 1.3, 0.1), WHITE, "UpperTorso", CFrame.new(0, -ts.Y * 0.25, -ts.Z * 0.5 - 0.05))
+		-- apron with the chippy's badge on it
+		local apron = piece(Vector3.new(ts.X * 0.75, ts.Y * 1.3, 0.1), WHITE, "UpperTorso", CFrame.new(0, -ts.Y * 0.25, -ts.Z * 0.5 - 0.05))
+		local badge = piece(Vector3.new(ts.X * 0.32, ts.X * 0.32, 0.02), WHITE, "UpperTorso", CFrame.new(0, -ts.Y * 0.05, -ts.Z * 0.5 - 0.11))
+		badge.Transparency = 1
+		Build.decal(badge, "cod", Enum.NormalId.Front, Images.upgrades)
+		local _ = apron
+		-- red neckerchief: a knot at the collar and a little triangle
+		local red = Color3.fromRGB(220, 45, 50)
+		piece(Vector3.new(ts.Y * 0.14, ts.X * 0.55, ts.Z * 1.05), red, "UpperTorso", CFrame.new(0, ts.Y * 0.47, 0), "cylinder")
+		piece(Vector3.new(0.05, ts.Y * 0.28, ts.X * 0.28), red, "UpperTorso", CFrame.new(0, ts.Y * 0.32, -ts.Z * 0.5 - 0.12) * CFrame.Angles(0, math.pi / 2, math.rad(45)))
+		model:SetAttribute("Staff", "chef")
 	end
 	local head = model:FindFirstChild("Head") :: BasePart
 	local tag = Build.billboard(head, name, 2.2 * scale, 5, 1.4)
@@ -5682,15 +5878,59 @@ local builders: { [string]: Builder } = {
 	end,
 	statue = function(folder, ctx)
 		local at = ctx.at
-		part(folder, {
-			Name = "Plinth",
-			Size = Vector3.new(4, 2, 4),
-			CFrame = at(19, 1, -16),
-			Color = Color3.fromRGB(200, 200, 205),
-			Material = Enum.Material.Marble,
+		local marble = Color3.fromRGB(225, 225, 230)
+		-- stepped marble plinth with a plaque
+		part(folder, { Name = "PlinthStep", Size = Vector3.new(6, 0.8, 6), CFrame = at(19, 0.4, -16), Color = marble, Material = Enum.Material.Marble })
+		local plinth = part(folder, { Name = "Plinth", Size = Vector3.new(4.4, 3, 4.4), CFrame = at(19, 2.3, -16), Color = marble, Material = Enum.Material.Marble })
+		local plaque = Build.label(plinth, Enum.NormalId.Back, "OUR\nCOD", Color3.fromRGB(120, 85, 20))
+		plaque.Font = Enum.Font.Bodoni
+		part(folder, { Name = "PlinthTop", Size = Vector3.new(5, 0.6, 5), CFrame = at(19, 4.1, -16), Color = marble, Material = Enum.Material.Marble })
+		-- a big bronze cod leaping off it, tail on the plinth
+		local bronze = Color3.fromRGB(190, 140, 70)
+		local cf = at(19, 8.6, -16) * CFrame.Angles(0, math.rad(-20), math.rad(-75))
+		part(folder, { Name = "CodBody", shape = "Ball", Size = Vector3.new(6.5, 3.2, 2), CFrame = cf, Color = bronze, Material = Enum.Material.Metal })
+		part(folder, { Name = "CodHead", shape = "Ball", Size = Vector3.new(2.6, 2.6, 1.9), CFrame = cf * CFrame.new(-2.6, 0.1, 0), Color = bronze, Material = Enum.Material.Metal })
+		for side = -1, 1, 2 do
+			part(folder, {
+				Name = "CodTail",
+				shape = "Wedge",
+				Size = Vector3.new(0.4, 1.6, 2.4),
+				CFrame = cf * CFrame.new(3.9, side * 0.9, 0) * CFrame.Angles(0, math.pi / 2, if side == 1 then 0 else math.pi),
+				Color = bronze,
+				Material = Enum.Material.Metal,
+			})
+			part(folder, {
+				Name = "CodEye",
+				shape = "Ball",
+				Size = Vector3.new(0.6, 0.6, 0.3),
+				CFrame = cf * CFrame.new(-3.1, 0.5, side * 0.85),
+				Color = Color3.fromRGB(30, 25, 20),
+			})
+		end
+		part(folder, { Name = "CodFin", shape = "Wedge", Size = Vector3.new(0.3, 1.2, 2), CFrame = cf * CFrame.new(0.2, 1.8, 0) * CFrame.Angles(0, math.pi / 2, 0), Color = bronze, Material = Enum.Material.Metal })
+		-- and a crown, obviously
+		local crown = part(folder, {
+			Name = "CodCrown",
+			shape = "Cylinder",
+			Size = Vector3.new(0.9, 2, 2),
+			CFrame = cf * CFrame.new(-4.3, 0, 0), -- the body's long axis is nearly upright
+			Color = GOLD,
+			Material = Enum.Material.Neon,
 		})
-		-- a cod standing proudly on its tail
-		fish(folder, at(19, 6.5, -16) * CFrame.Angles(0, 0, math.rad(80)), 2, Color3.fromRGB(150, 160, 170), Enum.Material.Metal)
+		local shine = Instance.new("Sparkles")
+		shine.SparkleColor = GOLD
+		shine.Parent = crown
+		-- spotlights on the ground pointing up at it
+		for _, dx in { -3.4, 3.4 } do
+			local lamp = part(folder, { Name = "Uplight", Size = Vector3.new(0.8, 0.5, 0.8), CFrame = at(19 + dx, 0.25, -12.5), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
+			local light = Instance.new("SpotLight")
+			light.Face = Enum.NormalId.Top
+			light.Angle = 50
+			light.Range = 14
+			light.Brightness = 3
+			light.Color = Color3.fromRGB(255, 230, 170)
+			light.Parent = lamp
+		end
 	end,
 	lights = function(folder, ctx)
 		local w = ctx.info.halfWidth

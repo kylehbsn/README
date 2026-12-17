@@ -3,6 +3,7 @@
 -- All three share the same front line (z = 7.5) and serving counter spot,
 -- so the queue, till and buttons never move. Plot space: +Z faces the sea.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
@@ -14,14 +15,15 @@ export type Info = {
 	roofY: number, -- top of the roof
 	halfWidth: number, -- half the width of the front
 	frontZ: number, -- the front face
+	trayX: number, -- where the chip tray sits on the counter
 }
 
 local Buildings = {}
 
 Buildings.Info = {
-	Van = { roofY = 8.5, halfWidth = 7, frontZ = 7.5 },
-	Kiosk = { roofY = 10, halfWidth = 10, frontZ = 7.5 },
-	Shop = { roofY = 15.5, halfWidth = 12, frontZ = 7.5 },
+	Van = { roofY = 8.5, halfWidth = 7, frontZ = 7.5, trayX = -3 },
+	Kiosk = { roofY = 10, halfWidth = 10, frontZ = 7.5, trayX = -5.6 },
+	Shop = { roofY = 15.5, halfWidth = 12, frontZ = 7.5, trayX = -6.6 },
 } :: { [string]: Info }
 
 local WHITE = Color3.new(1, 1, 1)
@@ -56,6 +58,27 @@ local function poster(folder: Instance, at: At, name: string, x: number, y: numb
 		CastShadow = false,
 	})
 	Build.decal(p, name, Enum.NormalId.Back)
+end
+
+-- A glowing neon OPEN sign (flickers now and then on each device).
+local function openSign(folder: Instance, at: At, x: number, y: number, z: number)
+	local board = Build.part(folder, {
+		Name = "OpenSign",
+		Size = Vector3.new(2.4, 0.9, 0.1),
+		CFrame = at(x, y, z) * CFrame.Angles(0, math.pi, 0),
+		Color = Color3.fromRGB(20, 15, 30),
+		CanCollide = false,
+		CastShadow = false,
+	})
+	local label = Build.label(board, Enum.NormalId.Front, "OPEN", Color3.fromRGB(255, 80, 170))
+	local gui = label.Parent :: SurfaceGui
+	gui.LightInfluence = 0
+	gui.Brightness = 2.5
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(255, 160, 220)
+	stroke.Thickness = 2
+	stroke.Parent = label
+	CollectionService:AddTag(label, "NeonFlicker")
 end
 
 local function counter(folder: Instance, at: At, width: number)
@@ -147,6 +170,7 @@ local function van(folder: Instance, at: At)
 	}))
 	poster(folder, at, "poster_fresh", -5.6, 4.6, 7.58, 2, 2.67)
 	poster(folder, at, "poster_prices", 5.5, 4.8, 7.58, 2.6, 1.95)
+	openSign(folder, at, 5.5, 6.75, 7.6)
 	Build.part(folder, {
 		Name = "Awning",
 		Size = Vector3.new(9, 0.3, 2.4),
@@ -225,6 +249,7 @@ local function kiosk(folder: Instance, at: At)
 	}))
 	poster(folder, at, "poster_fresh", -8.45, 4.4, 7.58, 2, 2.67)
 	poster(folder, at, "poster_prices", 8.45, 4.6, 7.58, 2, 1.5)
+	openSign(folder, at, -8.45, 6.6, 7.6)
 	stripes(folder, at, 16, 7.9, 8.8, Color3.fromRGB(230, 70, 70), WHITE)
 	-- side window
 	Build.part(folder, {
@@ -308,6 +333,7 @@ local function shop(folder: Instance, at: At)
 	-- posters stuck inside the shop windows
 	poster(folder, at, "poster_fresh", -9.9, 4.1, 7.88, 1.8, 2.4)
 	poster(folder, at, "poster_prices", 9.7, 4.3, 7.88, 2.4, 1.8)
+	openSign(folder, at, -8.3, 5.85, 7.9)
 	for _, x in { -8.5, 8.5 } do
 		Build.part(folder, {
 			Name = "Window",

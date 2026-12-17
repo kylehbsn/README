@@ -10,6 +10,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
 local Rigs = require(script.Parent.Rigs)
+local Images = require(ReplicatedStorage.Shared.Images)
 
 local Customers = {}
 
@@ -199,10 +200,50 @@ local function makeRigNpc(): Npc?
 		p.CastShadow = false
 		p.Transparency = if hidden then 1 else 0
 		Rigs.attach(model, onPart, p, offset * Rigs.shape(p, kind))
+		return p
 	end
+	-- an optional extra (hats, glasses, bags...), switched on by dress()
+	local function extra(group: string, name: string, size: Vector3, colour: Color3, onPart: string, offset: CFrame, kind: string?, keepColour: boolean?): BasePart
+		local p = piece(name, size, colour, onPart, offset, true, nil, kind)
+		p:SetAttribute("Acc", group)
+		p:SetAttribute("KeepColour", keepColour == true)
+		return p
+	end
+	local ts = Rigs.size(model, "UpperTorso")
 	-- all round, and sitting on top of the head so nothing cuts across the face
 	-- flat cap, tipped forward a touch
-	piece("Hat", Vector3.new(hs.Y * 0.2, hs.X * 1.12, hs.Z * 1.12), HATS[1], "Head", CFrame.new(0, hs.Y * 0.5, hs.Z * 0.02) * CFrame.Angles(math.rad(-8), 0, 0), true, nil, "cylinder")
+	piece("Hat", Vector3.new(hs.Y * 0.2, hs.X * 1.12, hs.Z * 1.12), HATS[1], "Head", CFrame.new(0, hs.Y * 0.5, hs.Z * 0.02) * CFrame.Angles(math.rad(-8), 0, 0), true, nil, "cylinder"):SetAttribute(
+		"Acc",
+		"hat:flat"
+	)
+	-- baseball cap (brim at the front, which is -Z)
+	extra("hat:cap", "CapCrown", Vector3.new(hs.X * 1.05, hs.Y * 0.5, hs.Z * 1.05), HATS[1], "Head", CFrame.new(0, hs.Y * 0.38, 0), "dome")
+	extra("hat:cap", "CapBrim", Vector3.new(hs.X * 0.8, hs.Y * 0.06, hs.Z * 0.5), HATS[1], "Head", CFrame.new(0, hs.Y * 0.34, -hs.Z * 0.62))
+	-- bucket hat
+	extra("hat:bucket", "BucketTop", Vector3.new(hs.Y * 0.36, hs.X * 1.02, hs.Z * 1.02), HATS[1], "Head", CFrame.new(0, hs.Y * 0.56, 0), "cylinder")
+	extra("hat:bucket", "BucketBrim", Vector3.new(hs.Y * 0.06, hs.X * 1.45, hs.Z * 1.45), HATS[1], "Head", CFrame.new(0, hs.Y * 0.4, 0), "cylinder")
+	-- big floppy sun hat with a ribbon
+	extra("hat:sun", "SunBrim", Vector3.new(hs.Y * 0.05, hs.X * 2, hs.Z * 2), Color3.fromRGB(240, 220, 160), "Head", CFrame.new(0, hs.Y * 0.42, 0), "cylinder", true)
+	extra("hat:sun", "SunTop", Vector3.new(hs.X * 1.02, hs.Y * 0.55, hs.Z * 1.02), Color3.fromRGB(240, 220, 160), "Head", CFrame.new(0, hs.Y * 0.45, 0), "dome", true)
+	extra("hat:sun", "SunRibbon", Vector3.new(hs.Y * 0.1, hs.X * 1.04, hs.Z * 1.04), HATS[2], "Head", CFrame.new(0, hs.Y * 0.5, 0), "cylinder")
+	-- sunglasses, a scarf, a backpack and a shopping bag
+	extra("glasses", "Sunglasses", Vector3.new(hs.X * 0.9, hs.Y * 0.16, 0.08), Color3.fromRGB(20, 20, 28), "Head", CFrame.new(0, hs.Y * 0.08, -hs.Z * 0.5 - 0.04), nil, true)
+	extra("scarf", "ScarfRing", Vector3.new(ts.Y * 0.2, ts.X * 0.62, ts.Z * 1.1), HATS[2], "UpperTorso", CFrame.new(0, ts.Y * 0.46, 0), "cylinder")
+	extra("scarf", "ScarfTail", Vector3.new(ts.X * 0.18, ts.Y * 0.5, 0.1), HATS[2], "UpperTorso", CFrame.new(ts.X * 0.18, ts.Y * 0.18, -ts.Z * 0.5 - 0.06))
+	extra("backpack", "Backpack", Vector3.new(ts.X * 0.7, ts.Y * 0.75, ts.Z * 0.5), HATS[3], "UpperTorso", CFrame.new(0, -ts.Y * 0.02, ts.Z * 0.5 + ts.Z * 0.25))
+	extra("bag", "ShoppingBag", Vector3.new(0.75, 0.85, 0.35), Color3.fromRGB(250, 250, 245), "LeftHand", CFrame.new(0, -0.6, 0), nil, true)
+	extra("bag", "BagHandle", Vector3.new(0.08, 0.35, 0.3), Color3.fromRGB(250, 250, 245), "LeftHand", CFrame.new(0, -0.05, 0), nil, true)
+	-- shirt patterns (tinted the shirt's colour in dress())
+	local torso = model:FindFirstChild("UpperTorso") :: BasePart
+	for _, face in Build.SIDE_FACES do
+		local t = Instance.new("Texture")
+		t.Name = "ShirtPattern"
+		t.Face = face
+		t.StudsPerTileU = if face == Enum.NormalId.Left or face == Enum.NormalId.Right then ts.Z else ts.X
+		t.StudsPerTileV = ts.Y
+		t.Transparency = 1
+		t.Parent = torso
+	end
 	-- hair: a dome over the top and back of the head
 	piece("Hair", Vector3.new(hs.X * 1.06, hs.Y * 0.55, hs.Z * 1.08), HAIRS[1], "Head", CFrame.new(0, hs.Y * 0.36, hs.Z * 0.08), true, nil, "dome")
 	piece("VipHat", Vector3.new(hs.Y * 0.95, hs.X * 0.8, hs.Z * 0.8), Color3.fromRGB(25, 25, 30), "Head", CFrame.new(0, hs.Y * 0.95, 0), true, nil, "cylinder")
@@ -214,6 +255,7 @@ local function makeRigNpc(): Npc?
 	cone.Transparency = 1
 	cone.CastShadow = false
 	Rigs.attach(model, "RightHand", cone, CFrame.new(0, 0.1, -0.45) * CFrame.Angles(math.pi, 0, 0))
+	Build.texture(cone, "chip_paper", 0.6, 0.6, Build.ALL_FACES) -- wrapped in chip paper
 	piece("ConeChips", Vector3.new(0.45, 0.35, 0.45), Color3.fromRGB(255, 215, 90), "RightHand", CFrame.new(0, 0.65, -0.45), true)
 	local tag = Build.billboard(head, "", 2.5, 4, 1.5)
 	tag.TextColor3 = Color3.fromRGB(120, 255, 120);
@@ -238,22 +280,78 @@ local function takeNpc(): Npc
 	return npc
 end
 
+local PATTERNS = { "", "", "", "shirt_stripes", "shirt_hawaiian", "shirt_hoodie", "shirt_football" }
+local ACC_COLOURS = {
+	Color3.fromRGB(240, 70, 70),
+	Color3.fromRGB(60, 120, 220),
+	Color3.fromRGB(255, 200, 50),
+	Color3.fromRGB(90, 190, 110),
+	Color3.fromRGB(250, 250, 250),
+	Color3.fromRGB(40, 40, 50),
+}
+
+-- Pick this customer's outfit: shirt pattern, hat or hair, and extras.
+local function dressRig(npc: Npc, r: Random, shirt: Color3)
+	local torso = npc.model:FindFirstChild("UpperTorso")
+	local pattern = PATTERNS[r:NextInteger(1, #PATTERNS)]
+	local image = Images.get(Images.textures, pattern)
+	if torso then
+		for _, t in torso:GetChildren() do
+			if t:IsA("Texture") and t.Name == "ShirtPattern" then
+				-- the hoodie pocket is only on the front
+				local show = image ~= "" and (pattern ~= "shirt_hoodie" or t.Face == Enum.NormalId.Front)
+				t.Texture = image
+				t.Color3 = shirt
+				t.Transparency = if show then 0 else 1
+			end
+		end
+	end
+	local hats = { "hat:flat", "hat:cap", "hat:bucket", "hat:sun" }
+	local on: { [string]: boolean } = {}
+	if npc.vip == nil and r:NextNumber() < 0.55 then
+		on[hats[r:NextInteger(1, #hats)]] = true
+	end
+	on.glasses = r:NextNumber() < 0.25
+	on.scarf = r:NextNumber() < 0.15
+	on.backpack = r:NextNumber() < 0.15
+	on.bag = r:NextNumber() < 0.2
+	local colours: { [string]: Color3 } = {}
+	for _, p in npc.model:GetChildren() do
+		local group = p:GetAttribute("Acc")
+		if p:IsA("BasePart") and type(group) == "string" then
+			p.Transparency = if on[group] then 0 else 1
+			if on[group] and p:GetAttribute("KeepColour") ~= true then
+				colours[group] = colours[group] or ACC_COLOURS[r:NextInteger(1, #ACC_COLOURS)]
+				p.Color = colours[group]
+			end
+		end
+	end
+	local hatOn = false
+	for _, h in hats do
+		hatOn = hatOn or on[h] == true
+	end
+	return hatOn
+end
+
 local function dress(npc: Npc)
 	local r = Random.new()
 	local shirt = SHIRTS[r:NextInteger(1, #SHIRTS)]
 	local skin = SKINS[r:NextInteger(1, #SKINS)]
+	local hat = npc.model:FindFirstChild("Hat") :: BasePart
+	local hair = npc.model:FindFirstChild("Hair") :: BasePart
+	local showHat
 	if npc.rig then
 		Rigs.dress(npc.model, { skin = skin, shirt = shirt, trousers = TROUSERS[r:NextInteger(1, #TROUSERS)] })
+		showHat = dressRig(npc, r, shirt)
 	else
 		npc.root.Color = shirt;
 		(npc.model:FindFirstChild("Head") :: BasePart).Color = skin
+		showHat = r:NextNumber() < 0.5
+		hat.Transparency = if showHat then 0 else 1
+		hat.Color = HATS[r:NextInteger(1, #HATS)]
 	end
-	local hat = npc.model:FindFirstChild("Hat") :: BasePart
-	local showHat = r:NextNumber() < 0.5
-	hat.Transparency = if showHat then 0 else 1
-	hat.Color = HATS[r:NextInteger(1, #HATS)]
-	local hair = npc.model:FindFirstChild("Hair") :: BasePart
-	hair.Transparency = if showHat then 1 else 0
+	local isVip = npc.vip ~= nil
+	hair.Transparency = if showHat or isVip then 1 else 0
 	hair.Color = HAIRS[r:NextInteger(1, #HAIRS)]
 	for _, child in npc.model:GetChildren() do
 		if child.Name == "Arm" and child:IsA("BasePart") then
@@ -261,7 +359,6 @@ local function dress(npc: Npc)
 		end
 	end
 	Customers.showChips(npc, false)
-	local isVip = npc.vip ~= nil
 	for _, name in { "VipHat", "VipBand" } do
 		(npc.model:FindFirstChild(name) :: BasePart).Transparency = if isVip then 0 else 1
 	end
@@ -279,6 +376,8 @@ local function dress(npc: Npc)
 end
 
 function Customers.showChips(npc: Npc, on: boolean)
+	-- walking off munching (animated on each device by NpcAnimator)
+	npc.model:SetAttribute("Eating", on)
 	for _, name in { "Cone", "ConeChips" } do
 		local p = npc.model:FindFirstChild(name)
 		if p and p:IsA("BasePart") then

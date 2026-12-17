@@ -27,6 +27,7 @@ export type Plot = typeof(setmetatable(
 		building: Folder?,
 		builtStage: string?,
 		extras: Folder?,
+		trayChips: { BasePart },
 		golden: boolean,
 		bodyguard: boolean,
 		slots: { BasePart },
@@ -74,6 +75,7 @@ function Plot.new(index: number): Plot
 		built = {},
 		slots = {},
 		slotLabels = {},
+		trayChips = {},
 		golden = false,
 		bodyguard = false,
 	}, Plot) :: any
@@ -320,7 +322,39 @@ function Plot.setStage(self: Plot, stage: string)
 		return self:at(x, y, z)
 	end, stage)
 	self.builtStage = stage
+	self:buildTray()
 	self:buildExtras()
+end
+
+-- A tray of chips on the counter that piles up as the till fills.
+function Plot.buildTray(self: Plot)
+	local building = self.building :: Folder
+	local x = Buildings.Info[self.builtStage or "Van"].trayX
+	Build.part(building, {
+		Name = "ChipTray",
+		Size = Vector3.new(1.8, 0.25, 1.2),
+		CFrame = self:at(x, 4.18, 8.7),
+		Color = Color3.fromRGB(200, 205, 210),
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+	})
+	local chips = {}
+	local r = Random.new(self.index)
+	for i = 1, 18 do
+		local layer = (i - 1) // 6
+		chips[i] = Build.part(building, {
+			Name = "TrayChip",
+			Size = Vector3.new(0.18, 0.18, 0.9),
+			CFrame = self:at(x + r:NextNumber(-0.65, 0.65), 4.42 + layer * 0.17, 8.7 + r:NextNumber(-0.2, 0.2))
+				* CFrame.Angles(0, r:NextNumber(-0.5, 0.5), r:NextNumber(-0.3, 0.3)),
+			Color = Color3.fromRGB(255, 210, 90),
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+			Transparency = 1,
+		})
+	end
+	self.trayChips = chips
 end
 
 -- Paid-pass looks: Golden Chippy crown and glitter, and Big Ron the bodyguard.
@@ -453,6 +487,12 @@ end
 
 function Plot.refreshTill(self: Plot, state: Economy.State)
 	self.tillLabel.Text = "Till: " .. Economy.formatCash(state.till) .. "\nStep here to collect"
+	-- the chip tray fills up as the till does (measured in seconds of earnings)
+	local seconds = state.till / math.max(Economy.incomePerSecond(state), 1)
+	local shown = math.clamp(math.floor(seconds / 4), 0, #self.trayChips)
+	for i, chip in self.trayChips do
+		chip.Transparency = if i <= shown then 0 else 1
+	end
 end
 
 return Plot
