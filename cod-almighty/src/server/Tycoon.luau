@@ -1,0 +1,643 @@
+--!strict
+-- Glues players, plots, customers, saving and the economy together.
+-- The server decides everything: the client only shows what it is told.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local World = require(script.Parent.World)
+local Plot = require(script.Parent.Plot)
+local Customers = require(script.Parent.Customers)
+local Remotes = require(script.Parent.Remotes)
+local TestMenu = require(script.Parent.TestMenu)
+local ErrorLog = require(script.Parent.ErrorLog)
+local Saves = require(script.Parent.Saves)
+local RateLimit = require(script.Parent.RateLimit)
+local Rush = require(script.Parent.Rush)
+local Gulls = require(script.Parent.Gulls)
+local Leaderboard = require(script.Parent.Leaderboard)
+local Shop = require(script.Parent.Shop)
+local Rigs = require(script.Parent.Rigs)
+local Weather = require(script.Parent.Weather)
+
+type Session = {
+	player: Player,
+	state: Economy.State,
+	plot: Plot.Plot,
+	queue: Customers.Queue?,
+	lastPay: number,
+	lastTooDear: number,
+	branchOffered: boolean,
+	nextRaidAt: number,
+	nextVipAt: number,
+	dailyOffer: { today: number, amount: number }?,
+	lastAutoCollect: number,
+	connections: { RBXScriptConnection },
+}
+
+local Tycoon = {}
+
+local plots: { Plot.Plot } = {}
+local sessions: { [Player]: Session } = {}
+
+local SAVE_MESSAGES = {
+	locked = "Your chippy is still open on another server. Your progress is safe, but this visit WON'T be saved. Please leave and rejoin in a minute or two.",
+	error = "Roblox couldn't load your save just now. Your old progress is safe, but this visit WON'T be saved. Please rejoin later.",
+	corrupt = "Your save looks damaged, so we haven't touched it. This visit WON'T be saved. Please tell the game owner.",
+	newer = "Your save is from a newer version of the game. This visit WON'T be saved. Please rejoin to get the latest version.",
+	["lost-lock"] = "Your chippy was opened on another server, so this one has stopped saving. Please rejoin.",
+}
+
+local function notify(player: Player, kind: string, text: string)
+	Remotes.Notify:FireClient(player, kind, text)
+end
+
+-- Everything that multiplies this player's cooking right now.
+local function boostFor(player: Player): number
+	local b = Rush.multiplier()
+	if Shop.has(player, "DoubleCash") then
+		b *= Config.PassEffects.DoubleCashMultiplier
+	end
+	return b
+end
+
+local function publish(s: Session)
+	local p = s.player
+	p:SetAttribute("Cash", math.floor(s.state.cash))
+	p:SetAttribute("Till", math.floor(s.state.till))
+	p:SetAttribute("Income", Economy.incomePerSecond(s.state, boostFor(p)))
+	p:SetAttribute("Stage", Economy.currentStage(s.state))
+	p:SetAttribute("Branches", s.state.branches)
+	p:SetAttribute("TotalEarned", math.floor(s.state.totalEarned))
+	p:SetAttribute("TutorialDone", s.state.stats.tutorialDone)
+	Leaderboard.set(p, s.state.totalEarned)
+end
+
+local function nextRaidDelay(): number
+	local g = Config.Gulls
+	return Random.new():NextNumber(g.MinInterval, g.MaxInterval) + g.WarningSeconds + g.CircleSeconds
+end
+
+local function nextVipDelay(): number
+	return Random.new():NextNumber(Config.Vip.MinInterval, Config.Vip.MaxInterval)
+end
+
+local function today(): number
+	return math.floor(os.time() / 86400)
+end
+
+-- Offer today's daily reward if there is one. The amount is fixed now, so
+-- the player sees exactly what they'll get.
+local function offerDaily(s: Session)
+	local day = today()
+	local can, streak, amount = Economy.dailyOffer(s.state, day)
+	if can then
+		s.dailyOffer = { today = day, amount = amount }
+		Remotes.DailyOffer:FireClient(s.player, streak, amount)
+	else
+		s.dailyOffer = nil
+	end
+end
+
+local function freePlot(): Plot.Plot?
+	for _, plot in plots do
+		if plot.owner == nil then
+			return plot
+		end
+	end
+	return nil
+end
+
+local function onButton(player: Player, id: string)
+	local s = sessions[player]
+	if not s then
+		return
+	end
+	if id == Plot.BRANCH_ID then
+		if Economy.canOpenBranch(s.state) and not s.branchOffered then
+			s.branchOffered = true
+			local next = s.state.branches + 1
+			Remotes.BranchPrompt:FireClient(player, math.floor(next * Config.Economy.BranchBonus * 100 + 0.5))
+		end
+		return
+	end
+	local ok, reason = Economy.buy(s.state, id)
+	if ok then
+		local u = Economy.getUpgrade(id)
+		s.plot:refresh(s.state)
+		publish(s)
+		if u then
+			if u.kind == "stage" and u.unlocks then
+				notify(player, "buy", "Welcome to your new " .. u.unlocks .. "! Get frying!")
+			else
+				notify(player, "buy", "Bought " .. u.name .. "!")
+			end
+		end
+		if Economy.canOpenBranch(s.state) then
+			notify(player, "info", "Shop complete! Step on the gold button to open a new branch.")
+		end
+	elseif reason == "cash" then
+		local now = os.clock()
+		if now - s.lastTooDear > 3 then
+			s.lastTooDear = now
+			notify(player, "warn", "Not enough cash yet. Pop to the till!")
+		end
+	end
+end
+
+local function onTill(player: Player)
+	local s = sessions[player]
+	if not s then
+		return
+	end
+	local amount = Economy.collectTill(s.state)
+	if amount > 0 then
+		s.plot:refreshButtons(s.state)
+		s.plot:refreshTill(s.state)
+		publish(s)
+		notify(player, "cash", "+" .. Economy.formatCash(amount))
+		Remotes.Fx:FireClient(player, "coins", s.plot.tillPad.Position, amount)
+	end
+end
+
+local branchLimit = RateLimit.new(3, 10)
+
+-- The player said yes in the confirmation box. Check everything again.
+local function onOpenBranch(player: Player, confirmed: unknown)
+	local s = sessions[player]
+	if not s or not branchLimit(player) then
+		return
+	end
+	s.branchOffered = false
+	if confirmed ~= true then
+		return
+	end
+	if not Economy.openBranch(s.state) then
+		return
+	end
+	s.plot:refresh(s.state)
+	publish(s)
+	notify(player, "buy", "New branch open! You now earn +" .. math.floor(Economy.multiplier(s.state) * 100 - 100 + 0.5) .. "% for good.")
+	task.spawn(Saves.save, player, false) -- a big moment: save straight away
+end
+
+local function placeCharacter(plot: Plot.Plot, character: Model)
+	task.spawn(function()
+		local root = character:WaitForChild("HumanoidRootPart", 10)
+		if root and character.Parent then
+			task.wait() -- let Roblox finish its own spawn placement first
+			character:PivotTo(plot:spawnCFrame())
+		end
+	end)
+end
+
+-- Someone served a VIP on `owner`'s plot. A helper splits the tip.
+local function vipServed(owner: Player, server: Player, name: string): number
+	local o = sessions[owner]
+	if not o then
+		return 0
+	end
+	local tip = Economy.vipTip(o.state)
+	local helper = if server ~= owner then sessions[server] else nil
+	if helper then
+		local helperShare = math.floor(tip * Config.Vip.HelperShare)
+		helper.state.cash += helperShare
+		helper.state.stats.vipsServed += 1
+		o.state.cash += tip - helperShare
+		publish(helper)
+		publish(o)
+		notify(server, "cash", "You served " .. name .. " for " .. owner.DisplayName .. ": +" .. Economy.formatCash(helperShare))
+		notify(owner, "cash", server.DisplayName .. " served your VIP: +" .. Economy.formatCash(tip - helperShare))
+	else
+		o.state.cash += tip
+		o.state.stats.vipsServed += 1
+		o.plot:refreshButtons(o.state)
+		publish(o)
+		notify(owner, "cash", name .. " tipped you " .. Economy.formatCash(tip) .. "!")
+	end
+	return tip
+end
+
+-- Pay out any goals that are now done.
+local function checkGoals(s: Session)
+	for _, c in Economy.claimGoals(s.state) do
+		notify(s.player, "buy", "🎯 Goal done: " .. c.goal.text .. "! +" .. Economy.formatCash(c.amount))
+	end
+end
+
+-- Turn pass looks and effects on/off. Called on join and when a pass changes.
+local sparkleName = "GoldenChippySparkles"
+local function applyCharacterLook(player: Player, character: Model?)
+	if not character then
+		return
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local existing = root:FindFirstChild(sparkleName)
+	local golden = Shop.has(player, "GoldenChippy")
+	if golden and not existing then
+		local sp = Instance.new("Sparkles")
+		sp.Name = sparkleName
+		sp.SparkleColor = Color3.fromRGB(255, 205, 60)
+		sp.Parent = root
+	elseif not golden and existing then
+		existing:Destroy()
+	end
+end
+
+local function applyPasses(player: Player)
+	player:SetAttribute("GoldenChippy", Shop.has(player, "GoldenChippy"))
+	player:SetAttribute("DoubleCash", Shop.has(player, "DoubleCash"))
+	player:SetAttribute("AutoCollect", Shop.has(player, "AutoCollect"))
+	player:SetAttribute("Bodyguard", Shop.has(player, "Bodyguard"))
+	applyCharacterLook(player, player.Character)
+	local s = sessions[player]
+	if s then
+		s.plot:setPasses(Shop.has(player, "GoldenChippy"), Shop.has(player, "Bodyguard"))
+		publish(s)
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	notify(player, "info", "Opening your chippy...")
+	local loaded, reason = Saves.load(player)
+	if not player.Parent then
+		return -- left while loading
+	end
+	local state: Economy.State
+	if loaded then
+		state = loaded
+	else
+		state = Economy.newState()
+		Remotes.SaveStatus:FireClient(player, SAVE_MESSAGES[reason or "error"] or SAVE_MESSAGES.error)
+	end
+	local plot = freePlot()
+	if not plot then
+		notify(player, "warn", "All the chippies are taken! Try another server.")
+		return
+	end
+	plot:assign(player)
+
+	local s: Session = {
+		player = player,
+		state = state,
+		plot = plot,
+		queue = nil,
+		lastPay = os.clock(),
+		lastTooDear = 0,
+		branchOffered = false,
+		nextRaidAt = os.clock() + nextRaidDelay(),
+		nextVipAt = os.clock() + nextVipDelay(),
+		dailyOffer = nil,
+		lastAutoCollect = os.clock(),
+		connections = {},
+	}
+	sessions[player] = s
+
+	local points = {
+		spawn = plot:point(-34, 28),
+		entry = plot:point(0, 27),
+		exitVia = plot:point(5, 25),
+		exit = plot:point(34, 28),
+		queue = {
+			plot:point(0, 10.5),
+			plot:point(0, 13.5),
+			plot:point(0, 16.5),
+			plot:point(0, 19.5),
+			plot:point(0, 22.5),
+		},
+	}
+	s.queue = Customers.start(points, function()
+		local paid = Economy.customerPays(s.state)
+		s.lastPay = os.clock()
+		s.plot:refreshTill(s.state)
+		publish(s)
+		return paid
+	end, function()
+		local interval = Config.Customers.SpawnInterval[Economy.currentStage(s.state)]
+			or Config.Customers.SpawnInterval.Van
+		return if Rush.isActive() then interval / Config.Rush.CustomerSpeedUp else interval
+	end)
+
+	if s.queue then
+		s.queue.onVip = function(server: Player, name: string): number
+			return vipServed(player, server, name)
+		end
+	end
+
+	table.insert(
+		s.connections,
+		player.CharacterAdded:Connect(function(character)
+			placeCharacter(plot, character)
+			task.delay(1, applyCharacterLook, player, character)
+		end)
+	)
+	if player.Character then
+		placeCharacter(plot, player.Character)
+	end
+
+	plot:refresh(state)
+	applyPasses(player)
+	player:SetAttribute("Setting_music", state.settings.music)
+	player:SetAttribute("Setting_sound", state.settings.sound)
+	publish(s)
+	if state.stats.upgradesBought == 0 and state.branches == 0 then
+		notify(player, "info", "Welcome to Cod Almighty! Step on the green button to buy your first fryer.")
+	else
+		notify(player, "info", "Welcome back! Your chippy missed you.")
+	end
+	offerDaily(s)
+end
+
+local function onPlayerRemoving(player: Player)
+	local s = sessions[player]
+	if not s then
+		return
+	end
+	sessions[player] = nil
+	if s.queue then
+		s.queue:stop()
+	end
+	for _, c in s.connections do
+		c:Disconnect()
+	end
+	s.plot:release()
+end
+
+local function tick(dt: number)
+	local now = os.clock()
+	for _, s in sessions do
+		Economy.cook(s.state, dt, boostFor(s.player))
+		if now >= s.nextRaidAt then
+			s.nextRaidAt = now + nextRaidDelay()
+			if s.state.stats.playSeconds >= Config.Gulls.NewPlayerGraceSeconds then
+				Gulls.raid(s.player, s.plot, Economy.currentStage(s.state))
+			end
+		end
+		if Config.Vip.Enabled and now >= s.nextVipAt then
+			s.nextVipAt = now + nextVipDelay()
+			if s.queue and s.state.stats.playSeconds >= Config.Vip.GraceSeconds then
+				local names = Config.Vip.Names
+				local name = names[Random.new():NextInteger(1, #names)]
+				s.queue:callVip(name)
+				notify(s.player, "info", "⭐ " .. name .. " is in your queue! Serve them at the hatch for a tip.")
+			end
+		end
+		s.state.stats.playSeconds += dt
+		checkGoals(s)
+		if now - s.lastPay > Config.Economy.MaxUnpaidSeconds then
+			Economy.customerPays(s.state)
+			s.lastPay = now
+		end
+		if s.state.till > 0 and s.plot:isStandingOnTill(s.player) then
+			onTill(s.player)
+		elseif
+			s.state.till > 0
+			and Shop.has(s.player, "AutoCollect")
+			and now - s.lastAutoCollect >= Config.PassEffects.AutoCollectSeconds
+		then
+			s.lastAutoCollect = now
+			if Economy.collectTill(s.state) > 0 then
+				s.plot:refreshButtons(s.state)
+			end
+		end
+		s.plot:refreshButtons(s.state)
+		s.plot:refreshTill(s.state)
+		publish(s)
+	end
+end
+
+-- A gull got through: it takes a capped bit of the till, never banked cash.
+local function gullSteal(owner: Player): number
+	local s = sessions[owner]
+	if not s then
+		return 0
+	end
+	local took = Economy.gullSteal(s.state)
+	if took > 0 then
+		s.plot:refreshTill(s.state)
+		publish(s)
+		notify(owner, "warn", "A gull nicked " .. Economy.formatCash(took) .. " from your till!")
+	end
+	return took
+end
+
+-- Someone shooed a gull. Helping on someone else's plot splits the bonus.
+local function gullShooed(shooer: Player, owner: Player)
+	local os_ = sessions[owner]
+	if not os_ then
+		return
+	end
+	local bonus = Economy.shooBonus(os_.state)
+	local helper = if shooer ~= owner then sessions[shooer] else nil
+	if helper then
+		local helperShare = math.floor(bonus * Config.Gulls.HelperShare)
+		local ownerShare = bonus - helperShare
+		helper.state.cash += helperShare
+		helper.state.stats.gullsShooed += 1
+		os_.state.cash += ownerShare
+		publish(helper)
+		publish(os_)
+		notify(shooer, "cash", "Shoo! You helped " .. owner.DisplayName .. ": +" .. Economy.formatCash(helperShare))
+		notify(owner, "cash", shooer.DisplayName .. " shooed a gull for you: +" .. Economy.formatCash(ownerShare))
+	else
+		os_.state.cash += bonus
+		os_.state.stats.gullsShooed += 1
+		publish(os_)
+		notify(owner, "cash", "Shoo! +" .. Economy.formatCash(bonus))
+	end
+end
+
+local dailyLimit = RateLimit.new(3, 10)
+local function onClaimDaily(player: Player)
+	local s = sessions[player]
+	if not s or not dailyLimit(player) then
+		return
+	end
+	local offer = s.dailyOffer
+	if not offer then
+		return
+	end
+	s.dailyOffer = nil
+	if Economy.claimDaily(s.state, offer.today, offer.amount) then
+		s.plot:refreshButtons(s.state)
+		publish(s)
+		notify(player, "cash", "Daily reward: +" .. Economy.formatCash(offer.amount) .. ". Ta very much!")
+		task.spawn(Saves.save, player, false)
+	end
+end
+
+local tutorialLimit = RateLimit.new(2, 10)
+local function onTutorialDone(player: Player)
+	local s = sessions[player]
+	if s and tutorialLimit(player) and not s.state.stats.tutorialDone then
+		s.state.stats.tutorialDone = true
+		publish(s)
+	end
+end
+
+-- A developer product was paid for and saved.
+local function grantedProduct(player: Player, product: Config.ProductDef, amount: number)
+	local s = sessions[player]
+	if product.kind == "rush" then
+		Rush.start(Config.Rush.PurchaseAddSeconds, player.DisplayName)
+	elseif s then
+		s.plot:refreshButtons(s.state)
+		publish(s)
+		notify(player, "buy", "Thank you! +" .. Economy.formatCash(amount) .. " added to your bank.")
+	end
+end
+
+local settingLimit = RateLimit.new(10, 10)
+local function onSetSetting(player: Player, name: unknown, value: unknown)
+	local s = sessions[player]
+	if not s or not settingLimit(player) or type(value) ~= "boolean" then
+		return
+	end
+	if name == "music" then
+		s.state.settings.music = value
+	elseif name == "sound" then
+		s.state.settings.sound = value
+	else
+		return
+	end
+	player:SetAttribute("Setting_" .. (name :: string), value)
+end
+
+-- Test menu: add cash straight to the bank.
+local function giveCash(player: Player, amount: number): boolean
+	local s = sessions[player]
+	if not s then
+		return false
+	end
+	s.state.cash += amount
+	s.plot:refreshButtons(s.state)
+	publish(s)
+	return true
+end
+
+-- Test menu: wipe this player's save and start again from scratch.
+local function resetSave(player: Player): boolean
+	local s = sessions[player]
+	if not s then
+		return false
+	end
+	local fresh = Economy.newState()
+	fresh.settings = s.state.settings
+	fresh.receipts = s.state.receipts -- so a paid pack is never granted twice
+	s.state = fresh
+	s.plot:refresh(fresh)
+	publish(s)
+	offerDaily(s)
+	if Saves.isSaving(player) then
+		return Saves.replaceState(player, fresh)
+	end
+	return true
+end
+
+function Tycoon.start()
+	ErrorLog.start()
+	Rigs.init() -- make the character template first (waits briefly for Roblox)
+	Saves.setLostLockHandler(function(player)
+		Remotes.SaveStatus:FireClient(player, SAVE_MESSAGES["lost-lock"])
+	end)
+	Saves.start()
+	Weather.start()
+	TestMenu.start({
+		toggleNight = Weather.toggleNight,
+		drizzle = Weather.drizzle,
+		giveCash = giveCash,
+		resetSave = resetSave,
+		startRaid = function(player: Player): boolean
+			local s = sessions[player]
+			if not s then
+				return false
+			end
+			Gulls.raid(player, s.plot, Economy.currentStage(s.state))
+			return true
+		end,
+		startRush = function(player: Player): boolean
+			Rush.start(Config.Rush.DurationSeconds, player.DisplayName .. " (test)")
+			return true
+		end,
+		cyclePasses = function(player: Player): string
+			-- real -> all on -> all off -> real
+			local now = Shop.pretendMode(player)
+			local nextMode = if now == nil then "on" elseif now == "on" then "off" else nil
+			Shop.setPretend(player, nextMode)
+			return nextMode or "real"
+		end,
+	})
+	Shop.start({
+		getState = function(player: Player): Economy.State?
+			local s = sessions[player]
+			-- only when this visit is actually being saved
+			return if s and Saves.isSaving(player) then s.state else nil
+		end,
+		save = function(player: Player): boolean
+			return Saves.save(player, false)
+		end,
+		passChanged = applyPasses,
+		grantedProduct = grantedProduct,
+	})
+	Gulls.start({
+		steal = gullSteal,
+		shooed = gullShooed,
+		isProtected = function(owner: Player): boolean
+			return Shop.has(owner, "Bodyguard")
+		end,
+	})
+	Rush.startSchedule()
+	Leaderboard.start()
+	World.build()
+	for i = 1, Config.MaxPlayers do
+		local plot = Plot.new(i)
+		plot.onButton = onButton
+		plot.onTill = onTill
+		plots[i] = plot
+	end
+
+	Remotes.OpenBranch.OnServerEvent:Connect(onOpenBranch)
+	Remotes.ClaimDaily.OnServerEvent:Connect(onClaimDaily)
+	Remotes.TutorialDone.OnServerEvent:Connect(onTutorialDone)
+	Remotes.SetSetting.OnServerEvent:Connect(onSetSetting)
+	local goalsLimit = RateLimit.new(10, 10)
+	Remotes.GetGoals.OnServerInvoke = function(player: Player)
+		local s = sessions[player]
+		if not s or not goalsLimit(player) then
+			return {}
+		end
+		local list = {}
+		for _, g in Config.Goals.List do
+			table.insert(list, {
+				text = g.text,
+				progress = math.min(Economy.goalProgress(s.state, g), g.target),
+				target = g.target,
+				done = s.state.goals[g.id] == true,
+				reward = Economy.goalReward(s.state, g),
+			})
+		end
+		return list
+	end
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, p in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, p)
+	end
+
+	task.spawn(function()
+		local last = os.clock()
+		while true do
+			task.wait(Config.Economy.TickSeconds)
+			local now = os.clock()
+			tick(now - last)
+			last = now
+		end
+	end)
+end
+
+return Tycoon

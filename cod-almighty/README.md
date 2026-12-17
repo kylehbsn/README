@@ -1,0 +1,73 @@
+# Cod Almighty
+
+A daft British seaside chippy tycoon for Roblox. Start with a rusty chip van, fry your way up to a proper shop, and fight off the seagulls.
+
+**Status: version one complete (milestone 5 of 5).** Six plots, 34 upgrades across three stages (Van, Kiosk, Shop), new branches, saving, seagull raids, Friday Night Rush, a tutorial, a daily reward, a leaderboard, a shop for paid items, settings with music and sound toggles, and some confetti.
+
+**Start here: [GUIDE.md](GUIDE.md)** explains, step by step on an iPad, how to test the game, create the paid items, add sounds, go public, and what to check. It also has the store description and promo ideas.
+
+## Play it
+
+The game is published (private) to your Roblox place. Open the **Roblox app**, go to **Creations** (or your profile's games), and tap **hobnob143's Place** to play. Only you can join while it's private.
+
+## Owner test menu
+
+Only the game's owner sees the purple **TEST** button on the left edge, under SHOP and SETTINGS. The server checks every tap, so nobody else can use it.
+
+- **Give £1,000 / £100,000 / £1,000,000**: adds cash to your bank
+- **Show recent errors**: the last 30 server errors and warnings, plus errors from your own device
+- **Reset my save**: tap twice to wipe your progress back to a rusty van
+- **Start a gull raid**: gulls head for your till after the warning
+- **Start a rush**: double cash for the whole server for 3 minutes (adds 3 minutes if one is running)
+- **Day / night**: skips to nightfall (or back to the afternoon) to check lamps and glowing windows
+- **Start a drizzle**: a short shower with puddles, for checking the rain
+- **Passes: REAL / ALL ON / ALL OFF**: each tap moves to the next. ALL OFF lets you play at normal free speed even though Roblox gives you, the creator, every pass. Resets when you rejoin
+
+## How to play
+
+- You start next to your rusty van with £15.
+- Customers walk up the promenade, queue at the hatch and pay. Their money goes into the **till**.
+- Step on the **golden pad** by the till to bank the money.
+- Step on a **green button** to buy that upgrade. Red means you can't afford it yet.
+- Buy everything in a stage and the next stage's button appears: Van → Kiosk → Shop.
+- Finish the Shop and a gold **Open a New Branch** button appears. It asks first, then starts you again with +25% earnings for good.
+- Your progress saves automatically every minute, when you leave and when the server shuts down.
+- **Seagulls** raid every 1 to 2 minutes (not in your first 2 minutes). Tap them, press the big **SHOO!** button, or press X on a controller. Ignore them and they nick a little from your uncollected till, never your bank. Help on other people's plots to share the bonus.
+- **Friday Night Rush**: every 15 minutes the whole server earns double for 3 minutes, with extra customers.
+- **VIP customers**: every minute or two a VIP (gold hat, sparkles) joins your queue. Walk up and tap **Serve** within 12 seconds for a tip. Anyone can serve; helpers share the tip.
+- **Goals**: tap **GOALS** for a list of targets. Each pays out by itself when done.
+- **Daily reward**: worth 2 minutes of your earnings, plus 20% for each day in a row (up to 7).
+- **Leaderboard**: lifetime earnings on the board by the promenade and in the Roblox player list.
+
+## Paid items
+
+All optional. Each one's ID is in `src/shared/Config.luau` and starts at 0. An item with ID 0 shows **Coming soon** in the shop and can't be bought.
+
+- **Game passes**: 2x Cash, Auto-collect, Golden Chippy (gold crown, sparkles and a gold chat tag), Seagull Bodyguard (Big Ron chases every gull off within a few seconds)
+- **Developer products**: Server Rush, plus three cash packs (Bag of Chips, Fish Supper, Family Feast). Pack sizes grow with your earnings, and the shop shows the exact amount before you buy
+- Prices shown in the game come live from Roblox, so whatever you set on the Creator Dashboard is what players see
+- Passes work the moment they're bought and every time you rejoin. Each pack purchase is granted once, and only confirmed to Roblox after it's saved
+
+## Changing numbers
+
+Every price, timer and income value is in `src/shared/Config.luau`. Change a number, then rebuild and upload (below).
+
+## For whoever rebuilds it
+
+Tools: [Rojo](https://rojo.space) 7, StyLua, Selene, Lune, luau-lsp.
+
+- `./check.sh`: format, lint, type-check, tests, simulation and build in one go
+- `rojo build -o CodAlmighty.rbxlx`: build the place file
+- Upload: `PATCH https://apis.roblox.com/assets/v1/assets/{placeId}` with the place file (see Roblox's Open Cloud place publishing guide)
+- `lune run tests/run`: economy tests
+- `lune run tests/sim`: pacing simulation
+- `selene src tests` and `stylua --check src tests`: lint and format
+
+## Folder layout
+
+- `src/shared`: Config, the economy rules and the save logic (used by the server, the client and the tests)
+- `src/server`: world, plots, customers, upgrades and the main game logic
+- `src/client`: the on-screen display, shop, settings, sounds and test menu
+- `tests`: Lune tests and the economy simulation
+
+All art is built from plain Roblox parts. There are no Toolbox models, brands or borrowed music.
