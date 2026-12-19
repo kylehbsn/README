@@ -71,6 +71,7 @@ Tools: [Rojo](https://rojo.space) 7, StyLua, Selene, Lune, luau-lsp.
 - `tests`: Lune tests and the economy simulation
 - `tests/cloud`: checks that run on a real Roblox server via `tools/cloud_run.sh` (Open Cloud Luau execution; `VERSION=n` picks a saved version from `tools/save_version.sh`)
   - `smoke.luau`: world, 6 plots, every upgrade, customers, weather
+  - `walk_in.luau`: a player-sized box walks into the van, kiosk and shop and behind each counter; checks fryers and chefs are indoors
   - `play.luau`: a full playthrough with real data store saves (separate test store), locking, receipts, rate limits
   - `ui_layout.luau` via `tools/ui_test.sh` + `tools/ui_render.cjs`: lays out every screen at 7 sizes and reports overlaps, cut-off text, small taps and thumb-zone clashes
   - `world_dump.luau` + `tools/world_render.cjs`: dumps the map and draws preview pictures (three.js stand-in, not Roblox's renderer)

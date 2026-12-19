@@ -24,6 +24,8 @@ globals:
     any: true
   Font:
     any: true
+  OverlapParams:
+    any: true
   UDim2:
     any: true
   NumberRange:

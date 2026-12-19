@@ -1,8 +1,12 @@
 --!strict
 -- What each upgrade looks like once bought. Positions are in plot space:
 -- the building sits in the middle with its front at z = 7.5, facing +Z.
--- Kept clear: the queue (x = 0, z 9..23), the till (x 12..18, z 6..13),
--- the buttons (z -13..-7) and the menu board (-5.5, 13).
+-- Kitchen things (fryers, the range, chefs) stand INSIDE the building, at
+-- the spots each stage lists in Buildings.Info (old fryers retire when a
+-- bigger building has better ones). Booths, the jukebox and the chequered
+-- floor are inside the Shop's sit-in side.
+-- Kept clear outside: the queue (x = 0, z 9..23), the till (x 12..18,
+-- z 6..13), the buttons (z -13..-7) and the menu board (-5.5, 13).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Images = require(ReplicatedStorage.Shared.Images)
@@ -38,7 +42,10 @@ local function steam(parent: Instance, rate: number)
 end
 
 local function fryer(folder: Instance, ctx: Ctx, x: number, z: number, size: number, colour: Color3, sparkly: boolean)
-	local at = ctx.at
+	local floorY = ctx.info.floorY
+	local function at(px: number, py: number, pz: number): CFrame
+		return ctx.at(px, py + floorY, pz)
+	end
 	local w, h, d = 4 * size, 3.5 * size, 3 * size
 	local body = part(folder, { Name = "FryerBody", Size = Vector3.new(w, h, d), CFrame = at(x, h / 2, z), Color = colour, Material = Enum.Material.Metal })
 	Build.texture(body, "steel", 4, 4, Build.SIDE_FACES, colour:Lerp(Color3.new(1, 1, 1), 0.25))
@@ -49,7 +56,7 @@ local function fryer(folder: Instance, ctx: Ctx, x: number, z: number, size: num
 		Color = OIL,
 		Material = Enum.Material.Neon,
 	})
-	part(folder, { Name = "Handle", Size = Vector3.new(0.3, 0.3, 2), CFrame = at(x, h + 0.5, z + d / 2 + 0.1), Color = STEEL })
+	part(folder, { Name = "Handle", Size = Vector3.new(0.3, 0.3, 2), CFrame = at(x, h + 0.5, z + d / 2 + 0.1), Color = STEEL, CanCollide = false })
 	steam(oil, 3 + size * 2)
 	local bubbles = Instance.new("ParticleEmitter")
 	bubbles.Rate = 6
@@ -76,7 +83,7 @@ local STAFF_SKINS = {
 
 -- A member of staff standing still, facing the customers.
 -- style "guard" = sunglasses, no apron (Big Ron); otherwise a chef.
-local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt: Color3, name: string, scale: number, style: string?): boolean
+local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt: Color3, name: string, scale: number, style: string?, y0: number): boolean
 	local skin = STAFF_SKINS[(#name % #STAFF_SKINS) + 1]
 	local model = Rigs.rig({
 		skin = skin,
@@ -134,17 +141,20 @@ local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt
 	tag.TextColor3 = Color3.fromRGB(255, 240, 200)
 	local height = Rigs.rootHeight(model)
 	-- face the sea (+Z), where the customers are
-	model:PivotTo(ctx.at(x, height, z) * CFrame.Angles(0, math.pi, 0))
+	model:PivotTo(ctx.at(x, height + y0, z) * CFrame.Angles(0, math.pi, 0))
 	model.Parent = folder
 	return true
 end
 
-local function person(folder: Instance, ctx: Ctx, x: number, z: number, shirt: Color3, name: string, scale: number, style: string?)
-	if rigPerson(folder, ctx, x, z, shirt, name, scale, style) then
+local function person(folder: Instance, ctx: Ctx, x: number, z: number, shirt: Color3, name: string, scale: number, style: string?, standOn: number?)
+	local y0 = standOn or 0
+	if rigPerson(folder, ctx, x, z, shirt, name, scale, style, y0) then
 		return
 	end
 	-- fallback: block person
-	local at = ctx.at
+	local function at(px: number, py: number, pz: number): CFrame
+		return ctx.at(px, py + y0, pz)
+	end
 	local s = scale
 	part(folder, { Name = "Legs", Size = Vector3.new(2, 2, 1) * s, CFrame = at(x, 1 * s, z), Color = Color3.fromRGB(50, 60, 90) })
 	part(folder, { Name = "Body", Size = Vector3.new(2.4, 2.2, 1.2) * s, CFrame = at(x, 3.1 * s, z), Color = shirt })
@@ -250,10 +260,32 @@ local function umbrella(folder: Instance, ctx: Ctx, x: number, z: number, colour
 	part(folder, { Name = "Top", shape = "Ball", Size = Vector3.new(1.2, 1.2, 1.2), CFrame = at(x, 8.5, z), Color = WHITE })
 end
 
+-- Where a kitchen upgrade goes at this stage (nil = retired at this stage).
+local function spots(ctx: Ctx, id: string): { Buildings.Spot }?
+	if ctx.info.hide[id] then
+		return nil
+	end
+	return ctx.info.spots[id]
+end
+
+-- A fryer (or several) at its spots; z there is where its back meets the wall.
+local function kitchenFryer(folder: Instance, ctx: Ctx, id: string, size: number, colour: Color3, sparkly: boolean)
+	for _, spot in spots(ctx, id) or {} do
+		fryer(folder, ctx, spot.x, spot.z + 1.5 * size, size, colour, sparkly)
+	end
+end
+
+-- A member of the kitchen staff, standing behind the counter.
+local function chef(folder: Instance, ctx: Ctx, id: string, shirt: Color3, name: string, scale: number)
+	for _, spot in spots(ctx, id) or {} do
+		person(folder, ctx, spot.x, spot.z, shirt, name, scale, nil, ctx.info.floorY)
+	end
+end
+
 local builders: { [string]: Builder } = {
 	-- Van ------------------------------------------------------------------
 	fryer1 = function(folder, ctx)
-		fryer(folder, ctx, -15, 4, 1, Color3.fromRGB(150, 150, 150), false)
+		kitchenFryer(folder, ctx, "fryer1", 1, Color3.fromRGB(150, 150, 150), false)
 	end,
 	shakers = function(folder, ctx)
 		onCounter(folder, ctx, -1.5, "Salt", WHITE, 0.9)
@@ -304,10 +336,10 @@ local builders: { [string]: Builder } = {
 		end
 	end,
 	fryer2 = function(folder, ctx)
-		fryer(folder, ctx, -15, -1.5, 1, Color3.fromRGB(255, 120, 170), true)
+		kitchenFryer(folder, ctx, "fryer2", 1, Color3.fromRGB(255, 120, 170), true)
 	end,
 	dave = function(folder, ctx)
-		person(folder, ctx, -10, 9.5, Color3.fromRGB(60, 160, 220), "Dave", 1)
+		chef(folder, ctx, "dave", Color3.fromRGB(60, 160, 220), "Dave", 1)
 	end,
 	bunting = function(folder, ctx)
 		local colours = { Color3.fromRGB(255, 90, 90), GOLD, Color3.fromRGB(90, 180, 255), Color3.fromRGB(120, 220, 120) }
@@ -340,8 +372,7 @@ local builders: { [string]: Builder } = {
 		onCounter(folder, ctx, 1.2, "MushyPeas", Color3.fromRGB(110, 190, 60), 0.6)
 	end,
 	fryer3 = function(folder, ctx)
-		fryer(folder, ctx, -20.5, 4, 1, STEEL, false)
-		fryer(folder, ctx, -20.5, 0, 1, STEEL, false)
+		kitchenFryer(folder, ctx, "fryer3", 1, STEEL, false)
 	end,
 	curry = function(folder, ctx)
 		onCounter(folder, ctx, 2.3, "CurrySauce", Color3.fromRGB(230, 150, 30), 1)
@@ -357,7 +388,7 @@ local builders: { [string]: Builder } = {
 		bench(folder, ctx, 20.5, 15.5, Color3.fromRGB(170, 120, 70))
 	end,
 	pat = function(folder, ctx)
-		person(folder, ctx, -13.5, 9.5, Color3.fromRGB(230, 90, 150), "Auntie Pat", 1)
+		chef(folder, ctx, "pat", Color3.fromRGB(230, 90, 150), "Auntie Pat", 1)
 	end,
 	umbrellas = function(folder, ctx)
 		umbrella(folder, ctx, -13, 14.5, Color3.fromRGB(240, 80, 80))
@@ -385,7 +416,7 @@ local builders: { [string]: Builder } = {
 		local _ = jar
 	end,
 	fryer4 = function(folder, ctx)
-		fryer(folder, ctx, -20.5, -4.5, 1.15, Color3.fromRGB(240, 70, 60), true)
+		kitchenFryer(folder, ctx, "fryer4", 1.15, Color3.fromRGB(240, 70, 60), true)
 	end,
 	baskets = function(folder, ctx)
 		local at = ctx.at
@@ -432,39 +463,46 @@ local builders: { [string]: Builder } = {
 		onCounter(folder, ctx, -2.8, "GravyJug", Color3.fromRGB(120, 70, 40), 1.2)
 	end,
 	range = function(folder, ctx)
-		local at = ctx.at
-		local range = part(folder, { Name = "Range", Size = Vector3.new(4, 4, 7), CFrame = at(-20.5, 2, -10.5), Color = STEEL, Material = Enum.Material.Metal })
-		Build.texture(range, "steel", 4, 4)
-		for _, z in { -12.5, -10.5, -8.5 } do
-			local oil = part(folder, {
-				Name = "Oil",
-				Size = Vector3.new(3, 0.2, 1.5),
-				CFrame = at(-20.5, 4.05, z),
-				Color = OIL,
-				Material = Enum.Material.Neon,
-			})
-			steam(oil, 3)
+		local floorY = ctx.info.floorY
+		for _, spot in spots(ctx, "range") or {} do
+			local cz = spot.z + 3.5
+			local range = part(folder, { Name = "Range", Size = Vector3.new(4, 4, 7), CFrame = ctx.at(spot.x, floorY + 2, cz), Color = STEEL, Material = Enum.Material.Metal })
+			Build.texture(range, "steel", 4, 4)
+			for _, dz in { -2, 0, 2 } do
+				local oil = part(folder, {
+					Name = "Oil",
+					Size = Vector3.new(3, 0.2, 1.5),
+					CFrame = ctx.at(spot.x, floorY + 4.05, cz + dz),
+					Color = OIL,
+					Material = Enum.Material.Neon,
+				})
+				steam(oil, 3)
+			end
 		end
 	end,
 	barry = function(folder, ctx)
-		person(folder, ctx, -17.5, 9.5, Color3.fromRGB(250, 250, 250), "Big Barry", 1.35)
+		chef(folder, ctx, "barry", Color3.fromRGB(250, 250, 250), "Big Barry", 1.35)
 	end,
 	booths = function(folder, ctx)
-		local at = ctx.at
-		for _, x in { -6, 6 } do
-			part(folder, { Name = "BoothTable", Size = Vector3.new(4, 0.4, 2.4), CFrame = at(x, 2.6, -17), Color = WHITE })
-			part(folder, { Name = "TableLeg", Size = Vector3.new(0.4, 2.4, 0.4), CFrame = at(x, 1.2, -17), Color = STEEL })
+		-- two red booths side by side in the Shop's sit-in corner
+		local function at(x: number, y: number, z: number): CFrame
+			return ctx.at(x, y + ctx.info.floorY, z)
+		end
+		local bz = -3.2
+		for _, x in { -11.6, -7.7 } do
+			part(folder, { Name = "BoothTable", Size = Vector3.new(3.6, 0.4, 2.4), CFrame = at(x, 2.6, bz), Color = WHITE })
+			part(folder, { Name = "TableLeg", Size = Vector3.new(0.4, 2.4, 0.4), CFrame = at(x, 1.2, bz), Color = STEEL })
 			for _, dz in { -2.2, 2.2 } do
 				part(folder, {
 					Name = "BoothSeat",
-					Size = Vector3.new(4, 1.6, 1.6),
-					CFrame = at(x, 0.8, -17 + dz),
+					Size = Vector3.new(3.6, 1.6, 1.6),
+					CFrame = at(x, 0.8, bz + dz),
 					Color = Color3.fromRGB(220, 50, 60),
 				})
 				part(folder, {
 					Name = "BoothBack",
-					Size = Vector3.new(4, 2.4, 0.5),
-					CFrame = at(x, 2.8, -17 + dz * 1.25),
+					Size = Vector3.new(3.6, 2.4, 0.5),
+					CFrame = at(x, 2.8, bz + dz * 1.25),
 					Color = Color3.fromRGB(220, 50, 60),
 				})
 			end
@@ -557,14 +595,19 @@ local builders: { [string]: Builder } = {
 		person(folder, ctx, 7, 12.5, Color3.fromRGB(40, 40, 40), "Priya", 1)
 	end,
 	floor = function(folder, ctx)
-		for ix = 0, 3 do
-			for iz = 0, 6 do
+		-- black and white tiles over the whole inside of the Shop
+		local cols, rows = 10, 5
+		local x0, x1, z0, z1 = -13.6, 13.6, -6.1, 7.1
+		local w, d = (x1 - x0) / cols, (z1 - z0) / rows
+		for ix = 0, cols - 1 do
+			for iz = 0, rows - 1 do
 				part(folder, {
 					Name = "Tile",
-					Size = Vector3.new(2, 0.1, 2),
-					CFrame = ctx.at(-3 + ix * 2, 0.22, 10 + iz * 2),
+					Size = Vector3.new(w, 0.05, d),
+					CFrame = ctx.at(x0 + w * (ix + 0.5), ctx.info.floorY + 0.02, z0 + d * (iz + 0.5)),
 					Color = if (ix + iz) % 2 == 0 then Color3.fromRGB(30, 30, 30) else WHITE,
 					CanCollide = false,
+					CastShadow = false,
 				})
 			end
 		end
@@ -574,14 +617,14 @@ local builders: { [string]: Builder } = {
 		part(folder, {
 			Name = "Jukebox",
 			Size = Vector3.new(2.6, 4.5, 2),
-			CFrame = at(22, 2.25, -10),
+			CFrame = at(-12.6, ctx.info.floorY + 2.25, 2.2) * CFrame.Angles(0, math.pi / 2, 0),
 			Color = Color3.fromRGB(200, 60, 140),
 		})
 		local top = part(folder, {
 			Name = "JukeboxTop",
 			shape = "Cylinder",
 			Size = Vector3.new(2, 2.6, 2.6),
-			CFrame = at(22, 4.5, -10) * CFrame.Angles(0, math.pi / 2, 0),
+			CFrame = at(-12.6, ctx.info.floorY + 4.5, 2.2),
 			Color = GOLD,
 			Material = Enum.Material.Neon,
 		})
@@ -590,7 +633,7 @@ local builders: { [string]: Builder } = {
 		notes.Parent = top
 	end,
 	megafryer = function(folder, ctx)
-		fryer(folder, ctx, -20, -16.5, 1.6, Color3.fromRGB(40, 40, 50), true)
+		kitchenFryer(folder, ctx, "megafryer", 1.6, Color3.fromRGB(40, 40, 50), true)
 	end,
 	display = function(folder, ctx)
 		local at = ctx.at

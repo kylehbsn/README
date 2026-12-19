@@ -26,10 +26,22 @@ export type Look = {
 
 local template: Model? = nil
 
+-- Staff and customers never block players (Humanoids can switch their
+-- torso collisions back on, so a collision group makes sure).
+local NPC_GROUP = "Npc"
+pcall(function()
+	local PhysicsService = game:GetService("PhysicsService")
+	if not PhysicsService:IsCollisionGroupRegistered(NPC_GROUP) then
+		PhysicsService:RegisterCollisionGroup(NPC_GROUP)
+	end
+	PhysicsService:CollisionGroupSetCollidable(NPC_GROUP, "Default", false)
+end)
+
 local function quiet(model: Model)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CanCollide = false
+			d.CollisionGroup = NPC_GROUP
 			d.CanQuery = false
 			d.CanTouch = false
 			d.Massless = true

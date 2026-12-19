@@ -2,6 +2,10 @@
 -- The main building for each stage: rusty Van -> Kiosk -> proper Shop.
 -- All three share the same front line (z = 7.5) and serving counter spot,
 -- so the queue, till and buttons never move. Plot space: +Z faces the sea.
+-- Every building is hollow and can be walked into: the van has open back
+-- doors, the kiosk a side door and the shop a front door. The kitchen is
+-- inside, behind a real serving hatch (an invisible pane stops people
+-- climbing through it). Kitchen upgrades stand where Info.spots says.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,19 +15,67 @@ local Build = require(script.Parent.Build)
 export type At = (x: number, y: number, z: number) -> CFrame
 
 -- Where things attach for each stage (used by upgrade props).
+-- A place inside for a kitchen upgrade: for equipment, z is where its back
+-- touches the back wall; for staff, z is where they stand.
+export type Spot = { x: number, z: number }
+
 export type Info = {
 	roofY: number, -- top of the roof
 	halfWidth: number, -- half the width of the front
 	frontZ: number, -- the front face
 	trayX: number, -- where the chip tray sits on the counter
+	floorY: number, -- the inside floor
+	spots: { [string]: { Spot } },
+	hide: { [string]: boolean }, -- old kit replaced at this stage
 }
 
 local Buildings = {}
 
 Buildings.Info = {
-	Van = { roofY = 8.5, halfWidth = 7, frontZ = 7.5, trayX = -3 },
-	Kiosk = { roofY = 10, halfWidth = 10, frontZ = 7.5, trayX = -5.6 },
-	Shop = { roofY = 15.5, halfWidth = 12, frontZ = 7.5, trayX = -6.6 },
+	Van = {
+		roofY = 8.5,
+		halfWidth = 7,
+		frontZ = 7.5,
+		trayX = -3,
+		floorY = 1.3,
+		spots = {
+			fryer1 = { { x = -2.4, z = -1.15 } },
+			fryer2 = { { x = 2.4, z = -1.15 } },
+			dave = { { x = 0, z = 4.3 } },
+		},
+		hide = {},
+	},
+	Kiosk = {
+		roofY = 10,
+		halfWidth = 10,
+		frontZ = 7.5,
+		trayX = -5.6,
+		floorY = 1.5,
+		spots = {
+			fryer2 = { { x = -6.6, z = -4.15 } },
+			fryer3 = { { x = -2.2, z = -4.15 }, { x = 2, z = -4.15 } },
+			fryer4 = { { x = 6.8, z = -4.15 } },
+			dave = { { x = -4, z = 3 } },
+			pat = { { x = 3.5, z = 3 } },
+		},
+		hide = { fryer1 = true },
+	},
+	Shop = {
+		roofY = 15.5,
+		halfWidth = 12,
+		frontZ = 7.5,
+		trayX = -6.6,
+		floorY = 0.3,
+		spots = {
+			fryer4 = { { x = -1.6, z = -6.15 } },
+			range = { { x = 3.4, z = -6.15 } },
+			megafryer = { { x = 9.6, z = -6.15 } },
+			dave = { { x = -1.6, z = 2.2 } },
+			barry = { { x = 3.6, z = 3.4 } },
+			pat = { { x = 9.6, z = 1.6 } },
+		},
+		hide = { fryer1 = true, fryer2 = true, fryer3 = true },
+	},
 } :: { [string]: Info }
 
 local WHITE = Color3.new(1, 1, 1)
@@ -46,11 +98,6 @@ local function stripes(folder: Instance, at: At, width: number, y: number, z: nu
 			CanCollide = false,
 		})
 	end
-end
-
--- Tiled back wall seen through the serving hatch.
-local function tileHatch(hatch: BasePart)
-	Build.texture(hatch, "tiles", 2, 2, { Enum.NormalId.Back })
 end
 
 -- A poster stuck on the front (+Z) at (x, y, z).
@@ -87,6 +134,182 @@ local function openSign(folder: Instance, at: At, x: number, y: number, z: numbe
 	CollectionService:AddTag(label, "NeonFlicker")
 end
 
+-- A gap in a wall (door, hatch or window), as a range along the wall.
+type Hole = { a: number, b: number, y0: number, y1: number }
+
+-- One straight wall, built in pieces around its holes. axis "x" runs along
+-- X at z = c; axis "z" runs along Z at x = c.
+local function wall(folder: Instance, at: At, axis: string, c: number, a: number, b: number, y0: number, y1: number, t: number, holes: { Hole }, props: Build.PartProps): { BasePart }
+	local cuts = { a, b }
+	for _, h in holes do
+		table.insert(cuts, h.a)
+		table.insert(cuts, h.b)
+	end
+	table.sort(cuts)
+	local parts = {}
+	local function piece(p0: number, p1: number, q0: number, q1: number)
+		if p1 - p0 < 0.01 or q1 - q0 < 0.01 then
+			return
+		end
+		local mid, len, midY = (p0 + p1) / 2, p1 - p0, (q0 + q1) / 2
+		local spec = table.clone(props)
+		if axis == "x" then
+			spec.Size = Vector3.new(len, q1 - q0, t)
+			spec.CFrame = at(mid, midY, c)
+		else
+			spec.Size = Vector3.new(t, q1 - q0, len)
+			spec.CFrame = at(c, midY, mid)
+		end
+		table.insert(parts, Build.part(folder, spec))
+	end
+	for i = 1, #cuts - 1 do
+		local p0, p1 = cuts[i], cuts[i + 1]
+		if p1 - p0 > 0.01 then
+			local hole: Hole? = nil
+			for _, h in holes do
+				if h.a <= p0 + 1e-6 and h.b >= p1 - 1e-6 then
+					hole = h
+				end
+			end
+			if hole then
+				piece(p0, p1, y0, hole.y0)
+				piece(p0, p1, hole.y1, y1)
+			else
+				piece(p0, p1, y0, y1)
+			end
+		end
+	end
+	return parts
+end
+
+local function skin(parts: { BasePart }, face: Enum.NormalId, texture: string, studs: number, colour: Color3?)
+	for _, p in parts do
+		Build.texture(p, texture, studs, studs, { face }, colour)
+	end
+end
+
+export type RoomSpec = {
+	x0: number,
+	x1: number,
+	z0: number,
+	z1: number,
+	y0: number,
+	y1: number,
+	t: number,
+	props: Build.PartProps,
+	front: { Hole }?,
+	back: { Hole }?,
+	left: { Hole }?,
+	right: { Hole }?,
+	outside: string?, -- texture on the outside faces
+	outsideStuds: number?,
+	tiled: boolean?, -- white tiles inside, like a proper chippy
+}
+
+-- Four walls with their outer faces exactly on the box edges, so posters
+-- and signs stuck on the outside still sit flush.
+local function room(folder: Instance, at: At, r: RoomSpec)
+	local t = r.t
+	type Side = { parts: { BasePart }, outer: Enum.NormalId, inner: Enum.NormalId }
+	local function side(parts: { BasePart }, outer: Enum.NormalId, inner: Enum.NormalId): Side
+		return { parts = parts, outer = outer, inner = inner }
+	end
+	local walls: { Side } = {
+		side(wall(folder, at, "x", r.z1 - t / 2, r.x0, r.x1, r.y0, r.y1, t, r.front or {}, r.props), Enum.NormalId.Back, Enum.NormalId.Front),
+		side(wall(folder, at, "x", r.z0 + t / 2, r.x0, r.x1, r.y0, r.y1, t, r.back or {}, r.props), Enum.NormalId.Front, Enum.NormalId.Back),
+		side(wall(folder, at, "z", r.x0 + t / 2, r.z0 + t, r.z1 - t, r.y0, r.y1, t, r.left or {}, r.props), Enum.NormalId.Left, Enum.NormalId.Right),
+		side(wall(folder, at, "z", r.x1 - t / 2, r.z0 + t, r.z1 - t, r.y0, r.y1, t, r.right or {}, r.props), Enum.NormalId.Right, Enum.NormalId.Left),
+	}
+	for _, w in walls do
+		if r.outside then
+			skin(w.parts, w.outer, r.outside, r.outsideStuds or 8)
+		end
+		if r.tiled then
+			skin(w.parts, w.inner, "tiles", 2, Color3.fromRGB(245, 248, 250))
+		end
+	end
+end
+
+-- A warm strip light on the ceiling, so the inside isn't gloomy.
+local function ceilingLight(folder: Instance, at: At, x: number, y: number, z: number, length: number)
+	local tube = Build.part(folder, {
+		Name = "CeilingLight",
+		Size = Vector3.new(length, 0.2, 0.6),
+		CFrame = at(x, y, z),
+		Color = Color3.fromRGB(255, 250, 235),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		CastShadow = false,
+	})
+	local light = Instance.new("PointLight")
+	light.Range = 16
+	light.Brightness = 1.3
+	light.Color = Color3.fromRGB(255, 236, 200)
+	light.Parent = tube
+end
+
+-- Inside floor, the counter behind the hatch, and an invisible pane in the
+-- hatch so people use the door (VIP prompts still work through it).
+local function kitchen(folder: Instance, at: At, o: { x0: number, x1: number, z0: number, z1: number, floorY: number, hatchX0: number, hatchX1: number, hatchTop: number, counterX0: number, counterX1: number, floorColour: Color3 })
+	Build.part(folder, {
+		Name = "InsideFloor",
+		Size = Vector3.new(o.x1 - o.x0, 0.1, o.z1 - o.z0),
+		CFrame = at((o.x0 + o.x1) / 2, o.floorY - 0.04, (o.z0 + o.z1) / 2),
+		Color = o.floorColour,
+		Material = Enum.Material.SmoothPlastic,
+	})
+	local w = o.counterX1 - o.counterX0
+	local cx = (o.counterX0 + o.counterX1) / 2
+	Build.part(folder, {
+		Name = "InsideCounter",
+		Size = Vector3.new(w, 3.75 - o.floorY, 1.1),
+		CFrame = at(cx, (3.75 + o.floorY) / 2, 6.75),
+		Color = Color3.fromRGB(235, 238, 242),
+		Material = Enum.Material.Metal,
+	})
+	Build.part(folder, {
+		Name = "InsideCounterTop",
+		Size = Vector3.new(w, 0.3, 1.5),
+		CFrame = at(cx, 3.9, 6.75),
+		Color = Color3.fromRGB(170, 120, 70),
+		Material = Enum.Material.WoodPlanks,
+	})
+	Build.part(folder, {
+		Name = "HatchPane",
+		Size = Vector3.new(o.hatchX1 - o.hatchX0, o.hatchTop - 4.05, 0.2),
+		CFrame = at((o.hatchX0 + o.hatchX1) / 2, (o.hatchTop + 4.05) / 2, 7.4),
+		Transparency = 1,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+	})
+end
+
+-- A door left wide open: hinged at (x, z), turned `angle` about the hinge
+-- (0 = pointing along +X).
+local function openDoor(folder: Instance, at: At, x: number, z: number, y0: number, height: number, width: number, angle: number, props: Build.PartProps): BasePart
+	local spec = table.clone(props)
+	spec.Name = spec.Name or "Door"
+	spec.Size = Vector3.new(width, height, 0.2)
+	spec.CFrame = at(x, y0 + height / 2, z) * CFrame.Angles(0, angle, 0) * CFrame.new(width / 2, 0, 0)
+	spec.CanCollide = false
+	return Build.part(folder, spec)
+end
+
+local function steps(folder: Instance, at: At, x: number, z: number, top: number, n: number, dir: number, width: number, colour: Color3)
+	-- n steps down from `top` to the ground, going away from the door along X
+	for i = 1, n do
+		local h = top * (n - i + 1) / (n + 1)
+		Build.part(folder, {
+			Name = "Step",
+			Size = Vector3.new(0.9, h, width),
+			CFrame = at(x + dir * (i - 0.5) * 0.9, h / 2, z),
+			Color = colour,
+			Material = Enum.Material.Concrete,
+		})
+	end
+end
+
 local function counter(folder: Instance, at: At, width: number)
 	Build.part(folder, {
 		Name = "Counter",
@@ -99,27 +322,43 @@ end
 
 local function van(folder: Instance, at: At)
 	local cream = Build.rgb(Config.Colours.VanCream)
-	local rust = Build.rgb(Config.Colours.VanRust)
 	local teal = Color3.fromRGB(120, 200, 220)
-	local body = Build.part(folder, { Name = "VanBody", Size = Vector3.new(14, 7, 7), CFrame = at(0, 4.5, 4), Color = cream })
-	-- two-tone paint with rust and grime (our own texture), stretched over each long side
-	Build.texture(body, "van_side", 14, 7, { Enum.NormalId.Front, Enum.NormalId.Back })
+	local chrome = Color3.fromRGB(200, 205, 210)
+	-- hollow box: 14 wide, 9 deep, floor at 1.3; back doors at x = -7
+	local floorY = Buildings.Info.Van.floorY
+	room(folder, at, {
+		x0 = -7,
+		x1 = 7,
+		z0 = -1.5,
+		z1 = 7.5,
+		y0 = 1,
+		y1 = 8,
+		t = 0.3,
+		props = { Name = "VanBody", Color = cream, Material = Enum.Material.Metal },
+		front = { { a = -4, b = 4, y0 = 4.05, y1 = 7 } },
+		left = { { a = 1.2, b = 5.2, y0 = floorY, y1 = 7.2 } },
+		tiled = true,
+	})
+	-- the back wall gets the van paint (rust and grime, our own texture)
+	Build.part(folder, { Name = "VanFloor", Size = Vector3.new(14, 0.6, 9), CFrame = at(0, 0.95, 3), Color = teal, Material = Enum.Material.Metal })
 	Build.part(folder, {
 		Name = "VanRoof",
-		Size = Vector3.new(14.4, 0.5, 7.4),
-		CFrame = at(0, 8.25, 4),
+		Size = Vector3.new(14.4, 0.5, 9.4),
+		CFrame = at(0, 8.25, 3),
 		Color = teal,
 		Material = Enum.Material.Metal,
 	})
 	-- chrome trim line, bumpers and lights so it looks like a real van
-	local chrome = Color3.fromRGB(200, 205, 210)
 	Build.part(folder, { Name = "Trim", Size = Vector3.new(14.2, 0.3, 0.1), CFrame = at(0, 1.6, 7.56), Color = chrome, Material = Enum.Material.Metal })
-	Build.part(folder, { Name = "BumperFront", Size = Vector3.new(0.5, 0.7, 7.2), CFrame = at(10.3, 1.4, 4), Color = chrome, Material = Enum.Material.Metal })
-	Build.part(folder, { Name = "BumperBack", Size = Vector3.new(0.5, 0.7, 7.2), CFrame = at(-7.2, 1.4, 4), Color = chrome, Material = Enum.Material.Metal })
-	for _, z in { 1.6, 6.4 } do
+	Build.part(folder, { Name = "Stripe", Size = Vector3.new(14.2, 0.5, 0.1), CFrame = at(0, 2.6, 7.56), Color = teal, Material = Enum.Material.Metal })
+	Build.part(folder, { Name = "BumperFront", Size = Vector3.new(0.5, 0.7, 9.2), CFrame = at(10.3, 1.4, 3), Color = chrome, Material = Enum.Material.Metal })
+	for _, z in { -1.05, 7.05 } do
+		Build.part(folder, { Name = "BumperBack", Size = Vector3.new(0.6, 0.7, 1.2), CFrame = at(-7.3, 1.4, z), Color = chrome, Material = Enum.Material.Metal })
+	end
+	for _, z in { 0.6, 5.4 } do
 		Build.part(folder, { Name = "Headlight", shape = "Ball", Size = Vector3.new(0.9, 0.9, 0.9), CFrame = at(10.25, 2.4, z), Color = Color3.fromRGB(255, 250, 210), Material = Enum.Material.Neon })
 	end
-	for _, z in { 0.9, 7.1 } do
+	for _, z in { -0.9, 6.9 } do
 		Build.part(folder, { Name = "TailLight", Size = Vector3.new(0.2, 0.8, 0.6), CFrame = at(-7.05, 2.6, z), Color = Color3.fromRGB(230, 50, 50), Material = Enum.Material.Neon })
 	end
 	glowAtNight(Build.part(folder, {
@@ -134,20 +373,20 @@ local function van(folder: Instance, at: At)
 		Name = "Exhaust",
 		shape = "Cylinder",
 		Size = Vector3.new(1, 0.35, 0.35),
-		CFrame = at(-7.4, 0.9, 1.5),
+		CFrame = at(-7.4, 0.9, -0.6),
 		Color = Color3.fromRGB(90, 90, 95),
 		Material = Enum.Material.Metal,
 	})
-	Build.part(folder, { Name = "VanCab", Size = Vector3.new(3, 5, 6.6), CFrame = at(8.5, 3.5, 4), Color = teal })
+	Build.part(folder, { Name = "VanCab", Size = Vector3.new(3, 5, 8.6), CFrame = at(8.5, 3.5, 3), Color = teal })
 	Build.part(folder, {
 		Name = "Windscreen",
-		Size = Vector3.new(0.2, 2, 5.6),
-		CFrame = at(10.05, 4.5, 4),
+		Size = Vector3.new(0.2, 2, 7.6),
+		CFrame = at(10.05, 4.5, 3),
 		Color = Color3.fromRGB(170, 220, 255),
 		Material = Enum.Material.Glass,
 		Transparency = 0.3,
 	})
-	for _, w in { { -4.5, 0.4 }, { -4.5, 7.6 }, { 7.5, 0.4 }, { 7.5, 7.6 } } do
+	for _, w in { { -4.5, -1.6 }, { -4.5, 7.6 }, { 7.5, -1.6 }, { 7.5, 7.6 } } do
 		Build.part(folder, {
 			Name = "Wheel",
 			shape = "Cylinder",
@@ -156,7 +395,7 @@ local function van(folder: Instance, at: At)
 			Color = Color3.fromRGB(40, 40, 40),
 			Material = Enum.Material.Rubber,
 		})
-		local outward = if w[2] > 4 then 0.45 else -0.45
+		local outward = if w[2] > 3 then 0.45 else -0.45
 		Build.part(folder, {
 			Name = "Hubcap",
 			shape = "Cylinder",
@@ -166,14 +405,13 @@ local function van(folder: Instance, at: At)
 			Material = Enum.Material.Metal,
 		})
 	end
-	-- (the rust patches are painted into the van_side texture now)
-	local _ = rust
-	tileHatch(Build.part(folder, {
-		Name = "Hatch",
-		Size = Vector3.new(8, 3.5, 0.1),
-		CFrame = at(0, 5, 7.55),
-		Color = Color3.fromRGB(60, 45, 40),
-	}))
+	-- back doors swung wide open, and a step up
+	openDoor(folder, at, -7, 1.2, floorY, 5.9, 2, math.rad(170), { Name = "BackDoor", Color = cream, Material = Enum.Material.Metal })
+	openDoor(folder, at, -7, 5.2, floorY, 5.9, 2, math.rad(-170), { Name = "BackDoor", Color = cream, Material = Enum.Material.Metal })
+	steps(folder, at, -7, 3.2, floorY, 1, -1, 3.6, Color3.fromRGB(150, 150, 155))
+	-- the back of the van gets the painted panel (rust and grime)
+	local panel = Build.part(folder, { Name = "VanPanel", Size = Vector3.new(14, 7, 0.05), CFrame = at(0, 4.5, -1.53), Color = cream, CanCollide = false })
+	Build.texture(panel, "van_side", 14, 7, { Enum.NormalId.Front })
 	poster(folder, at, "poster_fresh", -5.6, 4.6, 7.58, 2, 2.67)
 	poster(folder, at, "poster_prices", 5.5, 4.8, 7.58, 2.6, 1.95)
 	openSign(folder, at, 5.5, 6.75, 7.6)
@@ -185,27 +423,50 @@ local function van(folder: Instance, at: At)
 		CanCollide = false,
 	})
 	counter(folder, at, 8)
+	kitchen(folder, at, {
+		x0 = -6.7,
+		x1 = 6.7,
+		z0 = -1.2,
+		z1 = 7.2,
+		floorY = floorY,
+		hatchX0 = -4,
+		hatchX1 = 4,
+		hatchTop = 7,
+		counterX0 = -6.7,
+		counterX1 = 6.7,
+		floorColour = Color3.fromRGB(200, 200, 205),
+	})
+	ceilingLight(folder, at, 0, 7.85, 3, 8)
 end
 
 local function kiosk(folder: Instance, at: At)
 	local blue = Color3.fromRGB(70, 150, 230)
-	-- body: 20 wide, 10 deep, 9.5 tall, front at z = 7.5
-	local body = Build.part(folder, {
-		Name = "Body",
-		Size = Vector3.new(20, 9.5, 10),
-		CFrame = at(0, 4.75, 2.5),
-		Color = WHITE,
-		Material = Enum.Material.WoodPlanks,
+	local glass = Color3.fromRGB(170, 220, 255)
+	local floorY = Buildings.Info.Kiosk.floorY
+	-- hollow: 20 wide, 12 deep, on a 1.5 base; side door on the left
+	room(folder, at, {
+		x0 = -10,
+		x1 = 10,
+		z0 = -4.5,
+		z1 = 7.5,
+		y0 = 1.5,
+		y1 = 9.5,
+		t = 0.4,
+		props = { Name = "Body", Color = WHITE, Material = Enum.Material.WoodPlanks },
+		front = { { a = -7, b = 7, y0 = 4.05, y1 = 7 } },
+		left = { { a = 0, b = 4, y0 = floorY, y1 = 8 } },
+		right = { { a = -2, b = 4, y0 = 4, y1 = 7.2 } },
+		outside = "planks",
+		tiled = true,
 	})
-	Build.texture(body, "planks", 8, 8)
 	Build.part(folder, {
 		Name = "Base",
-		Size = Vector3.new(20.4, 1.5, 10.4),
-		CFrame = at(0, 0.75, 2.5),
+		Size = Vector3.new(20.4, 1.5, 12.4),
+		CFrame = at(0, 0.75, 1.5),
 		Color = blue,
 		Material = Enum.Material.Slate,
 	})
-	Build.part(folder, { Name = "Roof", Size = Vector3.new(21, 0.5, 11), CFrame = at(0, 9.75, 2.5), Color = blue })
+	Build.part(folder, { Name = "Roof", Size = Vector3.new(21, 0.5, 13), CFrame = at(0, 9.75, 1.5), Color = blue })
 	-- a little scalloped trim under the roof edge, seaside-pier style
 	for i = 0, 9 do
 		Build.part(folder, {
@@ -217,17 +478,19 @@ local function kiosk(folder: Instance, at: At)
 			CanCollide = false,
 		})
 	end
-	-- side door with a porthole window
-	Build.part(folder, { Name = "SideDoor", Size = Vector3.new(0.2, 7, 3.4), CFrame = at(-10.05, 3.5 + 1.5, 1), Color = blue, Material = Enum.Material.WoodPlanks })
+	-- side door, open, with a porthole window; steps down to the grass
+	local door = openDoor(folder, at, -10, 4, floorY, 6.5, 4, math.rad(160), { Name = "SideDoor", Color = blue, Material = Enum.Material.WoodPlanks })
 	glowAtNight(Build.part(folder, {
 		Name = "Porthole",
 		shape = "Cylinder",
 		Size = Vector3.new(0.3, 1.4, 1.4),
-		CFrame = at(-10.15, 6, 1),
-		Color = Color3.fromRGB(170, 220, 255),
+		CFrame = door.CFrame * CFrame.new(0, 1.4, 0) * CFrame.Angles(0, math.pi / 2, 0),
+		Color = glass,
 		Material = Enum.Material.Glass,
 		Transparency = 0.2,
+		CanCollide = false,
 	}))
+	steps(folder, at, -10.2, 2, floorY, 2, -1, 4, blue)
 	-- rolled-up shutter above the hatch
 	Build.part(folder, {
 		Name = "Shutter",
@@ -247,26 +510,35 @@ local function kiosk(folder: Instance, at: At)
 			Material = Enum.Material.Wood,
 		})
 	end
-	tileHatch(Build.part(folder, {
-		Name = "Hatch",
-		Size = Vector3.new(14, 3.8, 0.1),
-		CFrame = at(0, 5.3, 7.55),
-		Color = Color3.fromRGB(60, 45, 40),
-	}))
 	poster(folder, at, "poster_fresh", -8.45, 4.4, 7.58, 2, 2.67)
 	poster(folder, at, "poster_prices", 8.45, 4.6, 7.58, 2, 1.5)
 	openSign(folder, at, -8.45, 6.6, 7.6)
 	stripes(folder, at, 16, 7.9, 8.8, Color3.fromRGB(230, 70, 70), WHITE)
-	-- side window
+	-- side window (a real one now: you can see in and out)
 	glowAtNight(Build.part(folder, {
 		Name = "SideWindow",
-		Size = Vector3.new(0.1, 3, 5),
-		CFrame = at(10.05, 5.5, 2.5),
-		Color = Color3.fromRGB(170, 220, 255),
+		Size = Vector3.new(0.1, 3.2, 6),
+		CFrame = at(9.85, 5.6, 1),
+		Color = glass,
 		Material = Enum.Material.Glass,
-		Transparency = 0.3,
+		Transparency = 0.5,
 	}))
 	counter(folder, at, 14)
+	kitchen(folder, at, {
+		x0 = -9.6,
+		x1 = 9.6,
+		z0 = -4.1,
+		z1 = 7.1,
+		floorY = floorY,
+		hatchX0 = -7,
+		hatchX1 = 7,
+		hatchTop = 7,
+		counterX0 = -7.5,
+		counterX1 = 7.5,
+		floorColour = Color3.fromRGB(190, 215, 235),
+	})
+	ceilingLight(folder, at, -4, 9.35, 1.5, 6)
+	ceilingLight(folder, at, 4, 9.35, 1.5, 6)
 end
 
 local function shop(folder: Instance, at: At)
@@ -274,31 +546,60 @@ local function shop(folder: Instance, at: At)
 	local cream = Color3.fromRGB(250, 240, 215)
 	local navy = Color3.fromRGB(30, 60, 120)
 	local glass = Color3.fromRGB(170, 220, 255)
-	-- body: 24 wide, 11.5 deep, 15 tall, front at z = 7.5
-	local body = Build.part(folder, {
-		Name = "Body",
-		Size = Vector3.new(24, 15, 11.5),
-		CFrame = at(0, 7.5, 1.75),
-		Color = brick,
-		Material = Enum.Material.Brick,
+	local floorY = Buildings.Info.Shop.floorY
+	-- hollow: 28 wide, 14 deep. Front door on the left (seating side), the
+	-- serving hatch in the middle and a big window on the right. Upstairs is
+	-- just the outside of the building (the ceiling is at 9.5).
+	local doorX0, doorX1 = -10.9, -7.3
+	room(folder, at, {
+		x0 = -14,
+		x1 = 14,
+		z0 = -6.5,
+		z1 = 7.5,
+		y0 = 0,
+		y1 = 15,
+		t = 0.4,
+		props = { Name = "Body", Color = brick, Material = Enum.Material.Brick },
+		front = {
+			{ a = doorX0, b = doorX1, y0 = 0, y1 = 7 },
+			{ a = -5, b = 5, y0 = 4.05, y1 = 7 },
+			{ a = 6, b = 11, y0 = 2, y1 = 6.4 },
+		},
+		right = { { a = -3, b = 3, y0 = 3, y1 = 7 } },
+		outside = "brick",
+		tiled = true,
 	})
-	Build.texture(body, "brick", 8, 8)
+	-- navy shopfront over the bottom of the front wall (kept clear of the holes)
+	for _, seg in { { -14, doorX0 }, { doorX1, -5 }, { 5, 6 }, { 11, 14 } } do
+		Build.part(folder, {
+			Name = "Shopfront",
+			Size = Vector3.new(seg[2] - seg[1], 7.5, 0.1),
+			CFrame = at((seg[1] + seg[2]) / 2, 3.75, 7.55),
+			Color = navy,
+			Material = Enum.Material.WoodPlanks,
+			CanCollide = false,
+		})
+	end
+	for _, seg in { { -5, 5, 0, 4.05 }, { 6, 11, 0, 2 }, { 6, 11, 6.4, 7.5 }, { -5, 5, 7, 7.5 }, { doorX0, doorX1, 7, 7.5 } } do
+		Build.part(folder, {
+			Name = "Shopfront",
+			Size = Vector3.new(seg[2] - seg[1], seg[4] - seg[3], 0.1),
+			CFrame = at((seg[1] + seg[2]) / 2, (seg[3] + seg[4]) / 2, 7.55),
+			Color = navy,
+			Material = Enum.Material.WoodPlanks,
+			CanCollide = false,
+		})
+	end
 	Build.part(folder, {
 		Name = "Parapet",
-		Size = Vector3.new(25, 1, 12.5),
-		CFrame = at(0, 15, 1.75),
+		Size = Vector3.new(29, 1, 14.5),
+		CFrame = at(0, 15, 0.5),
 		Color = cream,
 		Material = Enum.Material.Limestone,
 	})
-	-- shopfront panel, with cream pillars and a cornice like a proper old chippy
-	Build.part(folder, {
-		Name = "Shopfront",
-		Size = Vector3.new(24, 7.5, 0.3),
-		CFrame = at(0, 3.75, 7.6),
-		Color = navy,
-		Material = Enum.Material.WoodPlanks,
-	})
-	for _, x in { -11.6, 11.6 } do
+	Build.part(folder, { Name = "RoofTop", Size = Vector3.new(28, 0.4, 14), CFrame = at(0, 14.6, 0.5), Color = Color3.fromRGB(90, 90, 95) })
+	Build.part(folder, { Name = "Ceiling", Size = Vector3.new(27.2, 0.5, 13.2), CFrame = at(0, 9.75, 0.5), Color = cream })
+	for _, x in { -13.5, 13.5 } do
 		Build.part(folder, {
 			Name = "Pillar",
 			Size = Vector3.new(1, 7.8, 0.7),
@@ -309,47 +610,54 @@ local function shop(folder: Instance, at: At)
 	end
 	Build.part(folder, {
 		Name = "Cornice",
-		Size = Vector3.new(25, 0.6, 0.9),
+		Size = Vector3.new(29, 0.6, 0.9),
 		CFrame = at(0, 7.65, 7.9),
 		Color = cream,
 		Material = Enum.Material.Limestone,
 	})
 	Build.part(folder, {
 		Name = "Doorstep",
-		Size = Vector3.new(12, 0.4, 1.2),
-		CFrame = at(0, 0.2, 8.3),
+		Size = Vector3.new(doorX1 - doorX0 + 1, 0.4, 1.2),
+		CFrame = at((doorX0 + doorX1) / 2, 0.2, 8.1),
 		Color = Color3.fromRGB(150, 150, 155),
 		Material = Enum.Material.Slate,
 	})
+	-- glass front door, propped open into the shop
+	glowAtNight(openDoor(folder, at, doorX0, 7.1, floorY, 6.6, doorX1 - doorX0, math.rad(90), {
+		Name = "FrontDoor",
+		Color = glass,
+		Material = Enum.Material.Glass,
+		Transparency = 0.4,
+	}))
 	-- drainpipe down the side
 	Build.part(folder, {
 		Name = "Drainpipe",
 		shape = "Cylinder",
 		Size = Vector3.new(15, 0.4, 0.4),
-		CFrame = at(12.3, 7.5, 7) * CFrame.Angles(0, 0, math.pi / 2),
+		CFrame = at(14.25, 7.5, 6.8) * CFrame.Angles(0, 0, math.pi / 2),
 		Color = Color3.fromRGB(40, 40, 45),
 		Material = Enum.Material.Metal,
 	})
-	tileHatch(Build.part(folder, {
-		Name = "Hatch",
-		Size = Vector3.new(10, 3.8, 0.1),
-		CFrame = at(0, 5.3, 7.8),
-		Color = Color3.fromRGB(60, 45, 40),
+	-- big window with posters stuck inside it, and a side window
+	Build.part(folder, {
+		Name = "Window",
+		Size = Vector3.new(5, 4.4, 0.1),
+		CFrame = at(8.5, 4.2, 7.3),
+		Color = glass,
+		Material = Enum.Material.Glass,
+		Transparency = 0.45,
+	})
+	poster(folder, at, "poster_fresh", 7.2, 3.7, 7.22, 1.6, 2.1)
+	poster(folder, at, "poster_prices", 9.9, 3.9, 7.22, 1.8, 1.35)
+	openSign(folder, at, 8.5, 5.75, 7.4)
+	glowAtNight(Build.part(folder, {
+		Name = "SideWindow",
+		Size = Vector3.new(0.1, 4, 6),
+		CFrame = at(13.8, 5, 0),
+		Color = glass,
+		Material = Enum.Material.Glass,
+		Transparency = 0.45,
 	}))
-	-- posters stuck inside the shop windows
-	poster(folder, at, "poster_fresh", -9.9, 4.1, 7.88, 1.8, 2.4)
-	poster(folder, at, "poster_prices", 9.7, 4.3, 7.88, 2.4, 1.8)
-	openSign(folder, at, -8.3, 5.85, 7.9)
-	for _, x in { -8.5, 8.5 } do
-		Build.part(folder, {
-			Name = "Window",
-			Size = Vector3.new(5, 4.5, 0.1),
-			CFrame = at(x, 4.2, 7.8),
-			Color = glass,
-			Material = Enum.Material.Glass,
-			Transparency = 0.25,
-		})
-	end
 	-- upstairs windows with white frames
 	for _, x in { -7, 0, 7 } do
 		Build.part(folder, { Name = "Frame", Size = Vector3.new(3.4, 3.4, 0.2), CFrame = at(x, 11, 7.55), Color = cream })
@@ -363,7 +671,7 @@ local function shop(folder: Instance, at: At)
 			Transparency = 0.2,
 		}))
 	end
-	stripes(folder, at, 24, 8, 8.9, navy, WHITE)
+	stripes(folder, at, 26, 8, 8.9, navy, WHITE)
 	-- chimney with a puff of smoke
 	Build.texture(Build.part(folder, {
 		Name = "Chimney",
@@ -378,7 +686,46 @@ local function shop(folder: Instance, at: At)
 	smoke.Opacity = 0.15
 	smoke.Color = Color3.fromRGB(230, 230, 230)
 	smoke.Parent = folder:FindFirstChild("Chimney")
-	counter(folder, at, 16)
+	counter(folder, at, 12)
+	kitchen(folder, at, {
+		x0 = -13.6,
+		x1 = 13.6,
+		z0 = -6.1,
+		z1 = 7.1,
+		floorY = floorY,
+		hatchX0 = -5,
+		hatchX1 = 5,
+		hatchTop = 7,
+		counterX0 = -5.2,
+		counterX1 = 13.6,
+		floorColour = Color3.fromRGB(215, 210, 200),
+	})
+	-- a half wall between the kitchen and the sit-in side (walk round its end)
+	Build.part(folder, {
+		Name = "KitchenWall",
+		Size = Vector3.new(0.4, 3.6, 8.6),
+		CFrame = at(-5.5, floorY + 1.8, -1.8),
+		Color = Color3.fromRGB(235, 238, 242),
+		Material = Enum.Material.Metal,
+	})
+	Build.part(folder, {
+		Name = "KitchenWallTop",
+		Size = Vector3.new(0.8, 0.25, 8.6),
+		CFrame = at(-5.5, floorY + 3.7, -1.8),
+		Color = Color3.fromRGB(170, 120, 70),
+		Material = Enum.Material.WoodPlanks,
+	})
+	-- a menu board on the back wall of the sit-in side
+	local board = Build.part(folder, {
+		Name = "InsideMenu",
+		Size = Vector3.new(6, 3, 0.2),
+		CFrame = at(-9.7, 6.3, -6.05),
+		Color = Color3.fromRGB(30, 35, 40),
+	})
+	Build.label(board, Enum.NormalId.Back, "FISH & CHIPS\nEAT IN OR TAKE AWAY", Color3.fromRGB(255, 230, 140))
+	ceilingLight(folder, at, -9.5, 9.4, 0.5, 6)
+	ceilingLight(folder, at, 0, 9.4, 0.5, 6)
+	ceilingLight(folder, at, 9, 9.4, 0.5, 6)
 end
 
 local builders: { [string]: (Instance, At) -> () } = {

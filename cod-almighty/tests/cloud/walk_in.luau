@@ -1,0 +1,124 @@
+--!nocheck
+-- Real-server check that each stage's chippy can be walked into: a
+-- player-sized box is moved along a path from outside, through the door,
+-- to behind the counter, and must never touch anything solid (stairs are
+-- allowed under its feet). Also checks the kitchen kit is inside the walls.
+--   tools/cloud_run.sh tests/cloud/walk_in.luau 200
+
+local RS = game:GetService("ReplicatedStorage")
+local S = game:GetService("ServerScriptService").Server
+
+local Config = require(RS.Shared.Config)
+local Economy = require(RS.Shared.Economy)
+local Rigs = require(S.Rigs)
+local World = require(S.World)
+local Plot = require(S.Plot)
+local Buildings = require(S.Buildings)
+
+local out = {}
+local function step(name, fn)
+	local ok, err = pcall(fn)
+	table.insert(out, (if ok then "OK   " else "FAIL ") .. name .. (if ok then "" else ": " .. tostring(err)))
+end
+
+pcall(Rigs.init)
+World.build()
+local order = { Van = 1, Kiosk = 2, Shop = 3 }
+local function plotAt(i, stage)
+	local plot = Plot.new(i)
+	local state = Economy.newState()
+	for _, u in Config.Upgrades do
+		if order[u.stage] <= order[stage] and (u.unlocks == nil or order[u.unlocks] <= order[stage]) then
+			state.owned[u.id] = true
+		end
+	end
+	plot:refresh(state)
+	return plot
+end
+
+-- Player-ish box: 2.2 wide, 1.4 deep, from 1.2 above the floor (so steps
+-- up to 1.2 high don't count) to 5.6 above it (a tall avatar's head).
+local params = OverlapParams.new()
+params.RespectCanCollide = true
+local function blockedAt(plot, x, floorY, z)
+	local cf = plot:at(x, floorY + 1.2 + 2.2, z)
+	local hits = workspace:GetPartBoundsInBox(cf, Vector3.new(2.2, 4.4, 1.4), params)
+	local names = {}
+	for _, h in hits do
+		table.insert(names, h.Name)
+	end
+	return #hits > 0, table.concat(names, ",")
+end
+
+local function walk(plot, path)
+	-- path = { {x, floorY, z}, ... }; check every 0.5 studs along it
+	for i = 1, #path - 1 do
+		local a, b = path[i], path[i + 1]
+		local dist = math.sqrt((b[1] - a[1]) ^ 2 + (b[3] - a[3]) ^ 2)
+		local n = math.max(1, math.ceil(dist / 0.5))
+		for k = 0, n do
+			local t = k / n
+			local x, z = a[1] + (b[1] - a[1]) * t, a[3] + (b[3] - a[3]) * t
+			local y = a[2] + (b[2] - a[2]) * t -- going up the steps
+			local blocked, what = blockedAt(plot, x, y, z)
+			if blocked then
+				error(string.format("blocked at (%.1f, %.1f) by %s", x, z, what))
+			end
+		end
+	end
+end
+
+local van, kiosk, shop = plotAt(1, "Van"), plotAt(2, "Kiosk"), plotAt(3, "Shop")
+local vf, kf, sf = Buildings.Info.Van.floorY, Buildings.Info.Kiosk.floorY, Buildings.Info.Shop.floorY
+
+step("walk into the van", function()
+	walk(van, { { -11, 0, 3.2 }, { -8.6, 0, 3.2 }, { -6.2, vf, 3.2 }, { -5, vf, 3.4 }, { 5, vf, 3.4 } })
+end)
+step("walk into the kiosk", function()
+	walk(kiosk, { { -14, 0, 2 }, { -12.4, 0, 2 }, { -8.6, kf, 2 }, { -7, kf, 1 }, { 0, kf, 1 }, { 8, kf, 1.5 } })
+end)
+step("walk into the shop", function()
+	walk(shop, { { -9.1, 0, 12 }, { -9.1, 0, 8.6 }, { -9.1, sf, 5.5 }, { -9.1, sf, 4.4 }, { -4.2, sf, 4.4 }, { -1, sf, 4.6 }, { 1, sf, 2.2 }, { 12, sf, 2.2 } })
+end)
+step("sit-in side of the shop is reachable", function()
+	walk(shop, { { -9.1, sf, 5.5 }, { -9.1, sf, 1 } })
+end)
+step("hatches can't be climbed through", function()
+	for _, p in { van, kiosk, shop } do
+		local cf = p:at(0, 5, 7.4)
+		local hits = workspace:GetPartBoundsInBox(cf, Vector3.new(1, 1, 1), params)
+		assert(#hits > 0, "no pane in the hatch of plot " .. p.index)
+	end
+end)
+
+-- every fryer and the range must be inside its building's walls
+local bounds = { Van = { -7, 7, -1.5, 7.5 }, Kiosk = { -10, 10, -4.5, 7.5 }, Shop = { -14, 14, -6.5, 7.5 } }
+step("kitchen kit is indoors", function()
+	for stage, p in { Van = van, Kiosk = kiosk, Shop = shop } do
+		local b = bounds[stage]
+		local count = 0
+		for _, d in p.upgradesFolder:GetDescendants() do
+			if d:IsA("BasePart") and (d.Name == "FryerBody" or d.Name == "Range") then
+				count += 1
+				local lp = p.cf:PointToObjectSpace(d.Position)
+				local half = d.Size / 2
+				assert(lp.X - half.X >= b[1] and lp.X + half.X <= b[2] and lp.Z - half.Z >= b[3] and lp.Z + half.Z <= b[4], stage .. " " .. d.Name .. " outside at " .. tostring(lp))
+			end
+		end
+		assert(count > 0, "no fryers in the " .. stage)
+		table.insert(out, "     " .. stage .. ": " .. count .. " fryers/ranges inside")
+	end
+end)
+step("staff are indoors", function()
+	for stage, p in { Van = van, Kiosk = kiosk, Shop = shop } do
+		local b = bounds[stage]
+		for _, m in p.upgradesFolder:GetDescendants() do
+			if m:IsA("Model") and m:GetAttribute("Staff") == "chef" and m.Name ~= "Priya" then -- (Priya waits on tables outside)
+				local lp = p.cf:PointToObjectSpace(m:GetPivot().Position)
+				assert(lp.X > b[1] and lp.X < b[2] and lp.Z > b[3] and lp.Z < b[4], stage .. " " .. m.Name .. " outside")
+			end
+		end
+	end
+end)
+
+return table.concat(out, "\n")
