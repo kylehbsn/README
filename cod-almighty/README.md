@@ -69,5 +69,6 @@ Tools: [Rojo](https://rojo.space) 7, StyLua, Selene, Lune, luau-lsp.
 - `src/server`: world, plots, customers, upgrades and the main game logic
 - `src/client`: the on-screen display, shop, settings, sounds and test menu
 - `tests`: Lune tests and the economy simulation
+- `tests/cloud`: checks that run on a real Roblox server (`tools/cloud_run.sh tests/cloud/smoke.luau`)
 
 All art is built from plain Roblox parts. There are no Toolbox models, brands or borrowed music.
