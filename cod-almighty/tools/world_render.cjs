@@ -32,6 +32,7 @@ const VIEWS = {
 	plot3_van: { pos: [P[2][0] + 4, 10, 18], look: [P[2][0], 4, -22], fov: 60 },
 	plot_free: { pos: [P[4][0], 12, 22], look: [P[4][0], 3, -25], fov: 60 },
 	beach: { pos: [-40, 8, 60], look: [-60, 2, 20], fov: 65 },
+	seawall: { pos: [30, 1, 40], look: [0, -1, 14], fov: 60 },
 	lighthouse: { pos: [-230, 25, 90], look: [-292, 40, 168], fov: 60 },
 	pier: { pos: [200, 25, 60], look: [290, 5, 130], fov: 60 },
 	street: { pos: [-60, 8, -60], look: [-120, 6, -25], fov: 65 },
