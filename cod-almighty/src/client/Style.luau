@@ -47,7 +47,7 @@ Style.Colour = {
 Style.Radius = { sm = 8, md = 12, lg = 18, xl = 24 }
 Style.Space = { xs = 4, sm = 8, md = 12, lg = 16, xl = 24 }
 Style.TAP = 56 -- smallest tappable size (design units)
-Style.Text = { tiny = 14, small = 16, body = 18, label = 20, title = 26, big = 34 }
+Style.Text = { tiny = 15, small = 17, body = 18, label = 20, title = 26, big = 34 }
 
 local QUICK = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local SPRING = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -364,15 +364,14 @@ function Style.progress(parent: Instance, colour: Color3, height: number, track:
 	return bar, set
 end
 
--- On/off switch. Returns (switch, set(on)).
-function Style.switch(parent: Instance, onTap: () -> ()): (TextButton, (boolean) -> ())
+-- On/off switch picture. The row it sits in is the thing you tap (a much
+-- bigger target than the switch itself). Returns (switch, set(on)).
+function Style.switch(parent: Instance): (Frame, (boolean) -> ())
 	local w, h = 76, 40
-	local sw = Style.make("TextButton", {
+	local sw = Style.make("Frame", {
 		Name = "Switch",
 		Size = UDim2.fromOffset(w, h),
 		BackgroundColor3 = Style.Colour.grey,
-		AutoButtonColor = false,
-		Text = "",
 	}, parent)
 	Style.corner(sw, h // 2)
 	local knob = Style.make("Frame", {
@@ -386,8 +385,6 @@ function Style.switch(parent: Instance, onTap: () -> ()): (TextButton, (boolean)
 		Style.tween(sw, QUICK, { BackgroundColor3 = if on then Style.Colour.green else Style.Colour.grey })
 		Style.tween(knob, SPRING, { Position = UDim2.fromOffset(if on then w - h + 4 else 4, 4) })
 	end
-	sw.Activated:Connect(onTap)
-	Style.interact(sw)
 	return sw, set
 end
 

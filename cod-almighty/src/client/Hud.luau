@@ -6,8 +6,8 @@
 --   wide   - money top-left, stage top-right, rush top-centre, menu down the left
 --   short  - landscape phones: money, then the menu as a row, all along the top,
 --            rush under the stage card; the bottom stays clear for thumbs
---   narrow - portrait phones: money and stage share the top, rush below,
---            menu down the left
+--   narrow - portrait phones: money and stage share the top, then the rush
+--            timer, then the menu as a row; the bottom stays clear for thumbs
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -206,12 +206,13 @@ function Hud.create(root: Frame): Hud
 			font = Style.Font.heavy,
 			colour = C.white,
 			align = Enum.TextXAlignment.Center,
-			box = UDim2.new(1, -4, 0, 18),
+			box = UDim2.new(1, -6, 0, 18),
 		})
 		t.AnchorPoint = Vector2.new(0.5, 1)
 		t.Position = UDim2.new(0.5, 0, 1, -6)
 		t.TextScaled = true
-		Style.make("UITextSizeConstraint", { MaxTextSize = Style.Text.tiny, MinTextSize = 10 }, t)
+		t.TextWrapped = false
+		Style.make("UITextSizeConstraint", { MaxTextSize = Style.Text.tiny, MinTextSize = 12 }, t)
 		Style.interact(b)
 		styleTile(b)
 		table.insert(menuButtons, b)
@@ -227,6 +228,7 @@ function Hud.create(root: Frame): Hud
 		AutomaticSize = Enum.AutomaticSize.Y,
 		ZIndex = 15,
 	}, root)
+	toasts:SetAttribute("HudBlock", true)
 	Style.list(toasts, false, 8, Enum.HorizontalAlignment.Center)
 
 	local order = 0
@@ -303,35 +305,45 @@ function Hud.create(root: Frame): Hud
 	Responsive.onChange(function(info)
 		local w = info.size.X
 		if info.layout == "short" then
-			cashCard.Size = UDim2.fromOffset(250, 84)
+			cashCard.Size = UDim2.fromOffset(270, 84)
 			cashCard.Position = UDim2.fromOffset(M, M)
 			stageCard.Size = UDim2.fromOffset(240, 84)
+			stageCard.AnchorPoint = Vector2.new(1, 0)
 			stageCard.Position = UDim2.new(1, -M, 0, M)
+			rush.Size = UDim2.fromOffset(240, 44)
 			rush.AnchorPoint = Vector2.new(1, 0)
 			rush.Position = UDim2.new(1, -M, 0, M + 84 + 8)
 			tileSize = 60
 			menuLayout.FillDirection = Enum.FillDirection.Horizontal
-			menu.Position = UDim2.fromOffset(M + 250 + 10, M)
+			menu.Position = UDim2.fromOffset(M + 270 + 10, M)
 			toasts.Position = UDim2.new(0.5, 0, 0, M + 84 + 10)
-			toasts.Size = UDim2.fromOffset(math.min(440, w - 2 * (M + 250)), 0)
+			toasts.Size = UDim2.fromOffset(math.min(440, w - 2 * (M + 270 + 8)), 0)
 		elseif info.layout == "narrow" then
-			local half = math.floor((w - M * 2 - 10) / 2)
-			cashCard.Size = UDim2.fromOffset(half, 84)
+			-- money across the top; stage and rush share the next row
+			local full = w - M * 2
+			local rushW = 190
+			cashCard.Size = UDim2.fromOffset(full, 84)
 			cashCard.Position = UDim2.fromOffset(M, M)
-			stageCard.Size = UDim2.fromOffset(half, 84)
-			stageCard.Position = UDim2.new(1, -M, 0, M)
-			rush.AnchorPoint = Vector2.new(0.5, 0)
-			rush.Position = UDim2.new(0.5, 0, 0, M + 84 + 10)
-			tileSize = 68
-			menuLayout.FillDirection = Enum.FillDirection.Vertical
-			menu.Position = UDim2.fromOffset(M, M + 84 + 10 + 44 + 16)
-			toasts.Position = UDim2.new(0.5, (68 + M) / 2, 0, M + 84 + 10 + 44 + 16)
-			toasts.Size = UDim2.fromOffset(w - 2 * M - 68 - 12, 0)
+			stageCard.Size = UDim2.fromOffset(full - rushW - 10, 84)
+			stageCard.AnchorPoint = Vector2.new(0, 0)
+			stageCard.Position = UDim2.fromOffset(M, M + 84 + 10)
+			rush.AnchorPoint = Vector2.new(1, 0)
+			rush.Size = UDim2.fromOffset(rushW, 84)
+			rush.Position = UDim2.new(1, -M, 0, M + 84 + 10)
+			-- menu as a row; messages below it
+			local rowY = M + 84 + 10 + 84 + 12
+			tileSize = 76
+			menuLayout.FillDirection = Enum.FillDirection.Horizontal
+			menu.Position = UDim2.fromOffset(M, rowY)
+			toasts.Position = UDim2.new(0.5, 0, 0, rowY + 76 + 12)
+			toasts.Size = UDim2.fromOffset(w - 2 * M, 0)
 		else
 			cashCard.Size = UDim2.fromOffset(290, 84)
 			cashCard.Position = UDim2.fromOffset(M, M)
 			stageCard.Size = UDim2.fromOffset(260, 84)
+			stageCard.AnchorPoint = Vector2.new(1, 0)
 			stageCard.Position = UDim2.new(1, -M, 0, M)
+			rush.Size = UDim2.fromOffset(250, 44)
 			rush.AnchorPoint = Vector2.new(0.5, 0)
 			rush.Position = UDim2.new(0.5, 0, 0, M)
 			tileSize = 76

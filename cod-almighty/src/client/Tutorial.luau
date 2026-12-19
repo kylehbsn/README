@@ -34,7 +34,7 @@ local function myPlot(): Model?
 	return nil
 end
 
-function Tutorial.start(gui: Frame)
+function Tutorial.start(gui: Frame, toastArea: Frame)
 	-- wait until the server has said whether we've seen it
 	while Ctx.attr("TutorialDone") == nil do
 		Ctx.player:GetAttributeChangedSignal("TutorialDone"):Wait()
@@ -97,10 +97,22 @@ function Tutorial.start(gui: Frame)
 	end
 	skip.ZIndex = 12
 	Responsive.onChange(function(info)
-		-- keep clear of the thumbstick (left) and jump button (right) on phones
-		local side = if info.layout == "wide" then 40 else 250
-		card.Size = UDim2.fromOffset(math.min(560, info.size.X - side * 2), 0)
-		card.Position = UDim2.new(0.5, 0, 1, if info.layout == "short" then -12 else -24)
+		-- Keep clear of Roblox's thumbstick (bottom-left) and jump button
+		-- (bottom-right) on touch screens.
+		if info.layout ~= "wide" then
+			-- phones: the bottom belongs to the thumbs, so join the message column
+			card.Parent = toastArea
+			card.LayoutOrder = -2
+			card.AnchorPoint = Vector2.new(0, 0)
+			card.Position = UDim2.new()
+			card.Size = UDim2.new(1, 0, 0, 0)
+		else
+			local side = if Ctx.touch then math.ceil(270 / info.scale) else 40
+			card.Parent = gui
+			card.AnchorPoint = Vector2.new(0.5, 1)
+			card.Size = UDim2.fromOffset(math.min(560, info.size.X - side * 2), 0)
+			card.Position = UDim2.new(0.5, 0, 1, -24)
+		end
 	end)
 
 	-- Guide line from you to the target

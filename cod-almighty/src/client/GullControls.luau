@@ -19,7 +19,7 @@ local GullControls = {}
 
 export type Controls = { warn: () -> (), showShoo: (boolean) -> () }
 
-function GullControls.start(gui: Frame, toast: (string, Color3, string?) -> ()): Controls
+function GullControls.start(gui: Frame, toastArea: Frame, toast: (string, Color3, string?) -> ()): Controls
 	local C = Style.Colour
 	local gullFolder = workspace:WaitForChild("Gulls", if Ctx.live then 30 else 1) or Instance.new("Folder")
 
@@ -61,26 +61,25 @@ function GullControls.start(gui: Frame, toast: (string, Color3, string?) -> ()):
 	end
 
 	-- Big warning banner -------------------------------------------------------
+	-- It heads the message column, so it never lands on top of other things.
 	local banner = Style.make("Frame", {
 		Name = "GullWarning",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.36),
-		Size = UDim2.new(1, -32, 0, 84),
+		LayoutOrder = -3,
+		Size = UDim2.new(1, 0, 0, 76),
 		BackgroundColor3 = C.red,
 		Visible = false,
 		ZIndex = 10,
-	}, gui)
+	}, toastArea)
 	Style.corner(banner, 22)
 	Style.gradient(banner, Color3.fromRGB(255, 120, 100), Color3.fromRGB(205, 40, 40))
 	Style.stroke(banner, Color3.fromRGB(255, 220, 210), 3)
-	Style.make("UISizeConstraint", { MaxSize = Vector2.new(600, 84) }, banner)
 	local gullIcon = Style.icon(banner, "gull", 52)
 	gullIcon.AnchorPoint = Vector2.new(0, 0.5)
 	gullIcon.Position = UDim2.new(0, 16, 0.5, 0)
 	gullIcon.ZIndex = 10
 	local warnText = Style.text(banner, {
 		name = "Text",
-		text = "SEAGULLS INCOMING! Tap them to shoo!",
+		text = "SEAGULLS! Tap them to shoo!",
 		font = Style.Font.display,
 		colour = C.white,
 		scaled = { min = 14, max = 30 },
@@ -157,8 +156,21 @@ function GullControls.start(gui: Frame, toast: (string, Color3, string?) -> ()):
 	end)
 	Responsive.onChange(function(info)
 		-- above Roblox's jump button on touch screens; bottom-right otherwise
-		local lift = if Ctx.touch then (if info.layout == "short" then 150 else 200) else 24
-		button.Position = UDim2.new(1, -24, 1, -lift)
+		-- Roblox's jump button: 70 points, 90 up from the bottom on small
+		-- screens; 120 points, 140 up on bigger ones. Sit just above it.
+		local small = info.size.Y * info.scale <= 500 or info.size.X * info.scale <= 500
+		local jumpTop = if small then 90 else 140
+		local size = if info.layout == "short" then 96 else 120
+		button.Size = UDim2.fromOffset(size, size)
+		local corner = button:FindFirstChildOfClass("UICorner")
+		if corner then
+			corner.CornerRadius = UDim.new(0, size / 2)
+		end
+		if Ctx.touch then
+			button.Position = UDim2.new(1, -16, 1, -math.ceil(jumpTop / info.scale) - 12)
+		else
+			button.Position = UDim2.new(1, -24, 1, -24)
+		end
 	end)
 
 	local function showShoo(on: boolean)

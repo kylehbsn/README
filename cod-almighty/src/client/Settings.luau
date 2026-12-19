@@ -20,8 +20,18 @@ function Settings.start(root: Frame, menuButton: GuiButton)
 	local body = panel.body
 
 	local function toggle(name: string, label: string, hint: string, icon: string, order: number)
-		local f = Style.card(body, "Setting_" .. name, order)
-		f.Size = UDim2.new(1, 0, 0, 76)
+		-- the whole row is one big button
+		local f = Style.make("TextButton", {
+			Name = "Setting_" .. name,
+			BackgroundColor3 = C.card,
+			AutoButtonColor = false,
+			Text = "",
+			LayoutOrder = order,
+			Size = UDim2.new(1, 0, 0, 76),
+		}, body)
+		Style.corner(f, Style.Radius.md)
+		Style.stroke(f, C.line, 1.5)
+		Style.interact(f)
 		local badge = Style.make("Frame", {
 			Name = "Badge",
 			Size = UDim2.fromOffset(44, 44),
@@ -52,7 +62,8 @@ function Settings.start(root: Frame, menuButton: GuiButton)
 		h.Position = UDim2.fromOffset(70, 38)
 		h.TextTruncate = Enum.TextTruncate.AtEnd
 		local key = "Setting_" .. name
-		local sw, set = Style.switch(f, function()
+		local sw, set = Style.switch(f)
+		f.Activated:Connect(function()
 			local on = Ctx.attr(key) ~= false
 			Ctx.send("SetSetting", name, not on)
 			-- show it straight away; the server's answer follows

@@ -7685,7 +7685,7 @@ local GullControls = {}
 
 export type Controls = { warn: () -> (), showShoo: (boolean) -> () }
 
-function GullControls.start(gui: Frame, toast: (string, Color3, string?) -> ()): Controls
+function GullControls.start(gui: Frame, toastArea: Frame, toast: (string, Color3, string?) -> ()): Controls
 	local C = Style.Colour
 	local gullFolder = workspace:WaitForChild("Gulls", if Ctx.live then 30 else 1) or Instance.new("Folder")
 
@@ -7727,26 +7727,25 @@ function GullControls.start(gui: Frame, toast: (string, Color3, string?) -> ()):
 	end
 
 	-- Big warning banner -------------------------------------------------------
+	-- It heads the message column, so it never lands on top of other things.
 	local banner = Style.make("Frame", {
 		Name = "GullWarning",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.36),
-		Size = UDim2.new(1, -32, 0, 84),
+		LayoutOrder = -3,
+		Size = UDim2.new(1, 0, 0, 76),
 		BackgroundColor3 = C.red,
 		Visible = false,
 		ZIndex = 10,
-	}, gui)
+	}, toastArea)
 	Style.corner(banner, 22)
 	Style.gradient(banner, Color3.fromRGB(255, 120, 100), Color3.fromRGB(205, 40, 40))
 	Style.stroke(banner, Color3.fromRGB(255, 220, 210), 3)
-	Style.make("UISizeConstraint", { MaxSize = Vector2.new(600, 84) }, banner)
 	local gullIcon = Style.icon(banner, "gull", 52)
 	gullIcon.AnchorPoint = Vector2.new(0, 0.5)
 	gullIcon.Position = UDim2.new(0, 16, 0.5, 0)
 	gullIcon.ZIndex = 10
 	local warnText = Style.text(banner, {
 		name = "Text",
-		text = "SEAGULLS INCOMING! Tap them to shoo!",
+		text = "SEAGULLS! Tap them to shoo!",
 		font = Style.Font.display,
 		colour = C.white,
 		scaled = { min = 14, max = 30 },
@@ -7823,8 +7822,21 @@ function GullControls.start(gui: Frame, toast: (string, Color3, string?) -> ()):
 	end)
 	Responsive.onChange(function(info)
 		-- above Roblox's jump button on touch screens; bottom-right otherwise
-		local lift = if Ctx.touch then (if info.layout == "short" then 150 else 200) else 24
-		button.Position = UDim2.new(1, -24, 1, -lift)
+		-- Roblox's jump button: 70 points, 90 up from the bottom on small
+		-- screens; 120 points, 140 up on bigger ones. Sit just above it.
+		local small = info.size.Y * info.scale <= 500 or info.size.X * info.scale <= 500
+		local jumpTop = if small then 90 else 140
+		local size = if info.layout == "short" then 96 else 120
+		button.Size = UDim2.fromOffset(size, size)
+		local corner = button:FindFirstChildOfClass("UICorner")
+		if corner then
+			corner.CornerRadius = UDim.new(0, size / 2)
+		end
+		if Ctx.touch then
+			button.Position = UDim2.new(1, -16, 1, -math.ceil(jumpTop / info.scale) - 12)
+		else
+			button.Position = UDim2.new(1, -24, 1, -24)
+		end
 	end)
 
 	local function showShoo(on: boolean)
@@ -7905,8 +7917,8 @@ return GullControls
 --   wide   - money top-left, stage top-right, rush top-centre, menu down the left
 --   short  - landscape phones: money, then the menu as a row, all along the top,
 --            rush under the stage card; the bottom stays clear for thumbs
---   narrow - portrait phones: money and stage share the top, rush below,
---            menu down the left
+--   narrow - portrait phones: money and stage share the top, then the rush
+--            timer, then the menu as a row; the bottom stays clear for thumbs
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -8105,12 +8117,13 @@ function Hud.create(root: Frame): Hud
 			font = Style.Font.heavy,
 			colour = C.white,
 			align = Enum.TextXAlignment.Center,
-			box = UDim2.new(1, -4, 0, 18),
+			box = UDim2.new(1, -6, 0, 18),
 		})
 		t.AnchorPoint = Vector2.new(0.5, 1)
 		t.Position = UDim2.new(0.5, 0, 1, -6)
 		t.TextScaled = true
-		Style.make("UITextSizeConstraint", { MaxTextSize = Style.Text.tiny, MinTextSize = 10 }, t)
+		t.TextWrapped = false
+		Style.make("UITextSizeConstraint", { MaxTextSize = Style.Text.tiny, MinTextSize = 12 }, t)
 		Style.interact(b)
 		styleTile(b)
 		table.insert(menuButtons, b)
@@ -8126,6 +8139,7 @@ function Hud.create(root: Frame): Hud
 		AutomaticSize = Enum.AutomaticSize.Y,
 		ZIndex = 15,
 	}, root)
+	toasts:SetAttribute("HudBlock", true)
 	Style.list(toasts, false, 8, Enum.HorizontalAlignment.Center)
 
 	local order = 0
@@ -8202,35 +8216,45 @@ function Hud.create(root: Frame): Hud
 	Responsive.onChange(function(info)
 		local w = info.size.X
 		if info.layout == "short" then
-			cashCard.Size = UDim2.fromOffset(250, 84)
+			cashCard.Size = UDim2.fromOffset(270, 84)
 			cashCard.Position = UDim2.fromOffset(M, M)
 			stageCard.Size = UDim2.fromOffset(240, 84)
+			stageCard.AnchorPoint = Vector2.new(1, 0)
 			stageCard.Position = UDim2.new(1, -M, 0, M)
+			rush.Size = UDim2.fromOffset(240, 44)
 			rush.AnchorPoint = Vector2.new(1, 0)
 			rush.Position = UDim2.new(1, -M, 0, M + 84 + 8)
 			tileSize = 60
 			menuLayout.FillDirection = Enum.FillDirection.Horizontal
-			menu.Position = UDim2.fromOffset(M + 250 + 10, M)
+			menu.Position = UDim2.fromOffset(M + 270 + 10, M)
 			toasts.Position = UDim2.new(0.5, 0, 0, M + 84 + 10)
-			toasts.Size = UDim2.fromOffset(math.min(440, w - 2 * (M + 250)), 0)
+			toasts.Size = UDim2.fromOffset(math.min(440, w - 2 * (M + 270 + 8)), 0)
 		elseif info.layout == "narrow" then
-			local half = math.floor((w - M * 2 - 10) / 2)
-			cashCard.Size = UDim2.fromOffset(half, 84)
+			-- money across the top; stage and rush share the next row
+			local full = w - M * 2
+			local rushW = 190
+			cashCard.Size = UDim2.fromOffset(full, 84)
 			cashCard.Position = UDim2.fromOffset(M, M)
-			stageCard.Size = UDim2.fromOffset(half, 84)
-			stageCard.Position = UDim2.new(1, -M, 0, M)
-			rush.AnchorPoint = Vector2.new(0.5, 0)
-			rush.Position = UDim2.new(0.5, 0, 0, M + 84 + 10)
-			tileSize = 68
-			menuLayout.FillDirection = Enum.FillDirection.Vertical
-			menu.Position = UDim2.fromOffset(M, M + 84 + 10 + 44 + 16)
-			toasts.Position = UDim2.new(0.5, (68 + M) / 2, 0, M + 84 + 10 + 44 + 16)
-			toasts.Size = UDim2.fromOffset(w - 2 * M - 68 - 12, 0)
+			stageCard.Size = UDim2.fromOffset(full - rushW - 10, 84)
+			stageCard.AnchorPoint = Vector2.new(0, 0)
+			stageCard.Position = UDim2.fromOffset(M, M + 84 + 10)
+			rush.AnchorPoint = Vector2.new(1, 0)
+			rush.Size = UDim2.fromOffset(rushW, 84)
+			rush.Position = UDim2.new(1, -M, 0, M + 84 + 10)
+			-- menu as a row; messages below it
+			local rowY = M + 84 + 10 + 84 + 12
+			tileSize = 76
+			menuLayout.FillDirection = Enum.FillDirection.Horizontal
+			menu.Position = UDim2.fromOffset(M, rowY)
+			toasts.Position = UDim2.new(0.5, 0, 0, rowY + 76 + 12)
+			toasts.Size = UDim2.fromOffset(w - 2 * M, 0)
 		else
 			cashCard.Size = UDim2.fromOffset(290, 84)
 			cashCard.Position = UDim2.fromOffset(M, M)
 			stageCard.Size = UDim2.fromOffset(260, 84)
+			stageCard.AnchorPoint = Vector2.new(1, 0)
 			stageCard.Position = UDim2.new(1, -M, 0, M)
+			rush.Size = UDim2.fromOffset(250, 44)
 			rush.AnchorPoint = Vector2.new(0.5, 0)
 			rush.Position = UDim2.new(0.5, 0, 0, M)
 			tileSize = 76
@@ -8416,8 +8440,8 @@ function Interface.build(container: GuiBase2d): Handles
 	}
 	local celebrate = require(script.Parent.Celebrate).start(root)
 	local dialogs = require(script.Parent.Dialogs).start(root, hud.toastArea)
-	local gulls = require(script.Parent.GullControls).start(root, hud.toast)
-	task.spawn(require(script.Parent.Tutorial).start, root)
+	local gulls = require(script.Parent.GullControls).start(root, hud.toastArea, hud.toast)
+	task.spawn(require(script.Parent.Tutorial).start, root, hud.toastArea)
 
 	Ctx.on("Notify", function(kind: unknown, text: unknown)
 		if type(kind) ~= "string" or type(text) ~= "string" then
@@ -8496,7 +8520,10 @@ end
 function Modal.create(root: GuiObject, o: Opts): Panel
 	local backdrop = Style.make("TextButton", {
 		Name = o.name .. "Backdrop",
-		Size = UDim2.fromScale(1, 1),
+		-- reaches past the safe area so the notch and top bar dim too
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, 400, 1, 400),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 1,
 		AutoButtonColor = false,
@@ -8525,16 +8552,25 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 		ZIndex = 21,
 	}, frame)
 	Style.corner(header, Style.Radius.xl)
-	Style.gradient(header, Style.lighten(o.accent, 0.18), Style.darken(o.accent, 0.08))
-	-- square off the header's bottom corners
+	-- square off the header's bottom corners (same solid colour, so no seam)
 	Style.make("Frame", {
 		Name = "Square",
 		Size = UDim2.new(1, 0, 0, Style.Radius.xl),
 		Position = UDim2.new(0, 0, 1, -Style.Radius.xl),
-		BackgroundColor3 = Style.darken(o.accent, 0.08),
+		BackgroundColor3 = o.accent,
 		BorderSizePixel = 0,
 		ZIndex = 21,
 	}, header)
+	-- soft light across the top half
+	local shine = Style.make("Frame", {
+		Name = "Shine",
+		Size = UDim2.new(1, 0, 0.5, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.86,
+		BorderSizePixel = 0,
+		ZIndex = 21,
+	}, header)
+	Style.corner(shine, Style.Radius.xl)
 	local badge = Style.make("Frame", {
 		Name = "Badge",
 		Size = UDim2.fromOffset(44, 44),
@@ -8560,10 +8596,10 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 	title.Position = UDim2.fromOffset(70, 0)
 	title.ZIndex = 22
 	title.TextTruncate = Enum.TextTruncate.AtEnd
-	local closeButton = Style.iconButton(header, "close", Style.darken(o.accent, 0.25), 48)
+	local closeButton = Style.iconButton(header, "close", Style.darken(o.accent, 0.25), Style.TAP)
 	closeButton.Name = "Close"
 	closeButton.AnchorPoint = Vector2.new(1, 0.5)
-	closeButton.Position = UDim2.new(1, -10, 0.5, 0)
+	closeButton.Position = UDim2.new(1, -6, 0.5, 0)
 	closeButton.ZIndex = 23
 	for _, d in closeButton:GetDescendants() do
 		if d:IsA("GuiObject") then
@@ -8588,17 +8624,25 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 		ZIndex = 21,
 	}, frame)
 	Style.pad(body, 14, 16, 16, 16)
-	Style.list(body, false, 10, Enum.HorizontalAlignment.Center)
+	local bodyList = Style.list(body, false, 10, Enum.HorizontalAlignment.Center)
 	if o.scroll == false then
 		body.ScrollingEnabled = false
 	end
 
-	-- Fit the screen: fill it minus margins, up to the panel's maximum.
+	-- Fit the screen: fill it minus margins, up to the panel's maximum, and
+	-- no taller than its contents (short panels don't leave empty space).
+	local function fit()
+		local scale = Responsive.info().scale
+		local content = bodyList.AbsoluteContentSize.Y / scale
+		local wanted = if content > 0 then content + 30 + HEADER + 2 else o.max.Y
+		limit.MaxSize = Vector2.new(o.max.X, math.min(o.max.Y, math.max(wanted, HEADER + 80)))
+	end
 	Responsive.onChange(function(info)
 		local margin = if info.layout == "wide" then 40 else 12
 		frame.Size = UDim2.new(1, -margin * 2, 1, -margin * 2)
-		limit.MaxSize = o.max
+		fit()
 	end)
+	bodyList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 
 	local openHandlers: { () -> () } = {}
 	local panel: Panel
@@ -8944,7 +8988,8 @@ return NpcAnimator
 -- Every screen is designed on a 1280 x 720 "design canvas". A single root
 -- frame fills the safe area of the screen and carries one UIScale, so the
 -- whole interface grows or shrinks together:
---   scale = min(width / 1280, height / 720), kept between 0.8 and 1.5.
+--   scale = min(width / 1280, height / 720), kept between 0.8 and 1.5
+--   (portrait screens measure against 720 x 1280 instead).
 -- The floor keeps buttons thumb-sized on phones (a 56-unit button never
 -- drops below 44 points), and the ceiling stops huge monitors getting
 -- giant buttons. The root is sized at 1/scale, so it always fills the
@@ -8975,7 +9020,9 @@ local current: Info = { scale = 1, size = Responsive.DESIGN, layout = "wide" }
 local rootFrame: Frame? = nil
 
 function Responsive.compute(screen: Vector2): Info
-	local raw = math.min(screen.X / Responsive.DESIGN.X, screen.Y / Responsive.DESIGN.Y)
+	-- portrait screens use the canvas turned on its side (720 x 1280)
+	local design = if screen.Y > screen.X then Vector2.new(Responsive.DESIGN.Y, Responsive.DESIGN.X) else Responsive.DESIGN
+	local raw = math.min(screen.X / design.X, screen.Y / design.Y)
 	local scale = math.clamp(raw, Responsive.MIN_SCALE, Responsive.MAX_SCALE)
 	local size = Vector2.new(screen.X / scale, screen.Y / scale)
 	local layout: "wide" | "short" | "narrow" = "wide"
@@ -9071,8 +9118,18 @@ function Settings.start(root: Frame, menuButton: GuiButton)
 	local body = panel.body
 
 	local function toggle(name: string, label: string, hint: string, icon: string, order: number)
-		local f = Style.card(body, "Setting_" .. name, order)
-		f.Size = UDim2.new(1, 0, 0, 76)
+		-- the whole row is one big button
+		local f = Style.make("TextButton", {
+			Name = "Setting_" .. name,
+			BackgroundColor3 = C.card,
+			AutoButtonColor = false,
+			Text = "",
+			LayoutOrder = order,
+			Size = UDim2.new(1, 0, 0, 76),
+		}, body)
+		Style.corner(f, Style.Radius.md)
+		Style.stroke(f, C.line, 1.5)
+		Style.interact(f)
 		local badge = Style.make("Frame", {
 			Name = "Badge",
 			Size = UDim2.fromOffset(44, 44),
@@ -9103,7 +9160,8 @@ function Settings.start(root: Frame, menuButton: GuiButton)
 		h.Position = UDim2.fromOffset(70, 38)
 		h.TextTruncate = Enum.TextTruncate.AtEnd
 		local key = "Setting_" .. name
-		local sw, set = Style.switch(f, function()
+		local sw, set = Style.switch(f)
+		f.Activated:Connect(function()
 			local on = Ctx.attr(key) ~= false
 			Ctx.send("SetSetting", name, not on)
 			-- show it straight away; the server's answer follows
@@ -9203,7 +9261,7 @@ local function liveInfo(item: Item): Info
 	return result
 end
 
-local CARD_H = 196
+local CARD_H = 184
 
 local function card(parent: Instance, item: Item, order: number)
 	local accent = ACCENT[item.kind] or C.orange
@@ -9221,7 +9279,7 @@ local function card(parent: Instance, item: Item, order: number)
 	glyph.AnchorPoint = Vector2.new(0.5, 0.5)
 	glyph.Position = UDim2.fromScale(0.5, 0.5)
 	local photo = Style.make("ImageLabel", {
-		Name = "Photo",
+		Name = "Photo_" .. item.key, -- (the layout test uses the key to find the picture)
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Image = "",
@@ -9703,7 +9761,7 @@ Style.Colour = {
 Style.Radius = { sm = 8, md = 12, lg = 18, xl = 24 }
 Style.Space = { xs = 4, sm = 8, md = 12, lg = 16, xl = 24 }
 Style.TAP = 56 -- smallest tappable size (design units)
-Style.Text = { tiny = 14, small = 16, body = 18, label = 20, title = 26, big = 34 }
+Style.Text = { tiny = 15, small = 17, body = 18, label = 20, title = 26, big = 34 }
 
 local QUICK = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local SPRING = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -10020,15 +10078,14 @@ function Style.progress(parent: Instance, colour: Color3, height: number, track:
 	return bar, set
 end
 
--- On/off switch. Returns (switch, set(on)).
-function Style.switch(parent: Instance, onTap: () -> ()): (TextButton, (boolean) -> ())
+-- On/off switch picture. The row it sits in is the thing you tap (a much
+-- bigger target than the switch itself). Returns (switch, set(on)).
+function Style.switch(parent: Instance): (Frame, (boolean) -> ())
 	local w, h = 76, 40
-	local sw = Style.make("TextButton", {
+	local sw = Style.make("Frame", {
 		Name = "Switch",
 		Size = UDim2.fromOffset(w, h),
 		BackgroundColor3 = Style.Colour.grey,
-		AutoButtonColor = false,
-		Text = "",
 	}, parent)
 	Style.corner(sw, h // 2)
 	local knob = Style.make("Frame", {
@@ -10042,8 +10099,6 @@ function Style.switch(parent: Instance, onTap: () -> ()): (TextButton, (boolean)
 		Style.tween(sw, QUICK, { BackgroundColor3 = if on then Style.Colour.green else Style.Colour.grey })
 		Style.tween(knob, SPRING, { Position = UDim2.fromOffset(if on then w - h + 4 else 4, 4) })
 	end
-	sw.Activated:Connect(onTap)
-	Style.interact(sw)
 	return sw, set
 end
 
@@ -10282,7 +10337,7 @@ local function myPlot(): Model?
 	return nil
 end
 
-function Tutorial.start(gui: Frame)
+function Tutorial.start(gui: Frame, toastArea: Frame)
 	-- wait until the server has said whether we've seen it
 	while Ctx.attr("TutorialDone") == nil do
 		Ctx.player:GetAttributeChangedSignal("TutorialDone"):Wait()
@@ -10345,10 +10400,22 @@ function Tutorial.start(gui: Frame)
 	end
 	skip.ZIndex = 12
 	Responsive.onChange(function(info)
-		-- keep clear of the thumbstick (left) and jump button (right) on phones
-		local side = if info.layout == "wide" then 40 else 250
-		card.Size = UDim2.fromOffset(math.min(560, info.size.X - side * 2), 0)
-		card.Position = UDim2.new(0.5, 0, 1, if info.layout == "short" then -12 else -24)
+		-- Keep clear of Roblox's thumbstick (bottom-left) and jump button
+		-- (bottom-right) on touch screens.
+		if info.layout ~= "wide" then
+			-- phones: the bottom belongs to the thumbs, so join the message column
+			card.Parent = toastArea
+			card.LayoutOrder = -2
+			card.AnchorPoint = Vector2.new(0, 0)
+			card.Position = UDim2.new()
+			card.Size = UDim2.new(1, 0, 0, 0)
+		else
+			local side = if Ctx.touch then math.ceil(270 / info.scale) else 40
+			card.Parent = gui
+			card.AnchorPoint = Vector2.new(0.5, 1)
+			card.Size = UDim2.fromOffset(math.min(560, info.size.X - side * 2), 0)
+			card.Position = UDim2.new(0.5, 0, 1, -24)
+		end
 	end)
 
 	-- Guide line from you to the target

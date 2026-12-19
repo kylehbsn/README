@@ -48,7 +48,10 @@ end
 function Modal.create(root: GuiObject, o: Opts): Panel
 	local backdrop = Style.make("TextButton", {
 		Name = o.name .. "Backdrop",
-		Size = UDim2.fromScale(1, 1),
+		-- reaches past the safe area so the notch and top bar dim too
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, 400, 1, 400),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 1,
 		AutoButtonColor = false,
@@ -77,16 +80,25 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 		ZIndex = 21,
 	}, frame)
 	Style.corner(header, Style.Radius.xl)
-	Style.gradient(header, Style.lighten(o.accent, 0.18), Style.darken(o.accent, 0.08))
-	-- square off the header's bottom corners
+	-- square off the header's bottom corners (same solid colour, so no seam)
 	Style.make("Frame", {
 		Name = "Square",
 		Size = UDim2.new(1, 0, 0, Style.Radius.xl),
 		Position = UDim2.new(0, 0, 1, -Style.Radius.xl),
-		BackgroundColor3 = Style.darken(o.accent, 0.08),
+		BackgroundColor3 = o.accent,
 		BorderSizePixel = 0,
 		ZIndex = 21,
 	}, header)
+	-- soft light across the top half
+	local shine = Style.make("Frame", {
+		Name = "Shine",
+		Size = UDim2.new(1, 0, 0.5, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.86,
+		BorderSizePixel = 0,
+		ZIndex = 21,
+	}, header)
+	Style.corner(shine, Style.Radius.xl)
 	local badge = Style.make("Frame", {
 		Name = "Badge",
 		Size = UDim2.fromOffset(44, 44),
@@ -112,10 +124,10 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 	title.Position = UDim2.fromOffset(70, 0)
 	title.ZIndex = 22
 	title.TextTruncate = Enum.TextTruncate.AtEnd
-	local closeButton = Style.iconButton(header, "close", Style.darken(o.accent, 0.25), 48)
+	local closeButton = Style.iconButton(header, "close", Style.darken(o.accent, 0.25), Style.TAP)
 	closeButton.Name = "Close"
 	closeButton.AnchorPoint = Vector2.new(1, 0.5)
-	closeButton.Position = UDim2.new(1, -10, 0.5, 0)
+	closeButton.Position = UDim2.new(1, -6, 0.5, 0)
 	closeButton.ZIndex = 23
 	for _, d in closeButton:GetDescendants() do
 		if d:IsA("GuiObject") then
@@ -140,17 +152,25 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 		ZIndex = 21,
 	}, frame)
 	Style.pad(body, 14, 16, 16, 16)
-	Style.list(body, false, 10, Enum.HorizontalAlignment.Center)
+	local bodyList = Style.list(body, false, 10, Enum.HorizontalAlignment.Center)
 	if o.scroll == false then
 		body.ScrollingEnabled = false
 	end
 
-	-- Fit the screen: fill it minus margins, up to the panel's maximum.
+	-- Fit the screen: fill it minus margins, up to the panel's maximum, and
+	-- no taller than its contents (short panels don't leave empty space).
+	local function fit()
+		local scale = Responsive.info().scale
+		local content = bodyList.AbsoluteContentSize.Y / scale
+		local wanted = if content > 0 then content + 30 + HEADER + 2 else o.max.Y
+		limit.MaxSize = Vector2.new(o.max.X, math.min(o.max.Y, math.max(wanted, HEADER + 80)))
+	end
 	Responsive.onChange(function(info)
 		local margin = if info.layout == "wide" then 40 else 12
 		frame.Size = UDim2.new(1, -margin * 2, 1, -margin * 2)
-		limit.MaxSize = o.max
+		fit()
 	end)
+	bodyList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 
 	local openHandlers: { () -> () } = {}
 	local panel: Panel

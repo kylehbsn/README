@@ -69,7 +69,7 @@ local function liveInfo(item: Item): Info
 	return result
 end
 
-local CARD_H = 196
+local CARD_H = 184
 
 local function card(parent: Instance, item: Item, order: number)
 	local accent = ACCENT[item.kind] or C.orange
@@ -87,7 +87,7 @@ local function card(parent: Instance, item: Item, order: number)
 	glyph.AnchorPoint = Vector2.new(0.5, 0.5)
 	glyph.Position = UDim2.fromScale(0.5, 0.5)
 	local photo = Style.make("ImageLabel", {
-		Name = "Photo",
+		Name = "Photo_" .. item.key, -- (the layout test uses the key to find the picture)
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Image = "",

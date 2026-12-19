@@ -4,7 +4,8 @@
 -- Every screen is designed on a 1280 x 720 "design canvas". A single root
 -- frame fills the safe area of the screen and carries one UIScale, so the
 -- whole interface grows or shrinks together:
---   scale = min(width / 1280, height / 720), kept between 0.8 and 1.5.
+--   scale = min(width / 1280, height / 720), kept between 0.8 and 1.5
+--   (portrait screens measure against 720 x 1280 instead).
 -- The floor keeps buttons thumb-sized on phones (a 56-unit button never
 -- drops below 44 points), and the ceiling stops huge monitors getting
 -- giant buttons. The root is sized at 1/scale, so it always fills the
@@ -35,7 +36,9 @@ local current: Info = { scale = 1, size = Responsive.DESIGN, layout = "wide" }
 local rootFrame: Frame? = nil
 
 function Responsive.compute(screen: Vector2): Info
-	local raw = math.min(screen.X / Responsive.DESIGN.X, screen.Y / Responsive.DESIGN.Y)
+	-- portrait screens use the canvas turned on its side (720 x 1280)
+	local design = if screen.Y > screen.X then Vector2.new(Responsive.DESIGN.Y, Responsive.DESIGN.X) else Responsive.DESIGN
+	local raw = math.min(screen.X / design.X, screen.Y / design.Y)
 	local scale = math.clamp(raw, Responsive.MIN_SCALE, Responsive.MAX_SCALE)
 	local size = Vector2.new(screen.X / scale, screen.Y / scale)
 	local layout: "wide" | "short" | "narrow" = "wide"

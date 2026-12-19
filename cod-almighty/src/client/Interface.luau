@@ -49,8 +49,8 @@ function Interface.build(container: GuiBase2d): Handles
 	}
 	local celebrate = require(script.Parent.Celebrate).start(root)
 	local dialogs = require(script.Parent.Dialogs).start(root, hud.toastArea)
-	local gulls = require(script.Parent.GullControls).start(root, hud.toast)
-	task.spawn(require(script.Parent.Tutorial).start, root)
+	local gulls = require(script.Parent.GullControls).start(root, hud.toastArea, hud.toast)
+	task.spawn(require(script.Parent.Tutorial).start, root, hud.toastArea)
 
 	Ctx.on("Notify", function(kind: unknown, text: unknown)
 		if type(kind) ~= "string" or type(text) ~= "string" then
