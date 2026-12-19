@@ -9,12 +9,15 @@
       </Color3>
       <float name="Brightness">2.5</float>
       <float name="ClockTime">14.5</float>
+      <float name="GeographicLatitude">51</float>
       <bool name="GlobalShadows">true</bool>
       <Color3 name="OutdoorAmbient">
         <R>0.6</R>
         <G>0.6</G>
         <B>0.65</B>
       </Color3>
+      <float name="ShadowSoftness">0.25</float>
+      <token name="Technology">4</token>
     </Properties>
   </Item>
   <Item class="Players" referent="1">
@@ -4172,6 +4175,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
+local Town = require(script.Parent.Town)
 
 local Scenery = {}
 
@@ -4194,8 +4198,8 @@ end
 
 function Scenery.lighting()
 	Lighting.ExposureCompensation = 0.1
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.4
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 0.7
 	effect("Atmosphere", {
 		Density = 0.28,
 		Offset = 0.1,
@@ -4300,10 +4304,8 @@ local function lifebuoy(parent: Instance, at: Vector3)
 end
 
 local function headland(parent: Instance, x: number, z: number)
-	-- distant green cliffs with white chalk faces
-	Build.part(parent, { Name = "Cliff", Size = Vector3.new(160, 40, 80), CFrame = CFrame.new(x, 14, z), Color = Color3.fromRGB(240, 238, 225), Material = Enum.Material.Limestone, CanCollide = false })
-	Build.part(parent, { Name = "Grass", Size = Vector3.new(164, 6, 84), CFrame = CFrame.new(x, 36, z), Color = Color3.fromRGB(110, 190, 90), Material = Enum.Material.Grass, CanCollide = false })
-	Build.part(parent, { Name = "Hill", shape = "Ball", Size = Vector3.new(90, 40, 70), CFrame = CFrame.new(x, 38, z + 10), Color = Color3.fromRGB(100, 180, 80), Material = Enum.Material.Grass, CanCollide = false })
+	-- distant green cliffs with rugged white chalk faces
+	Town.cliff(parent, Vector3.new(x, 0, z), 170, Random.new(math.floor(x)))
 end
 
 -- Things that gently bob on the water (moved on each player's device by
@@ -4324,7 +4326,7 @@ local function boat(parent: Instance, at: CFrame, hull: Color3, sail: boolean)
 	local m = Instance.new("Model")
 	m.Name = "Boat"
 	local base = plain(m, { Name = "Hull", Size = Vector3.new(4, 2, 12), CFrame = at * CFrame.new(0, 0.6, 0), Color = hull, Material = Enum.Material.WoodPlanks })
-	plain(m, { Name = "Bow", shape = "Wedge", Size = Vector3.new(4, 2, 4), CFrame = at * CFrame.new(0, 0.6, -8), Color = hull, Material = Enum.Material.WoodPlanks })
+	plain(m, { Name = "Bow", shape = "Wedge", Size = Vector3.new(4, 2, 4), CFrame = at * CFrame.new(0, 0.6, -8) * CFrame.Angles(0, 0, math.pi), Color = hull, Material = Enum.Material.WoodPlanks })
 	plain(m, { Name = "Stripe", Size = Vector3.new(4.1, 0.4, 12), CFrame = at * CFrame.new(0, 1.3, 0), Color = Color3.new(1, 1, 1) })
 	if sail then
 		plain(m, { Name = "Mast", Size = Vector3.new(0.3, 12, 0.3), CFrame = at * CFrame.new(0, 7, -1), Color = Color3.fromRGB(150, 110, 70) })
@@ -5000,6 +5002,320 @@ return TestMenu
       </Item>
       <Item class="ModuleScript" referent="29">
         <Properties>
+          <string name="Name">Town</string>
+          <string name="Source"><![CDATA[--!strict
+-- The town behind the seafront, so the world doesn't end at the back street:
+--   * road markings, a far pavement and kerbs
+--   * a row of colourful seaside terraces (guesthouses, a rock shop, an
+--     arcade, a tearoom) with pitched roofs, chimneys and bay windows
+--   * green fields and rolling hills on the horizon
+--   * a little park with trees at each end of the promenade
+-- Scenery only: nothing here can be walked into (the far side of the street
+-- has an invisible wall) and nothing moves, so it costs the server nothing.
+-- Roblox wedges rise towards their back (+Z): roofs below are built with that.
+
+local Build = require(script.Parent.Build)
+
+local Town = {}
+
+local PASTELS = {
+	Color3.fromRGB(250, 210, 215), -- pink
+	Color3.fromRGB(200, 230, 250), -- sky
+	Color3.fromRGB(255, 240, 190), -- butter
+	Color3.fromRGB(205, 240, 210), -- mint
+	Color3.fromRGB(230, 215, 250), -- lilac
+	Color3.fromRGB(255, 225, 195), -- peach
+	Color3.fromRGB(245, 245, 240), -- white
+}
+local ROOFS = {
+	Color3.fromRGB(80, 85, 100),
+	Color3.fromRGB(150, 75, 60),
+	Color3.fromRGB(95, 70, 60),
+}
+local SHOPS = {
+	{ text = "B&B", colour = Color3.fromRGB(40, 120, 200) },
+	{ text = "ROCK SHOP", colour = Color3.fromRGB(230, 70, 120) },
+	{ text = "ARCADE", colour = Color3.fromRGB(130, 80, 220) },
+	{ text = "TEAROOM", colour = Color3.fromRGB(60, 150, 90) },
+	{ text = "GIFTS", colour = Color3.fromRGB(240, 140, 30) },
+	{ text = "SEA VIEW", colour = Color3.fromRGB(30, 140, 160) },
+}
+
+local function solid(parent: Instance, props: Build.PartProps): BasePart
+	props.CanCollide = if props.CanCollide == nil then false else props.CanCollide
+	props.CanQuery = false
+	props.CanTouch = false
+	return Build.part(parent, props)
+end
+
+-- A pitched roof along X over a box `w` wide and `d` deep whose top is at `top`.
+local function roof(parent: Instance, cx: number, cz: number, top: number, w: number, d: number, h: number, colour: Color3)
+	for side = -1, 1, 2 do
+		-- each half rises towards the ridge in the middle (wedge high side = +Z)
+		solid(parent, {
+			Name = "Roof",
+			shape = "Wedge",
+			Size = Vector3.new(w + 1, h, d / 2 + 0.6),
+			CFrame = CFrame.new(cx, top + h / 2, cz + side * (d / 4 + 0.3)) * CFrame.Angles(0, if side == 1 then math.pi else 0, 0),
+			Color = colour,
+			Material = Enum.Material.Slate,
+		})
+	end
+end
+
+local function house(parent: Instance, x: number, w: number, r: Random, index: number)
+	local z = -100 -- front face at about z = -89
+	local d = 22
+	local storeys = r:NextInteger(2, 3)
+	local h = storeys * 7 + 1
+	local colour = PASTELS[(index % #PASTELS) + 1]
+	local frontZ = z + d / 2
+	local body = solid(parent, {
+		Name = "House",
+		Size = Vector3.new(w, h, d),
+		CFrame = CFrame.new(x, h / 2 - 0.5, z),
+		Color = colour,
+		Material = Enum.Material.Plaster,
+	})
+	body.CastShadow = true
+	-- white trim between houses and along the top
+	solid(parent, { Name = "Trim", Size = Vector3.new(w + 0.4, 0.8, d + 0.4), CFrame = CFrame.new(x, h - 0.5, z), Color = Color3.fromRGB(250, 250, 245) })
+	roof(parent, x, z, h - 0.1, w, d, r:NextNumber(5, 7), ROOFS[(index % #ROOFS) + 1])
+	-- chimney
+	solid(parent, {
+		Name = "Chimney",
+		Size = Vector3.new(2.2, 5, 2.2),
+		CFrame = CFrame.new(x + (r:NextNumber() - 0.5) * (w - 5), h + 3.5, z - 3),
+		Color = Color3.fromRGB(165, 85, 65),
+		Material = Enum.Material.Brick,
+	})
+	-- windows: a bay window downstairs, sash windows above
+	local glass = Color3.fromRGB(70, 110, 150)
+	local frame = Color3.fromRGB(250, 250, 245)
+	local shop = SHOPS[(index * 7 % #SHOPS) + 1]
+	local isShop = index % 3 == 0
+	if isShop then
+		-- shop front: big window, awning and a sign
+		solid(parent, { Name = "ShopWindow", Size = Vector3.new(w - 6, 4.2, 0.3), CFrame = CFrame.new(x - 1.5, 2.8, frontZ + 0.1), Color = glass, Material = Enum.Material.Glass, Transparency = 0.15 })
+		solid(parent, { Name = "Door", Size = Vector3.new(2.4, 4.8, 0.3), CFrame = CFrame.new(x + w / 2 - 2.6, 1.9, frontZ + 0.1), Color = shop.colour })
+		solid(parent, {
+			Name = "Awning",
+			shape = "Wedge",
+			Size = Vector3.new(w - 1, 1.4, 2.6),
+			-- slopes down and out over the pavement
+			CFrame = CFrame.new(x, 5.9, frontZ + 1.3) * CFrame.Angles(0, math.pi, 0),
+			Color = shop.colour,
+		})
+		local sign = solid(parent, { Name = "ShopSign", Size = Vector3.new(w - 3, 1.6, 0.3), CFrame = CFrame.new(x, 7.6, frontZ + 0.2), Color = Color3.fromRGB(30, 40, 60) })
+		Build.label(sign, Enum.NormalId.Back, shop.text, Color3.fromRGB(255, 230, 140))
+	else
+		solid(parent, { Name = "Bay", Size = Vector3.new(6, 4.4, 1.6), CFrame = CFrame.new(x - w / 4, 2.6, frontZ + 0.8), Color = frame })
+		solid(parent, { Name = "BayGlass", Size = Vector3.new(5, 3.2, 1.7), CFrame = CFrame.new(x - w / 4, 2.8, frontZ + 0.85), Color = glass, Material = Enum.Material.Glass, Transparency = 0.1 })
+		solid(parent, { Name = "Door", Size = Vector3.new(2.4, 4.8, 0.3), CFrame = CFrame.new(x + w / 4, 1.9, frontZ + 0.1), Color = ROOFS[(index % #ROOFS) + 1] })
+		solid(parent, { Name = "DoorStep", Size = Vector3.new(3.4, 0.4, 1.2), CFrame = CFrame.new(x + w / 4, -0.3, frontZ + 0.6), Color = Color3.fromRGB(200, 200, 195) })
+	end
+	for storey = 1, storeys - 1 do
+		local y = storey * 7 + 3
+		for k = -1, 1, 2 do
+			local wx = x + k * w / 4
+			solid(parent, { Name = "Sash", Size = Vector3.new(3.4, 4, 0.3), CFrame = CFrame.new(wx, y, frontZ + 0.1), Color = frame })
+			solid(parent, { Name = "SashGlass", Size = Vector3.new(2.6, 3.2, 0.35), CFrame = CFrame.new(wx, y, frontZ + 0.12), Color = glass, Material = Enum.Material.Glass, Transparency = 0.1 })
+		end
+	end
+	return h
+end
+
+local function tree(parent: Instance, at: Vector3, r: Random)
+	local s = r:NextNumber(0.8, 1.3)
+	solid(parent, {
+		Name = "Trunk",
+		shape = "Cylinder",
+		Size = Vector3.new(6 * s, 1.2 * s, 1.2 * s),
+		CFrame = CFrame.new(at + Vector3.new(0, 3 * s, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(110, 80, 55),
+		Material = Enum.Material.Wood,
+	})
+	local greens = { Color3.fromRGB(80, 160, 70), Color3.fromRGB(95, 175, 80), Color3.fromRGB(70, 145, 65) }
+	for k = 1, 3 do
+		local off = Vector3.new(r:NextNumber(-1.6, 1.6), 0, r:NextNumber(-1.6, 1.6)) * s
+		solid(parent, {
+			Name = "Leaves",
+			shape = "Ball",
+			Size = Vector3.new(6, 5.5, 6) * s * r:NextNumber(0.8, 1.1),
+			CFrame = CFrame.new(at + Vector3.new(0, (6.5 + k * 0.9) * s, 0) + off),
+			Color = greens[k],
+			Material = Enum.Material.Grass,
+		})
+	end
+end
+
+-- Rugged chalk cliffs with a grassy top (replaces a single plain block).
+function Town.cliff(parent: Instance, centre: Vector3, width: number, r: Random)
+	local chalk = { Color3.fromRGB(238, 236, 224), Color3.fromRGB(226, 222, 206), Color3.fromRGB(214, 210, 196) }
+	local chunks = math.floor(width / 18)
+	for k = 0, chunks do
+		local x = centre.X - width / 2 + k * (width / chunks) + r:NextNumber(-4, 4)
+		local h = r:NextNumber(36, 43) -- rock tops at y 32..39, under the plateau
+		local depth = r:NextNumber(60, 74)
+		solid(parent, {
+			Name = "CliffRock",
+			Size = Vector3.new(r:NextNumber(20, 30), h, depth),
+			CFrame = CFrame.new(x, h / 2 - 4, centre.Z + r:NextNumber(-5, 5)) * CFrame.Angles(math.rad(r:NextNumber(-4, 4)), math.rad(r:NextNumber(-12, 12)), math.rad(r:NextNumber(-3, 3))),
+			Color = chalk[r:NextInteger(1, #chalk)],
+			Material = Enum.Material.Limestone,
+		})
+		-- fallen rocks at the foot
+		if k % 2 == 0 then
+			solid(parent, {
+				Name = "Boulder",
+				shape = "Ball",
+				Size = Vector3.new(6, 4, 5) * r:NextNumber(0.7, 1.4),
+				CFrame = CFrame.new(x + r:NextNumber(-6, 6), -2, centre.Z - depth / 2 - r:NextNumber(0, 4)),
+				Color = Color3.fromRGB(170, 165, 155),
+				Material = Enum.Material.Slate,
+			})
+		end
+	end
+	-- one flat grassy top at y = 39 (the lighthouse stands on it)
+	solid(parent, {
+		Name = "CliffTop",
+		Size = Vector3.new(width + 20, 3, 74),
+		CFrame = CFrame.new(centre.X, 37.5, centre.Z),
+		Color = Color3.fromRGB(105, 180, 85),
+		Material = Enum.Material.Grass,
+	})
+	solid(parent, {
+		Name = "CliffHill",
+		shape = "Ball",
+		Size = Vector3.new(width * 0.6, 30, 60),
+		CFrame = CFrame.new(centre.X, 40, centre.Z + 18),
+		Color = Color3.fromRGB(95, 172, 78),
+		Material = Enum.Material.Grass,
+	})
+end
+
+function Town.build(parent: Instance, length: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "Town"
+	folder.Parent = parent
+	local r = Random.new(2024)
+
+	-- Road markings: a dashed centre line and kerbs
+	for x = -length / 2 + 4, length / 2 - 4, 10 do
+		solid(folder, { Name = "RoadLine", Size = Vector3.new(5, 0.05, 0.6), CFrame = CFrame.new(x, 0.02, -60), Color = Color3.fromRGB(245, 245, 240), CastShadow = false })
+	end
+	for _, z in { -40.4, -79.6 } do
+		solid(folder, { Name = "Kerb", Size = Vector3.new(length, 0.5, 0.8), CFrame = CFrame.new(0, 0.2, z), Color = Color3.fromRGB(190, 190, 185), Material = Enum.Material.Concrete })
+	end
+	-- Far pavement in front of the houses
+	local pave = solid(folder, { Name = "FarPavement", Size = Vector3.new(length + 200, 1, 10), CFrame = CFrame.new(0, -0.4, -85), Color = Color3.fromRGB(205, 205, 198), Material = Enum.Material.Pavement })
+	Build.texture(pave, "paving", 8, 8, { Enum.NormalId.Top })
+	-- nobody wanders off into the town
+	Build.part(folder, { Name = "TownWall", Size = Vector3.new(length + 200, 20, 1), CFrame = CFrame.new(0, 9, -80.5), Transparency = 1 })
+
+	-- Terraces along the far side of the street
+	local x = -length / 2 - 90
+	local index = 0
+	while x < length / 2 + 90 do
+		local w = r:NextInteger(16, 22)
+		index += 1
+		house(folder, x + w / 2, w, r, index)
+		x += w
+	end
+
+	-- Fields and hills behind the town, and land beyond the ends
+	solid(folder, { Name = "Fields", Size = Vector3.new(2000, 1, 900), CFrame = CFrame.new(0, -0.6, -560), Color = Color3.fromRGB(110, 175, 85), Material = Enum.Material.Grass })
+	for k = -5, 5 do
+		local hx = k * 170 + r:NextNumber(-40, 40)
+		local hw = r:NextNumber(260, 380)
+		solid(folder, {
+			Name = "Hill",
+			shape = "Ball",
+			Size = Vector3.new(hw, r:NextNumber(70, 130), r:NextNumber(160, 240)),
+			CFrame = CFrame.new(hx, -12, -330 - r:NextNumber(0, 120)),
+			Color = Color3.fromRGB(85 + r:NextInteger(0, 25), 160 + r:NextInteger(0, 25), 70 + r:NextInteger(0, 15)),
+			Material = Enum.Material.Grass,
+			CastShadow = false,
+		})
+	end
+	-- Parks at both ends of the seafront, so the edges aren't bare
+	for side = -1, 1, 2 do
+		local cx = side * (length / 2 + 60)
+		solid(folder, { Name = "Park", Size = Vector3.new(120, 1, 100), CFrame = CFrame.new(cx, -0.5, -32), Color = Color3.fromRGB(115, 185, 90), Material = Enum.Material.Grass })
+		solid(folder, { Name = "ParkWall", Size = Vector3.new(1.2, 2.4, 100), CFrame = CFrame.new(side * (length / 2 + 0.6), 0.7, -32), Color = Color3.fromRGB(215, 205, 185), Material = Enum.Material.Limestone })
+		for _ = 1, 9 do
+			tree(folder, Vector3.new(cx + r:NextNumber(-50, 50), 0, r:NextNumber(-75, 10)), r)
+		end
+		-- invisible edge so nobody walks off the end
+		Build.part(folder, { Name = "EndWall", Size = Vector3.new(1, 20, 160), CFrame = CFrame.new(side * (length / 2 + 2), 9, -12), Transparency = 1 })
+	end
+	-- a few street trees on the far pavement
+	for tx = -length / 2 + 30, length / 2 - 30, 60 do
+		tree(folder, Vector3.new(tx + r:NextNumber(-6, 6), 0, -84.5), r)
+	end
+	return folder
+end
+
+-- Welcome arch over the spawn, with arrows to the free plots.
+function Town.welcome(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "Welcome"
+	folder.Parent = parent
+	local teal = Color3.fromRGB(40, 150, 140)
+	for side = -1, 1, 2 do
+		solid(folder, { Name = "ArchPost", Size = Vector3.new(1.2, 13, 1.2), CFrame = CFrame.new(side * 8, 6, 8), Color = teal, Material = Enum.Material.Metal, CanCollide = true })
+		solid(folder, { Name = "ArchCap", shape = "Ball", Size = Vector3.new(2, 2, 2), CFrame = CFrame.new(side * 8, 13, 8), Color = Color3.fromRGB(255, 200, 50), Material = Enum.Material.SmoothPlastic })
+	end
+	local board = solid(folder, {
+		Name = "ArchSign",
+		Size = Vector3.new(17, 3.4, 0.6),
+		CFrame = CFrame.new(0, 11, 8),
+		Color = Color3.fromRGB(30, 40, 60),
+	})
+	Build.label(board, Enum.NormalId.Front, "COD ALMIGHTY BAY", Color3.fromRGB(255, 210, 70))
+	Build.label(board, Enum.NormalId.Back, "COD ALMIGHTY BAY", Color3.fromRGB(255, 210, 70))
+	local strip = solid(folder, { Name = "ArchTrim", Size = Vector3.new(17.4, 0.4, 0.8), CFrame = CFrame.new(0, 12.9, 8), Color = Color3.fromRGB(255, 200, 50) })
+	strip.Material = Enum.Material.SmoothPlastic
+	-- arrows: free plots are along both sides
+	for side = -1, 1, 2 do
+		local arrow = solid(folder, {
+			Name = "PlotArrow",
+			Size = Vector3.new(5, 1.4, 0.4),
+			CFrame = CFrame.new(side * 5, 8.4, 8),
+			Color = Color3.fromRGB(56, 186, 98),
+		})
+		local text = if side == -1 then "◀ PLOTS" else "PLOTS ▶"
+		Build.label(arrow, Enum.NormalId.Front, if side == -1 then "PLOTS ▶" else "◀ PLOTS", Color3.new(1, 1, 1))
+		Build.label(arrow, Enum.NormalId.Back, text, Color3.new(1, 1, 1))
+	end
+	-- a mosaic circle on the ground around the spawn
+	solid(folder, {
+		Name = "Mosaic",
+		shape = "Cylinder",
+		Size = Vector3.new(0.1, 15, 15),
+		CFrame = CFrame.new(0, 0.03, 8) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(60, 140, 200),
+		Material = Enum.Material.SmoothPlastic,
+		CastShadow = false,
+	})
+	solid(folder, {
+		Name = "MosaicRing",
+		shape = "Cylinder",
+		Size = Vector3.new(0.12, 12, 12),
+		CFrame = CFrame.new(0, 0.04, 8) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(250, 246, 236),
+		Material = Enum.Material.SmoothPlastic,
+		CastShadow = false,
+	})
+	return folder
+end
+
+return Town
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="30">
+        <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
 -- Glues players, plots, customers, saving and the economy together.
@@ -5032,7 +5348,7 @@ type Session = {
 	queue: Customers.Queue?,
 	lastPay: number,
 	lastTooDear: number,
-	branchOffered: boolean,
+	branchOfferedAt: number,
 	nextRaidAt: number,
 	nextVipAt: number,
 	dailyOffer: { today: number, amount: number }?,
@@ -5123,8 +5439,10 @@ local function onButton(player: Player, id: string)
 		return
 	end
 	if id == Plot.BRANCH_ID then
-		if Economy.canOpenBranch(s.state) and not s.branchOffered then
-			s.branchOffered = true
+		-- ask again after a few seconds (in case the box was missed or closed)
+		local now = os.clock()
+		if Economy.canOpenBranch(s.state) and now - s.branchOfferedAt > 4 then
+			s.branchOfferedAt = now
 			local next = s.state.branches + 1
 			Remotes.BranchPrompt:FireClient(player, math.floor(next * Config.Economy.BranchBonus * 100 + 0.5))
 		end
@@ -5177,7 +5495,6 @@ local function onOpenBranch(player: Player, confirmed: unknown)
 	if not s or not branchLimit(player) then
 		return
 	end
-	s.branchOffered = false
 	if confirmed ~= true then
 		return
 	end
@@ -5296,7 +5613,7 @@ local function onPlayerAdded(player: Player)
 		queue = nil,
 		lastPay = os.clock(),
 		lastTooDear = 0,
-		branchOffered = false,
+		branchOfferedAt = -math.huge,
 		nextRaidAt = os.clock() + nextRaidDelay(),
 		nextVipAt = os.clock() + nextVipDelay(),
 		dailyOffer = nil,
@@ -5669,7 +5986,7 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
@@ -6321,7 +6638,7 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">Weather</string>
           <string name="Source"><![CDATA[--!strict
@@ -6471,7 +6788,7 @@ return Weather
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -6483,6 +6800,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
 local Scenery = require(script.Parent.Scenery)
+local Town = require(script.Parent.Town)
 
 local World = {}
 
@@ -6528,7 +6846,7 @@ local function beachHut(parent: Instance, pos: Vector3, colour: Color3)
 			shape = "Wedge",
 			Size = Vector3.new(7, 2.5, 3.5),
 			CFrame = CFrame.new(pos + Vector3.new(0, 8.25, side * 1.75))
-				* CFrame.Angles(0, if side == 1 then 0 else math.pi, 0),
+				* CFrame.Angles(0, if side == 1 then math.pi else 0, 0),
 			Color = Color3.fromRGB(250, 250, 250),
 		})
 	end
@@ -6692,6 +7010,8 @@ function World.build(): Folder
 	Scenery.beachDetails(folder, length)
 	Scenery.landmarks(folder, length)
 	Scenery.seaLife(folder, length)
+	Town.build(folder, length)
+	Town.welcome(folder)
 
 	-- Puddles: invisible until it drizzles (see Weather)
 	local r = Random.new(11)
@@ -6735,15 +7055,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="33">
+  <Item class="StarterPlayer" referent="34">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="34">
+    <Item class="StarterPlayerScripts" referent="35">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="35">
+      <Item class="LocalScript" referent="36">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -6770,7 +7090,7 @@ require(script.NpcAnimator).start()
 require(script.Ambience).start()
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="36">
+        <Item class="ModuleScript" referent="37">
           <Properties>
             <string name="Name">Ambience</string>
             <string name="Source"><![CDATA[--!strict
@@ -7135,7 +7455,7 @@ return Ambience
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="37">
+        <Item class="ModuleScript" referent="38">
           <Properties>
             <string name="Name">Celebrate</string>
             <string name="Source"><![CDATA[--!strict
@@ -7270,7 +7590,7 @@ return Celebrate
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="38">
+        <Item class="ModuleScript" referent="39">
           <Properties>
             <string name="Name">ChatTag</string>
             <string name="Source"><![CDATA[--!strict
@@ -7302,7 +7622,7 @@ return ChatTag
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="39">
+        <Item class="ModuleScript" referent="40">
           <Properties>
             <string name="Name">Ctx</string>
             <string name="Source"><![CDATA[--!strict
@@ -7401,7 +7721,7 @@ return Ctx
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="40">
+        <Item class="ModuleScript" referent="41">
           <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
@@ -7512,7 +7832,7 @@ return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="41">
+        <Item class="ModuleScript" referent="42">
           <Properties>
             <string name="Name">Goals</string>
             <string name="Source"><![CDATA[--!strict
@@ -7661,7 +7981,7 @@ return Goals
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="42">
+        <Item class="ModuleScript" referent="43">
           <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
@@ -7906,7 +8226,7 @@ return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="43">
+        <Item class="ModuleScript" referent="44">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -8386,7 +8706,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="44">
+        <Item class="ModuleScript" referent="45">
           <Properties>
             <string name="Name">Interface</string>
             <string name="Source"><![CDATA[--!strict
@@ -8467,7 +8787,7 @@ return Interface
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="45">
+        <Item class="ModuleScript" referent="46">
           <Properties>
             <string name="Name">Modal</string>
             <string name="Source"><![CDATA[--!strict
@@ -8492,6 +8812,7 @@ export type Panel = {
 	toggle: () -> (),
 	isOpen: () -> boolean,
 	onOpen: ((() -> ()) -> ()),
+	onClose: ((() -> ()) -> ()),
 	setTitle: (string) -> (),
 }
 
@@ -8645,6 +8966,7 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 	bodyList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 
 	local openHandlers: { () -> () } = {}
+	local closeHandlers: { () -> () } = {}
 	local panel: Panel
 	local isOpen = false
 	local closing = 0
@@ -8659,6 +8981,9 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 		end
 		closing += 1
 		local token = closing
+		for _, fn in closeHandlers do
+			task.spawn(fn)
+		end
 		Style.tween(backdrop, 0.15, { BackgroundTransparency = 1 })
 		Style.tween(Style.scaleOf(frame), TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.9 })
 		task.delay(0.14, function()
@@ -8711,6 +9036,9 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 		onOpen = function(fn: () -> ())
 			table.insert(openHandlers, fn)
 		end,
+		onClose = function(fn: () -> ())
+			table.insert(closeHandlers, fn)
+		end,
 		setTitle = function(text: string)
 			title.Text = text
 		end,
@@ -8728,6 +9056,7 @@ function Modal.clear(body: Instance)
 end
 
 -- A small centred message with one or two buttons (daily reward, branch).
+-- The first button is the "safe" answer: it is also what closing it means.
 export type Dialog = {
 	frame: Frame,
 	show: (title: string, body: string) -> (),
@@ -8767,6 +9096,7 @@ function Modal.dialog(
 	}, panel.body)
 	Style.list(row, true, 12, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
 	local share = 1 / #buttons
+	local answered = true
 	for i, spec in buttons do
 		local b = Style.button(row, {
 			text = spec.text,
@@ -8775,15 +9105,28 @@ function Modal.dialog(
 			order = i,
 		})
 		b.Activated:Connect(function()
+			if answered then
+				return
+			end
+			answered = true
 			panel.close()
 			spec.onTap()
 		end)
 	end
+	-- Closing it any other way (the X, tapping outside, another panel opening)
+	-- counts as the first button, so the server is never left waiting.
+	panel.onClose(function()
+		if not answered then
+			answered = true
+			buttons[1].onTap()
+		end
+	end)
 	return {
 		frame = panel.frame,
 		show = function(titleText: string, bodyText: string)
 			panel.setTitle(titleText)
 			message.Text = bodyText
+			answered = false
 			panel.open()
 		end,
 		hide = panel.close,
@@ -8794,7 +9137,7 @@ return Modal
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="46">
+        <Item class="ModuleScript" referent="47">
           <Properties>
             <string name="Name">NpcAnimator</string>
             <string name="Source"><![CDATA[--!strict
@@ -8979,7 +9322,7 @@ return NpcAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="47">
+        <Item class="ModuleScript" referent="48">
           <Properties>
             <string name="Name">Responsive</string>
             <string name="Source"><![CDATA[--!strict
@@ -9093,7 +9436,7 @@ return Responsive
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="48">
+        <Item class="ModuleScript" referent="49">
           <Properties>
             <string name="Name">Settings</string>
             <string name="Source"><![CDATA[--!strict
@@ -9187,7 +9530,7 @@ return Settings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="49">
+        <Item class="ModuleScript" referent="50">
           <Properties>
             <string name="Name">Shop</string>
             <string name="Source"><![CDATA[--!strict
@@ -9494,7 +9837,7 @@ return Shop
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="50">
+        <Item class="ModuleScript" referent="51">
           <Properties>
             <string name="Name">Sounds</string>
             <string name="Source"><![CDATA[--!strict
@@ -9581,7 +9924,7 @@ return Sounds
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="51">
+        <Item class="ModuleScript" referent="52">
           <Properties>
             <string name="Name">Stats</string>
             <string name="Source"><![CDATA[--!strict
@@ -9709,7 +10052,7 @@ return Stats
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="52">
+        <Item class="ModuleScript" referent="53">
           <Properties>
             <string name="Name">Style</string>
             <string name="Source"><![CDATA[--!strict
@@ -10120,7 +10463,7 @@ return Style
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="53">
+        <Item class="ModuleScript" referent="54">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
@@ -10298,7 +10641,7 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="54">
+        <Item class="ModuleScript" referent="55">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -10502,7 +10845,7 @@ return Tutorial
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="55">
+  <Item class="Workspace" referent="56">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>
