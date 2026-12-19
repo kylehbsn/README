@@ -69,6 +69,10 @@ local function publish(s: Session)
 	p:SetAttribute("Till", math.floor(s.state.till))
 	p:SetAttribute("Income", Economy.incomePerSecond(s.state, boostFor(p)))
 	p:SetAttribute("Stage", Economy.currentStage(s.state))
+	local owned, total, nextStage = Economy.stageProgress(s.state)
+	p:SetAttribute("StageOwned", owned)
+	p:SetAttribute("StageTotal", total)
+	p:SetAttribute("NextStage", nextStage)
 	p:SetAttribute("Branches", s.state.branches)
 	p:SetAttribute("TotalEarned", math.floor(s.state.totalEarned))
 	p:SetAttribute("TutorialDone", s.state.stats.tutorialDone)
@@ -622,6 +626,24 @@ function Tycoon.start()
 			})
 		end
 		return list
+	end
+	local statsLimit = RateLimit.new(10, 10)
+	Remotes.GetStats.OnServerInvoke = function(player: Player)
+		local s = sessions[player]
+		if not s or not statsLimit(player) then
+			return {}
+		end
+		local st = s.state
+		return {
+			totalEarned = math.floor(st.totalEarned),
+			branches = st.branches,
+			bonus = math.floor((Economy.multiplier(st) - 1) * 100 + 0.5),
+			upgradesBought = st.stats.upgradesBought,
+			gullsShooed = st.stats.gullsShooed,
+			vipsServed = st.stats.vipsServed,
+			playSeconds = math.floor(st.stats.playSeconds),
+			streak = st.daily.streak,
+		}
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)

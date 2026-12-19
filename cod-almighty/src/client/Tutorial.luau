@@ -4,11 +4,11 @@
 -- it's done (that only sets a "seen it" flag).
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Responsive = require(script.Parent.Responsive)
 
 local Tutorial = {}
-
-local FONT = Enum.Font.FredokaOne
 
 type Step = {
 	text: string,
@@ -25,70 +25,83 @@ local STEPS: { Step } = {
 	{ text = "Champion! Now turn that rusty van into a proper chippy.", seconds = 4 },
 }
 
-local function myPlot(player: Player): Model?
+local function myPlot(): Model?
 	for _, m in workspace:GetChildren() do
-		if m:IsA("Model") and m:GetAttribute("OwnerUserId") == player.UserId then
+		if m:IsA("Model") and m:GetAttribute("OwnerUserId") == Ctx.userId then
 			return m
 		end
 	end
 	return nil
 end
 
-function Tutorial.start(gui: ScreenGui)
-	local player = Players.LocalPlayer
-	local done = (ReplicatedStorage:WaitForChild("Remotes")):WaitForChild("TutorialDone") :: RemoteEvent
-
+function Tutorial.start(gui: Frame)
 	-- wait until the server has said whether we've seen it
-	while player:GetAttribute("TutorialDone") == nil do
-		player:GetAttributeChangedSignal("TutorialDone"):Wait()
+	while Ctx.attr("TutorialDone") == nil do
+		Ctx.player:GetAttributeChangedSignal("TutorialDone"):Wait()
 	end
-	if player:GetAttribute("TutorialDone") == true then
+	if Ctx.attr("TutorialDone") == true then
 		return
 	end
 
 	-- Card at the bottom middle, between the thumbstick and the jump button
-	local card = Instance.new("Frame")
-	card.Name = "Tutorial"
-	card.AnchorPoint = Vector2.new(0.5, 1)
-	card.Position = UDim2.new(0.5, 0, 1, -96)
-	card.Size = UDim2.new(0.5, 0, 0, 96)
-	card.BackgroundColor3 = Color3.fromRGB(255, 250, 235)
-	card.Parent = gui
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 16)
-	c.Parent = card
-	local st = Instance.new("UIStroke")
-	st.Thickness = 3
-	st.Color = Color3.fromRGB(60, 150, 230)
-	st.Parent = card
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(260, 0)
-	limit.MaxSize = Vector2.new(520, 96)
-	limit.Parent = card
-
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.new(0.74, 0, 1, -12)
-	text.Position = UDim2.new(0, 10, 0, 6)
-	text.BackgroundTransparency = 1
-	text.Font = FONT
-	text.TextScaled = true
-	text.TextWrapped = true
-	text.TextColor3 = Color3.fromRGB(40, 40, 60)
-	text.Parent = card
-
-	local skip = Instance.new("TextButton")
+	local C = Style.Colour
+	local card = Style.make("Frame", {
+		Name = "Tutorial",
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = C.cream,
+		Size = UDim2.fromOffset(540, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ZIndex = 12,
+	}, gui)
+	card:SetAttribute("HudBlock", true)
+	Style.corner(card, 18)
+	Style.stroke(card, C.blue, 3)
+	Style.pad(card, 12, 14)
+	local badge = Style.make("Frame", {
+		Name = "Badge",
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = C.blue,
+		ZIndex = 12,
+	}, card)
+	Style.corner(badge, 22)
+	local stepText = Style.text(badge, {
+		name = "Step",
+		text = "1",
+		font = Style.Font.display,
+		colour = C.white,
+		size = 22,
+		align = Enum.TextXAlignment.Center,
+		box = UDim2.fromScale(1, 1),
+	})
+	stepText.ZIndex = 12
+	local text = Style.text(card, {
+		name = "Text",
+		size = Style.Text.body,
+		font = Style.Font.bold,
+		colour = C.ink,
+		wrap = true,
+		box = UDim2.new(1, -56 - 110, 0, 0),
+	})
+	text.AutomaticSize = Enum.AutomaticSize.Y
+	text.Position = UDim2.fromOffset(56, 0)
+	text.ZIndex = 12
+	Style.make("UISizeConstraint", { MinSize = Vector2.new(0, 56) }, text)
+	local skip = Style.button(card, { text = "Skip", colour = C.slate, size = UDim2.fromOffset(100, Style.TAP), textSize = Style.Text.body })
+	skip.Name = "Skip"
 	skip.AnchorPoint = Vector2.new(1, 0.5)
-	skip.Position = UDim2.new(1, -8, 0.5, 0)
-	skip.Size = UDim2.new(0.22, 0, 0, 56)
-	skip.BackgroundColor3 = Color3.fromRGB(110, 110, 130)
-	skip.TextColor3 = Color3.new(1, 1, 1)
-	skip.Font = FONT
-	skip.TextScaled = true
-	skip.Text = "Skip"
-	skip.Parent = card
-	local sc = Instance.new("UICorner")
-	sc.CornerRadius = UDim.new(0, 12)
-	sc.Parent = skip
+	skip.Position = UDim2.new(1, 0, 0.5, 0)
+	for _, d in skip:GetDescendants() do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 12
+		end
+	end
+	skip.ZIndex = 12
+	Responsive.onChange(function(info)
+		-- keep clear of the thumbstick (left) and jump button (right) on phones
+		local side = if info.layout == "wide" then 40 else 250
+		card.Size = UDim2.fromOffset(math.min(560, info.size.X - side * 2), 0)
+		card.Position = UDim2.new(0.5, 0, 1, if info.layout == "short" then -12 else -24)
+	end)
 
 	-- Guide line from you to the target
 	local beam = Instance.new("Beam")
@@ -116,14 +129,14 @@ function Tutorial.start(gui: ScreenGui)
 		beam:Destroy()
 		fromAtt:Destroy()
 		toAtt:Destroy()
-		done:FireServer()
+		Ctx.send("TutorialDone")
 	end
 	skip.Activated:Connect(finish)
 
 	local function pointAt(name: string?)
-		local plot = myPlot(player)
+		local plot = myPlot()
 		local target = if plot and name then plot:FindFirstChild(name, true) else nil
-		local character = player.Character
+		local character = if Players.LocalPlayer then Players.LocalPlayer.Character else nil
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if target and target:IsA("BasePart") and root then
 			fromAtt.Parent = root
@@ -135,23 +148,25 @@ function Tutorial.start(gui: ScreenGui)
 	end
 
 	task.spawn(function()
-		for _, step in STEPS do
+		for i, step in STEPS do
 			if finished then
 				return
 			end
 			text.Text = step.text
-			local startCash = player:GetAttribute("Cash")
-			local startIncome = player:GetAttribute("Income")
+			stepText.Text = tostring(i)
+			Style.popIn(card)
+			local startCash = Ctx.attr("Cash")
+			local startIncome = Ctx.attr("Income")
 			local started = os.clock()
 			while not finished do
 				pointAt(step.target)
 				if step.waitFor == "collect" then
-					local cash = player:GetAttribute("Cash")
+					local cash = Ctx.attr("Cash")
 					if type(cash) == "number" and type(startCash) == "number" and cash > startCash then
 						break
 					end
 				elseif step.waitFor == "buy" then
-					local income = player:GetAttribute("Income")
+					local income = Ctx.attr("Income")
 					if type(income) == "number" and type(startIncome) == "number" and income > startIncome then
 						break
 					end

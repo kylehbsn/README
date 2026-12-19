@@ -22,6 +22,8 @@ globals:
     any: true
   UDim:
     any: true
+  Font:
+    any: true
   UDim2:
     any: true
   NumberRange:

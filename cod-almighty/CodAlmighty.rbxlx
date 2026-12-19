@@ -646,6 +646,25 @@ function Economy.currentStage(state: State): string
 	return stage
 end
 
+-- How far through the current stage you are: upgrades owned of the stage's
+-- total (its stage-up upgrade included), and the next stage's name ("" at the end).
+function Economy.stageProgress(state: State): (number, number, string)
+	local stage = Economy.currentStage(state)
+	local owned, total, nextStage = 0, 0, ""
+	for _, u in Config.Upgrades do
+		if u.stage == stage then
+			total += 1
+			if state.owned[u.id] then
+				owned += 1
+			end
+			if u.kind == "stage" and u.unlocks then
+				nextStage = u.unlocks
+			end
+		end
+	end
+	return owned, total, nextStage
+end
+
 function Economy.multiplier(state: State): number
 	return 1 + Config.Economy.BranchBonus * state.branches
 end
@@ -918,6 +937,31 @@ Images.textures = {
 	steel = 128805905120518,
 	tiles = 73947232192107,
 	van_side = 140594238197571,
+} :: { [string]: number }
+
+Images.ui = {
+	bolt = 81775262864241,
+	cart = 106667084785462,
+	chart = 135461144599140,
+	check = 75867005985074,
+	clock = 120572249668680,
+	close = 110579461252117,
+	coin = 71226771716453,
+	crown = 128526264867213,
+	flame = 124082091430727,
+	flask = 82579584566622,
+	gear = 89580069386842,
+	gift = 71896277100812,
+	gull = 94354283404146,
+	home = 103087605941337,
+	music = 139057724002865,
+	shield = 107350211294634,
+	shop = 133844568756936,
+	sound = 81666035789127,
+	star = 72175984519973,
+	target = 91029979909442,
+	till = 86051106692732,
+	trophy = 119153392090877,
 } :: { [string]: number }
 
 Images.upgrades = {
@@ -3620,6 +3664,9 @@ Remotes.GetShop = func("GetShop")
 -- Client -> server: GetGoals() returns the goal list with progress (rate limited).
 Remotes.GetGoals = func("GetGoals")
 
+-- Client -> server: GetStats() returns this player's lifetime numbers (rate limited).
+Remotes.GetStats = func("GetStats")
+
 -- Client -> server: Buy(key). Checked, then Roblox shows its own prompt.
 Remotes.Buy = event("Buy")
 
@@ -5025,6 +5072,10 @@ local function publish(s: Session)
 	p:SetAttribute("Till", math.floor(s.state.till))
 	p:SetAttribute("Income", Economy.incomePerSecond(s.state, boostFor(p)))
 	p:SetAttribute("Stage", Economy.currentStage(s.state))
+	local owned, total, nextStage = Economy.stageProgress(s.state)
+	p:SetAttribute("StageOwned", owned)
+	p:SetAttribute("StageTotal", total)
+	p:SetAttribute("NextStage", nextStage)
 	p:SetAttribute("Branches", s.state.branches)
 	p:SetAttribute("TotalEarned", math.floor(s.state.totalEarned))
 	p:SetAttribute("TutorialDone", s.state.stats.tutorialDone)
@@ -5578,6 +5629,24 @@ function Tycoon.start()
 			})
 		end
 		return list
+	end
+	local statsLimit = RateLimit.new(10, 10)
+	Remotes.GetStats.OnServerInvoke = function(player: Player)
+		local s = sessions[player]
+		if not s or not statsLimit(player) then
+			return {}
+		end
+		local st = s.state
+		return {
+			totalEarned = math.floor(st.totalEarned),
+			branches = st.branches,
+			bonus = math.floor((Economy.multiplier(st) - 1) * 100 + 0.5),
+			upgradesBought = st.stats.upgradesBought,
+			gullsShooed = st.stats.gullsShooed,
+			vipsServed = st.stats.vipsServed,
+			playSeconds = math.floor(st.stats.playSeconds),
+			streak = st.daily.streak,
+		}
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
@@ -6678,106 +6747,27 @@ return World
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
--- Cod Almighty client: shows cash, till and earnings, and pops up messages.
+-- Cod Almighty client: builds the interface and starts the little extras.
 -- It only displays what the server says. It never decides money.
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
-
-local Economy = require(ReplicatedStorage.Shared.Economy)
 
 local player = Players.LocalPlayer
-local Hud = require(script.Hud)
 
-local hud = Hud.create(player:WaitForChild("PlayerGui") :: PlayerGui)
--- Left-edge buttons: SHOP, GOALS, SETTINGS, TEST. Opening one closes the others.
-local panels: { Frame } = {}
-local function closeOthers()
-	for _, p in panels do
-		p.Visible = false
-	end
-end
-table.insert(panels, require(script.Shop).start(hud.gui, closeOthers))
-table.insert(panels, require(script.Goals).start(hud.gui, closeOthers))
-table.insert(panels, require(script.Settings).start(hud.gui, closeOthers))
-table.insert(panels, require(script.TestMenu).start(hud.gui, closeOthers))
+local gui = Instance.new("ScreenGui")
+gui.Name = "CodHud"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = false
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+require(script.Interface).build(gui)
+
 require(script.Sounds).start()
 require(script.ChatTag).start()
-require(script.Celebrate).start(hud.gui)
 require(script.NpcAnimator).start()
 require(script.Ambience).start()
-require(script.Dialogs).start(hud.gui)
-require(script.Theme).apply(hud.gui)
-require(script.GullControls).start(hud.gui, hud.toast)
-task.spawn(require(script.Tutorial).start, hud.gui)
-
-local function update()
-	local cash = player:GetAttribute("Cash")
-	local till = player:GetAttribute("Till")
-	local income = player:GetAttribute("Income")
-	local stage = player:GetAttribute("Stage")
-	hud.cash.Text = Economy.formatCash(if type(cash) == "number" then cash else 0)
-	hud.till.Text = "Till: " .. Economy.formatCash(if type(till) == "number" then till else 0)
-	hud.income.Text = "+" .. Economy.formatRate(if type(income) == "number" then income else 0) .. "/s"
-	hud.stage.Text = if type(stage) == "string" then stage else "Van"
-end
-
-for _, name in { "Cash", "Till", "Income", "Stage" } do
-	player:GetAttributeChangedSignal(name):Connect(update)
-end
-update()
-
--- Toasts --------------------------------------------------------------------
--- Rush bar ---------------------------------------------------------------------
-local function clock(seconds: number): string
-	seconds = math.max(0, math.floor(seconds))
-	return string.format("%d:%02d", seconds // 60, seconds % 60)
-end
-
-task.spawn(function()
-	while true do
-		local now = workspace:GetServerTimeNow()
-		local endsAt = workspace:GetAttribute("RushEndsAt")
-		local nextAt = workspace:GetAttribute("NextRushAt")
-		if type(endsAt) == "number" and now < endsAt then
-			hud.rushBar.Size = UDim2.new(0, 380, 0, 40)
-			hud.rushBar.BackgroundColor3 = Color3.fromRGB(240, 160, 20)
-			hud.rushBar.Text = "FRIDAY NIGHT RUSH! 2x CASH  " .. clock(endsAt - now)
-		elseif type(nextAt) == "number" then
-			hud.rushBar.Size = UDim2.new(0, 220, 0, 30)
-			hud.rushBar.BackgroundColor3 = Color3.fromRGB(60, 60, 90)
-			hud.rushBar.Text = "Next rush in " .. clock(nextAt - now)
-		end
-		task.wait(0.25)
-	end
-end)
-
-local COLOURS = {
-	rush = Color3.fromRGB(240, 150, 20),
-	buy = Color3.fromRGB(70, 205, 95),
-	cash = Color3.fromRGB(255, 200, 40),
-	info = Color3.fromRGB(60, 150, 230),
-	warn = Color3.fromRGB(225, 80, 70),
-}
-
-local remotes = ReplicatedStorage:WaitForChild("Remotes")
-local notify = remotes:WaitForChild("Notify") :: RemoteEvent
-
-notify.OnClientEvent:Connect(function(kind: unknown, text: unknown)
-	if type(kind) ~= "string" or type(text) ~= "string" then
-		return
-	end
-	hud.toast(text, COLOURS[kind] or COLOURS.info)
-	if kind == "cash" then
-		-- little bounce on the cash display
-		local s = hud.cash:FindFirstChildOfClass("UIScale")
-		if s then
-			s.Scale = 1.15
-			TweenService:Create(s, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-		end
-	end
-end)
 ]]></string>
         </Properties>
         <Item class="ModuleScript" referent="36">
@@ -7152,11 +7142,10 @@ return Ambience
 -- A bit of fun: confetti when you buy something, and a big banner when your
 -- chippy grows to a new stage. Pieces are reused so cheap phones stay smooth.
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Ui = require(script.Parent.Ui)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
 
 local Celebrate = {}
 
@@ -7169,8 +7158,9 @@ local COLOURS = {
 	Color3.fromRGB(240, 130, 200),
 }
 
-function Celebrate.start(gui: ScreenGui)
-	local player = Players.LocalPlayer
+export type Celebrate = { stage: (name: string) -> (), confetti: (count: number) -> () }
+
+function Celebrate.start(gui: Frame): Celebrate
 	local layer = Instance.new("Frame")
 	layer.Name = "Confetti"
 	layer.Size = UDim2.fromScale(1, 1)
@@ -7214,50 +7204,66 @@ function Celebrate.start(gui: ScreenGui)
 		end
 	end
 
-	-- stage banner
-	local banner = Ui.label(gui, "", 70, Color3.new(1, 1, 1))
-	banner.Name = "StageBanner"
-	banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	banner.Position = UDim2.fromScale(0.5, 0.4)
-	banner.Size = UDim2.new(0.8, 0, 0, 70)
-	banner.BackgroundColor3 = Color3.fromRGB(240, 150, 20)
-	banner.BackgroundTransparency = 0
-	banner.TextStrokeTransparency = 0.3
-	banner.Visible = false
-	banner.ZIndex = 9
-	Ui.corner(banner, 18)
-	Ui.pad(banner, 8)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(560, 70)
-	limit.Parent = banner
-	local scale = Instance.new("UIScale")
-	scale.Parent = banner
+	-- stage banner: a big gold ribbon with a star
+	local banner = Style.make("Frame", {
+		Name = "StageBanner",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.38),
+		Size = UDim2.fromOffset(560, 96),
+		BackgroundColor3 = Style.Colour.orange,
+		Visible = false,
+		ZIndex = 9,
+	}, gui)
+	Style.corner(banner, 24)
+	Style.gradient(banner, Color3.fromRGB(255, 214, 90), Color3.fromRGB(240, 130, 20))
+	Style.stroke(banner, Color3.fromRGB(255, 245, 200), 3, 0)
+	local limit = Style.make("UISizeConstraint", { MaxSize = Vector2.new(560, 96) }, banner)
+	limit.Name = "Limit"
+	local star = Style.icon(banner, "star", 56)
+	star.AnchorPoint = Vector2.new(0, 0.5)
+	star.Position = UDim2.new(0, 18, 0.5, 0)
+	star.ZIndex = 9
+	local label = Style.text(banner, {
+		name = "Text",
+		font = Style.Font.display,
+		colour = Style.Colour.white,
+		scaled = { min = 16, max = 34 },
+		box = UDim2.new(1, -100, 1, -20),
+	})
+	label.Position = UDim2.fromOffset(86, 10)
+	label.ZIndex = 9
+	Style.make("UIStroke", { Color = Color3.fromRGB(150, 70, 0), Thickness = 2, Transparency = 0.2 }, label)
+	-- never wider than the screen
+	banner.Size = UDim2.new(1, -32, 0, 96)
 
-	local lastStage = player:GetAttribute("Stage")
-	player:GetAttributeChangedSignal("Stage"):Connect(function()
-		local stage = player:GetAttribute("Stage")
-		local was = lastStage
-		lastStage = stage
-		-- only when growing (not on join or after a branch/reset)
-		if type(stage) ~= "string" or stage == "Van" or was == nil or was == stage then
-			return
-		end
-		banner.Text = "Your chippy is now a " .. string.upper(stage) .. "!"
+	local function stage(name: string)
+		label.Text = "Your chippy is now a " .. string.upper(name) .. "!"
 		banner.Visible = true
-		scale.Scale = 0.3
-		TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		Style.popIn(banner)
 		confetti(PIECES)
 		task.delay(3, function()
 			banner.Visible = false
 		end)
+	end
+
+	local lastStage = Ctx.attr("Stage")
+	Ctx.watch({ "Stage" }, function()
+		local now = Ctx.attr("Stage")
+		local was = lastStage
+		lastStage = now
+		-- only when growing (not on join or after a branch/reset)
+		if type(now) ~= "string" or now == "Van" or was == nil or was == now then
+			return
+		end
+		stage(now)
 	end)
 
-	local notify = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Notify") :: RemoteEvent
-	notify.OnClientEvent:Connect(function(kind: unknown)
+	Ctx.on("Notify", function(kind: unknown)
 		if kind == "buy" then
 			confetti(12)
 		end
 	end)
+	return { stage = stage, confetti = confetti }
 end
 
 return Celebrate
@@ -7298,199 +7304,231 @@ return ChatTag
         </Item>
         <Item class="ModuleScript" referent="39">
           <Properties>
+            <string name="Name">Ctx</string>
+            <string name="Source"><![CDATA[--!strict
+-- The one place the interface talks to the outside world: the player's
+-- attributes and the server's remotes. In the game this is just the local
+-- player and ReplicatedStorage.Remotes. The cloud layout test swaps in a
+-- fake player and fake answers, so every screen can be built and measured
+-- on a Roblox server without anyone joining.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Ctx = {}
+
+-- Anything with attributes: the local player, or a stand-in during tests.
+Ctx.player = (Players.LocalPlayer :: any) :: Instance
+Ctx.userId = if Players.LocalPlayer then Players.LocalPlayer.UserId else 0
+Ctx.live = RunService:IsClient() -- false inside the layout test
+Ctx.touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+
+-- Test hooks: handlers registered with Ctx.on, and canned replies for invoke.
+Ctx.handlers = {} :: { [string]: { (...any) -> () } }
+Ctx.replies = {} :: { [string]: (...any) -> any }
+Ctx.sent = {} :: { { any } }
+
+local function remote(name: string): Instance?
+	local folder = ReplicatedStorage:WaitForChild("Remotes", if Ctx.live then 30 else 1)
+	return folder and folder:WaitForChild(name, if Ctx.live then 30 else 1)
+end
+
+function Ctx.attr(name: string): any
+	return Ctx.player:GetAttribute(name)
+end
+
+function Ctx.number(name: string): number
+	local v = Ctx.player:GetAttribute(name)
+	return if type(v) == "number" then v else 0
+end
+
+function Ctx.watch(names: { string }, fn: () -> ())
+	for _, n in names do
+		Ctx.player:GetAttributeChangedSignal(n):Connect(fn)
+	end
+end
+
+-- Listen for a server -> client event.
+function Ctx.on(name: string, fn: (...any) -> ())
+	Ctx.handlers[name] = Ctx.handlers[name] or {}
+	table.insert(Ctx.handlers[name], fn)
+	if Ctx.live then
+		local r = remote(name)
+		if r and r:IsA("RemoteEvent") then
+			r.OnClientEvent:Connect(fn)
+		end
+	end
+end
+
+-- Pretend the server sent an event (tests only).
+function Ctx.fire(name: string, ...: any)
+	for _, fn in Ctx.handlers[name] or {} do
+		fn(...)
+	end
+end
+
+-- Tell the server something.
+function Ctx.send(name: string, ...: any)
+	if Ctx.live then
+		local r = remote(name)
+		if r and r:IsA("RemoteEvent") then
+			r:FireServer(...)
+		end
+	else
+		table.insert(Ctx.sent, { name, ... })
+	end
+end
+
+-- Ask the server something. Returns (ok, answer).
+function Ctx.invoke(name: string, ...: any): (boolean, any)
+	if not Ctx.live then
+		local reply = Ctx.replies[name]
+		return reply ~= nil, if reply then reply(...) else nil
+	end
+	local r = remote(name)
+	if not r or not r:IsA("RemoteFunction") then
+		return false, nil
+	end
+	local args = table.pack(...)
+	return pcall(function()
+		return (r :: RemoteFunction):InvokeServer(table.unpack(args, 1, args.n))
+	end)
+end
+
+return Ctx
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="40">
+          <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
--- The "are you sure?" box for opening a new branch, and the red banner shown
--- when this visit can't be saved. Big buttons for thumbs.
+-- The "are you sure?" box for opening a new branch, the daily reward, and
+-- the red banner shown when this visit can't be saved.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Modal = require(script.Parent.Modal)
 
 local Dialogs = {}
 
-local FONT = Enum.Font.FredokaOne
+local C = Style.Colour
 
-local function corner(parent: Instance, px: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, px)
-	c.Parent = parent
-end
+export type Dialogs = {
+	branch: Modal.Dialog,
+	daily: Modal.Dialog,
+	banner: Frame,
+}
 
-local function label(parent: Instance, text: string, size: UDim2, pos: UDim2, colour: Color3): TextLabel
-	local t = Instance.new("TextLabel")
-	t.Size = size
-	t.Position = pos
-	t.BackgroundTransparency = 1
-	t.Font = FONT
-	t.TextScaled = true
-	t.TextWrapped = true
-	t.TextColor3 = colour
-	t.Text = text
-	t.Parent = parent
-	return t
-end
-
-local function button(parent: Instance, text: string, colour: Color3, pos: UDim2): TextButton
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.new(0.44, 0, 0, 60)
-	b.AnchorPoint = Vector2.new(0, 1)
-	b.Position = pos
-	b.BackgroundColor3 = colour
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Font = FONT
-	b.TextScaled = true
-	b.Text = text
-	corner(b, 14)
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 10)
-	pad.PaddingBottom = UDim.new(0, 10)
-	pad.Parent = b
-	b.Parent = parent
-	return b
-end
-
-function Dialogs.start(gui: ScreenGui)
-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local prompt = remotes:WaitForChild("BranchPrompt") :: RemoteEvent
-	local openBranch = remotes:WaitForChild("OpenBranch") :: RemoteEvent
-	local saveStatus = remotes:WaitForChild("SaveStatus") :: RemoteEvent
-
+function Dialogs.start(root: Frame, toastArea: Frame): Dialogs
 	-- New branch confirmation -------------------------------------------------
-	local box = Instance.new("Frame")
-	box.Name = "BranchConfirm"
-	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	box.Position = UDim2.fromScale(0.5, 0.5)
-	box.Size = UDim2.new(0.8, 0, 0, 300)
-	box.BackgroundColor3 = Color3.fromRGB(255, 250, 235)
-	box.Visible = false
-	box.ZIndex = 10
-	box.Parent = gui
-	corner(box, 20)
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 4
-	stroke.Color = Color3.fromRGB(255, 200, 40)
-	stroke.Parent = box
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(480, 300)
-	limit.Parent = box
-	local pad = Instance.new("UIPadding")
-	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-		(pad :: any)[side] = UDim.new(0, 16)
-	end
-	pad.Parent = box
-
-	label(box, "Open a New Branch?", UDim2.new(1, 0, 0, 44), UDim2.new(), Color3.fromRGB(200, 120, 0))
-	local body = label(
-		box,
-		"",
-		UDim2.new(1, 0, 0, 120),
-		UDim2.new(0, 0, 0, 52),
-		Color3.fromRGB(50, 50, 60)
-	)
-	local yes = button(box, "Yes, open it!", Color3.fromRGB(70, 180, 90), UDim2.new(0, 0, 1, 0))
-	local no = button(box, "Not yet", Color3.fromRGB(110, 110, 130), UDim2.new(0.56, 0, 1, 0))
-
-	local function answer(ok: boolean)
-		box.Visible = false
-		openBranch:FireServer(ok)
-	end
-	yes.Activated:Connect(function()
-		answer(true)
-	end)
-	no.Activated:Connect(function()
-		answer(false)
-	end)
-	prompt.OnClientEvent:Connect(function(bonus: unknown)
+	local branch = Modal.dialog(root, "BranchConfirm", "home", C.goldDeep, {
+		{
+			text = "Not yet",
+			colour = C.slate,
+			onTap = function()
+				Ctx.send("OpenBranch", false)
+			end,
+		},
+		{
+			text = "Open it!",
+			colour = C.green,
+			onTap = function()
+				Ctx.send("OpenBranch", true)
+			end,
+		},
+	})
+	Ctx.on("BranchPrompt", function(bonus: unknown)
 		if type(bonus) ~= "number" then
 			return
 		end
-		body.Text = "You'll start again with a rusty van and £15, and lose your upgrades. "
-			.. "But you'll earn +"
-			.. math.floor(bonus)
-			.. "% on everything, for good."
-		box.Visible = true
+		branch.show(
+			"Open a New Branch?",
+			"You'll start again with a rusty van and £15, and lose your upgrades. "
+				.. "But you'll earn +"
+				.. math.floor(bonus)
+				.. "% on everything, for good."
+		)
 	end)
 
-	-- Daily reward ----------------------------------------------------------------
-	local dailyOffer = remotes:WaitForChild("DailyOffer") :: RemoteEvent
-	local claimDaily = remotes:WaitForChild("ClaimDaily") :: RemoteEvent
-	local daily = box:Clone()
-	daily.Name = "DailyReward"
-	for _, c in daily:GetChildren() do
-		if c:IsA("TextLabel") or c:IsA("TextButton") then
-			c:Destroy()
-		end
-	end
-	daily.Visible = false
-	daily.Parent = gui
-	label(daily, "Daily reward!", UDim2.new(1, 0, 0, 44), UDim2.new(), Color3.fromRGB(40, 150, 70))
-	local dailyBody =
-		label(daily, "", UDim2.new(1, 0, 0, 120), UDim2.new(0, 0, 0, 52), Color3.fromRGB(50, 50, 60))
-	local claim = button(daily, "Claim", Color3.fromRGB(70, 180, 90), UDim2.new(0.28, 0, 1, 0))
-	claim.Activated:Connect(function()
-		daily.Visible = false
-		claimDaily:FireServer()
-	end)
-	dailyOffer.OnClientEvent:Connect(function(streak: unknown, amount: unknown)
+	-- Daily reward ------------------------------------------------------------------
+	local daily = Modal.dialog(root, "DailyReward", "gift", C.green, {
+		{
+			text = "Claim",
+			colour = C.green,
+			onTap = function()
+				Ctx.send("ClaimDaily")
+			end,
+		},
+	})
+	Ctx.on("DailyOffer", function(streak: unknown, amount: unknown)
 		if type(streak) ~= "number" or type(amount) ~= "number" then
 			return
 		end
-		dailyBody.Text = "Day "
-			.. math.floor(streak)
-			.. " in a row: "
-			.. Economy.formatCash(amount)
-			.. "\nCome back tomorrow for a bigger one!"
-		daily.Visible = true
+		daily.show(
+			"Daily reward!",
+			"Day " .. math.floor(streak) .. " in a row: " .. Economy.formatCash(amount) .. "\nCome back tomorrow for a bigger one!"
+		)
 	end)
 
-	-- Save problem banner (stays until they leave) ------------------------------
-	local banner = Instance.new("TextLabel")
-	banner.Name = "SaveBanner"
-	banner.AnchorPoint = Vector2.new(0.5, 1)
-	banner.Position = UDim2.new(0.5, 0, 1, -12)
-	banner.Size = UDim2.new(0.5, 0, 0, 70) -- clear of the thumbstick and jump button
-	banner.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
-	banner.TextColor3 = Color3.new(1, 1, 1)
-	banner.Font = FONT
-	banner.TextScaled = true
-	banner.TextWrapped = true
-	banner.Visible = false
-	banner.Parent = gui
-	corner(banner, 12)
-	local bpad = Instance.new("UIPadding")
-	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-		(bpad :: any)[side] = UDim.new(0, 6)
-	end
-	bpad.Parent = banner
-	saveStatus.OnClientEvent:Connect(function(message: unknown)
+	-- Save problem banner (stays until they leave) -------------------------------
+	-- It sits at the top of the message column, above any toasts.
+	local banner = Style.make("Frame", {
+		Name = "SaveBanner",
+		BackgroundColor3 = C.red,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = -1,
+		Visible = false,
+		ZIndex = 16,
+	}, toastArea)
+	Style.corner(banner, 14)
+	Style.stroke(banner, Style.darken(C.red, 0.4), 2)
+	Style.pad(banner, 10, 14)
+	local text = Style.text(banner, {
+		name = "Message",
+		size = Style.Text.body,
+		font = Style.Font.bold,
+		colour = C.white,
+		autoY = true,
+	})
+	text.ZIndex = 16
+	Ctx.on("SaveStatus", function(message: unknown)
 		if type(message) == "string" then
-			banner.Text = "⚠ " .. message
+			text.Text = "⚠  " .. message
 			banner.Visible = true
 		end
 	end)
+
+	return { branch = branch, daily = daily, banner = banner }
 end
 
 return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="40">
+        <Item class="ModuleScript" referent="41">
           <Properties>
             <string name="Name">Goals</string>
             <string name="Source"><![CDATA[--!strict
--- Goals panel: a list of targets with progress bars. Rewards pay out by
--- themselves on the server the moment a goal is done.
+-- Goals panel: targets with progress bars. Rewards pay out by themselves on
+-- the server the moment a goal is done. Finished goals sink to the bottom.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
-local Ui = require(script.Parent.Ui)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Modal = require(script.Parent.Modal)
 
 local Goals = {}
 
-local GREEN = Color3.fromRGB(70, 180, 90)
-local TRACK = Color3.fromRGB(225, 220, 205)
+local C = Style.Colour
 
 local function short(n: number): string
 	if n >= 1e6 then
@@ -7501,85 +7539,120 @@ local function short(n: number): string
 	return tostring(math.floor(n))
 end
 
-function Goals.start(gui: ScreenGui, closeOthers: () -> ())
-	local getGoals = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GetGoals") :: RemoteFunction
-
-	local open = Ui.edgeButton(gui, "🎯 GOALS", Color3.fromRGB(70, 180, 90), 1)
-	open.Name = "GoalsButton"
-	local panel, list = Ui.panel(gui, "GoalsPanel", Vector2.new(480, 600))
-
-	local busy = false
-	local function row(g: { [string]: any }, order: number)
-		local frame = Instance.new("Frame")
-		frame.Size = UDim2.new(1, -8, 0, 64)
-		frame.BackgroundColor3 = if g.done then Color3.fromRGB(225, 250, 225) else Color3.new(1, 1, 1)
-		frame.LayoutOrder = order
-		frame.Parent = list
-		Ui.corner(frame)
-		Ui.pad(frame, 8)
-		local title = Ui.label(frame, (if g.done then "✅ " else "") .. tostring(g.text), 24, Ui.INK)
-		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.Size = UDim2.new(0.68, 0, 0, 24)
-		local reward = Ui.label(frame, if g.done then "Done!" else "+" .. Economy.formatCash(g.reward), 22, GREEN)
-		reward.TextXAlignment = Enum.TextXAlignment.Right
-		reward.Size = UDim2.new(0.3, 0, 0, 22)
-		reward.Position = UDim2.new(0.7, 0, 0, 1)
-		local track = Instance.new("Frame")
-		track.Size = UDim2.new(1, 0, 0, 16)
-		track.Position = UDim2.new(0, 0, 1, -16)
-		track.BackgroundColor3 = TRACK
-		track.Parent = frame
-		Ui.corner(track, 8)
-		local fill = Instance.new("Frame")
-		local share = math.clamp(g.progress / math.max(1, g.target), 0, 1)
-		fill.Size = UDim2.new(if g.done then 1 else share, 0, 1, 0)
-		fill.BackgroundColor3 = GREEN
-		fill.Parent = track
-		Ui.corner(fill, 8)
-		local count = Ui.label(track, short(g.progress) .. " / " .. short(g.target), 16, Color3.new(1, 1, 1))
-		count.Size = UDim2.fromScale(1, 1)
-		count.TextStrokeTransparency = 0.3
+local function row(parent: Instance, g: { [string]: any }, order: number)
+	local f = Style.card(parent, "Goal", order)
+	f.Size = UDim2.new(1, 0, 0, 0)
+	f.AutomaticSize = Enum.AutomaticSize.Y
+	if g.done then
+		f.BackgroundColor3 = Color3.fromRGB(234, 250, 238)
 	end
+	Style.pad(f, 12, 14)
+	Style.list(f, false, 8)
 
+	local top = Style.make("Frame", {
+		Name = "Top",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 1,
+	}, f)
+	local badge = Style.make("Frame", {
+		Name = "Badge",
+		Size = UDim2.fromOffset(36, 36),
+		BackgroundColor3 = if g.done then C.green else C.gold,
+	}, top)
+	Style.corner(badge, 18)
+	local ic = Style.icon(badge, if g.done then "check" else "target", 22)
+	ic.AnchorPoint = Vector2.new(0.5, 0.5)
+	ic.Position = UDim2.fromScale(0.5, 0.5)
+	local title = Style.text(top, {
+		name = "Title",
+		text = tostring(g.text),
+		size = Style.Text.body,
+		font = Style.Font.bold,
+		colour = C.ink,
+		wrap = true,
+		box = UDim2.new(1, -150, 0, 0),
+	})
+	title.AutomaticSize = Enum.AutomaticSize.Y
+	title.Position = UDim2.fromOffset(48, 6)
+	local reward = Style.text(top, {
+		name = "Reward",
+		text = if g.done then "Done!" else "+" .. Economy.formatCash(g.reward),
+		size = Style.Text.body,
+		font = Style.Font.display,
+		colour = C.green,
+		align = Enum.TextXAlignment.Right,
+		box = UDim2.fromOffset(96, 24),
+	})
+	reward.AnchorPoint = Vector2.new(1, 0)
+	reward.Position = UDim2.new(1, 0, 0, 6)
+	reward.TextScaled = true
+	Style.make("UITextSizeConstraint", { MaxTextSize = Style.Text.body, MinTextSize = 12 }, reward)
+
+	local barRow = Style.make("Frame", {
+		Name = "BarRow",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 20),
+		LayoutOrder = 2,
+	}, f)
+	local bar, set = Style.progress(barRow, C.green, 20, Color3.fromRGB(232, 226, 212))
+	set(if g.done then 1 else g.progress / math.max(1, g.target), Ctx.live)
+	local count = Style.text(bar, {
+		name = "Count",
+		text = short(g.progress) .. " / " .. short(g.target),
+		size = Style.Text.tiny,
+		font = Style.Font.heavy,
+		colour = C.ink,
+		align = Enum.TextXAlignment.Center,
+		box = UDim2.fromScale(1, 1),
+	})
+	count.ZIndex = 3
+end
+
+function Goals.start(root: Frame, menuButton: GuiButton)
+	local panel = Modal.create(root, {
+		name = "GoalsPanel",
+		title = "Goals",
+		icon = "target",
+		accent = C.green,
+		max = Vector2.new(620, 640),
+	})
+	local body = panel.body
+	local busy = false
 	local function fill()
 		if busy then
 			return
 		end
 		busy = true
-		for _, c in list:GetChildren() do
-			if c:IsA("GuiObject") then
-				c:Destroy()
-			end
-		end
-		local title = Ui.label(list, "Goals", 40, Color3.fromRGB(70, 180, 90))
-		title.LayoutOrder = 0
-		local note = Ui.label(list, "Rewards pay out by themselves when a goal is done.", 20, Ui.INK)
-		note.LayoutOrder = 1
-		local close = Ui.button(list, "Close", Color3.fromRGB(90, 90, 110))
-		close.LayoutOrder = 999
-		close.Activated:Connect(function()
-			panel.Visible = false
-		end)
-		local ok, items = pcall(function()
-			return getGoals:InvokeServer()
-		end)
+		Modal.clear(body)
+		Style.text(body, {
+			name = "Intro",
+			text = "Rewards pay out by themselves when a goal is done.",
+			size = Style.Text.body,
+			font = Style.Font.bold,
+			colour = C.muted,
+			align = Enum.TextXAlignment.Center,
+			autoY = true,
+			order = 0,
+		})
+		local ok, items = Ctx.invoke("GetGoals")
 		if ok and type(items) == "table" then
-			for i, g in items :: { any } do
+			local list = {}
+			for _, g in items :: { any } do
 				if type(g) == "table" and type(g.text) == "string" and type(g.progress) == "number" and type(g.target) == "number" then
-					row(g, 10 + i)
+					table.insert(list, g)
 				end
+			end
+			for i, g in list do
+				row(body, g, (if g.done then 1000 else 0) + i)
 			end
 		end
 		busy = false
 	end
-
-	open.Activated:Connect(function()
-		local show = not panel.Visible
-		closeOthers()
-		panel.Visible = show
-		if show then
-			task.spawn(fill)
-		end
+	panel.onOpen(fill)
+	menuButton.Activated:Connect(function()
+		panel.toggle()
 	end)
 	return panel
 end
@@ -7588,7 +7661,7 @@ return Goals
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="41">
+        <Item class="ModuleScript" referent="42">
           <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
@@ -7604,26 +7677,20 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Responsive = require(script.Parent.Responsive)
 
 local GullControls = {}
 
-local FONT = Enum.Font.FredokaOne
+export type Controls = { warn: () -> (), showShoo: (boolean) -> () }
 
-local function corner(parent: Instance, px: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, px)
-	c.Parent = parent
-end
-
-function GullControls.start(gui: ScreenGui, toast: (string, Color3) -> ())
-	local player = Players.LocalPlayer
-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local shoo = remotes:WaitForChild("Shoo") :: RemoteEvent
-	local warning = remotes:WaitForChild("GullWarning") :: RemoteEvent
-	local gullFolder = workspace:WaitForChild("Gulls")
+function GullControls.start(gui: Frame, toast: (string, Color3, string?) -> ()): Controls
+	local C = Style.Colour
+	local gullFolder = workspace:WaitForChild("Gulls", if Ctx.live then 30 else 1) or Instance.new("Folder")
 
 	local function myRoot(): BasePart?
-		local c = player.Character
+		local c = if Players.LocalPlayer then Players.LocalPlayer.Character else nil
 		return c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 	end
 
@@ -7654,84 +7721,129 @@ function GullControls.start(gui: ScreenGui, toast: (string, Color3) -> ())
 		if m then
 			local id = m:GetAttribute("GullId")
 			if type(id) == "number" then
-				shoo:FireServer(id)
+				Ctx.send("Shoo", id)
 			end
 		end
 	end
 
 	-- Big warning banner -------------------------------------------------------
-	local banner = Instance.new("TextLabel")
-	banner.Name = "GullWarning"
-	banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	banner.Position = UDim2.fromScale(0.5, 0.36)
-	banner.Size = UDim2.new(0.7, 0, 0, 80)
-	banner.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
-	banner.TextColor3 = Color3.new(1, 1, 1)
-	banner.Font = FONT
-	banner.TextScaled = true
-	banner.Text = "SEAGULLS INCOMING! Tap them to shoo!"
-	banner.Visible = false
-	banner.Parent = gui
-	corner(banner, 16)
-	local bl = Instance.new("UISizeConstraint")
-	bl.MaxSize = Vector2.new(560, 80)
-	bl.Parent = banner
-	local bp = Instance.new("UIPadding")
-	bp.PaddingTop = UDim.new(0, 10)
-	bp.PaddingBottom = UDim.new(0, 10)
-	bp.PaddingLeft = UDim.new(0, 12)
-	bp.PaddingRight = UDim.new(0, 12)
-	bp.Parent = banner
+	local banner = Style.make("Frame", {
+		Name = "GullWarning",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.36),
+		Size = UDim2.new(1, -32, 0, 84),
+		BackgroundColor3 = C.red,
+		Visible = false,
+		ZIndex = 10,
+	}, gui)
+	Style.corner(banner, 22)
+	Style.gradient(banner, Color3.fromRGB(255, 120, 100), Color3.fromRGB(205, 40, 40))
+	Style.stroke(banner, Color3.fromRGB(255, 220, 210), 3)
+	Style.make("UISizeConstraint", { MaxSize = Vector2.new(600, 84) }, banner)
+	local gullIcon = Style.icon(banner, "gull", 52)
+	gullIcon.AnchorPoint = Vector2.new(0, 0.5)
+	gullIcon.Position = UDim2.new(0, 16, 0.5, 0)
+	gullIcon.ZIndex = 10
+	local warnText = Style.text(banner, {
+		name = "Text",
+		text = "SEAGULLS INCOMING! Tap them to shoo!",
+		font = Style.Font.display,
+		colour = C.white,
+		scaled = { min = 14, max = 30 },
+		box = UDim2.new(1, -96, 1, -16),
+	})
+	warnText.Position = UDim2.fromOffset(80, 8)
+	warnText.ZIndex = 10
 
-	warning.OnClientEvent:Connect(function(ownerUserId: unknown, ownerName: unknown, plotPos: unknown)
-		if ownerUserId == player.UserId then
-			banner.Visible = true
-			task.delay(Config.Gulls.WarningSeconds + 1.5, function()
+	local warnToken = 0
+	local function warn()
+		warnToken += 1
+		local token = warnToken
+		banner.Visible = true
+		Style.popIn(banner)
+		-- a gentle pulse while it's up
+		task.spawn(function()
+			while token == warnToken and banner.Visible do
+				Style.bump(banner, 0.04)
+				task.wait(0.6)
+			end
+		end)
+		task.delay(Config.Gulls.WarningSeconds + 1.5, function()
+			if token == warnToken then
 				banner.Visible = false
-			end)
+			end
+		end)
+	end
+
+	Ctx.on("GullWarning", function(ownerUserId: unknown, ownerName: unknown, plotPos: unknown)
+		if ownerUserId == Ctx.userId then
+			warn()
 		elseif type(ownerName) == "string" and typeof(plotPos) == "Vector3" then
 			local root = myRoot()
 			if root and (root.Position - (plotPos :: Vector3)).Magnitude < 120 then
-				toast("Gulls are raiding " .. ownerName .. "'s chippy! Help shoo them!", Color3.fromRGB(220, 80, 60))
+				toast("Gulls are raiding " .. ownerName .. "'s chippy! Help shoo them!", C.red, "gull")
 			end
 		end
 	end)
 
 	-- SHOO! button: right side, above the jump button, only when gulls are close
-	local button = Instance.new("TextButton")
-	button.Name = "ShooButton"
-	button.AnchorPoint = Vector2.new(1, 1)
-	button.Position = UDim2.new(1, -24, 1, -190)
-	button.Size = UDim2.new(0, 130, 0, 130)
-	button.BackgroundColor3 = Color3.fromRGB(255, 210, 50)
-	button.TextColor3 = Color3.fromRGB(60, 40, 0)
-	button.Font = FONT
-	button.TextScaled = true
-	button.Text = "SHOO!"
-	button.Visible = false
-	button.Parent = gui
-	corner(button, 65)
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 4
-	stroke.Color = Color3.fromRGB(60, 40, 0)
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = button
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 30)
-	pad.PaddingBottom = UDim.new(0, 30)
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 12)
-	pad.Parent = button
+	local button = Style.make("TextButton", {
+		Name = "ShooButton",
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromOffset(120, 120),
+		BackgroundColor3 = C.gold,
+		AutoButtonColor = false,
+		Text = "",
+		Visible = false,
+		ZIndex = 10,
+	}, gui)
+	button:SetAttribute("HudBlock", true)
+	Style.corner(button, 60)
+	Style.gradient(button, Color3.fromRGB(255, 240, 150), Color3.fromRGB(245, 170, 20))
+	Style.stroke(button, Color3.fromRGB(120, 70, 0), 4)
+	local shooIcon = Style.icon(button, "gull", 46, Color3.fromRGB(90, 50, 0))
+	shooIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	shooIcon.Position = UDim2.fromScale(0.5, 0.36)
+	shooIcon.ZIndex = 10
+	local shooText = Style.text(button, {
+		name = "Label",
+		text = "SHOO!",
+		font = Style.Font.display,
+		colour = Color3.fromRGB(90, 50, 0),
+		size = 26,
+		align = Enum.TextXAlignment.Center,
+		box = UDim2.new(1, 0, 0, 30),
+	})
+	shooText.AnchorPoint = Vector2.new(0.5, 0)
+	shooText.Position = UDim2.fromScale(0.5, 0.58)
+	shooText.ZIndex = 10
+	Style.interact(button)
 	button.Activated:Connect(function()
 		shooModel(nearestGull())
 	end)
-
-	task.spawn(function()
-		while true do
-			button.Visible = nearestGull() ~= nil
-			task.wait(0.25)
-		end
+	Responsive.onChange(function(info)
+		-- above Roblox's jump button on touch screens; bottom-right otherwise
+		local lift = if Ctx.touch then (if info.layout == "short" then 150 else 200) else 24
+		button.Position = UDim2.new(1, -24, 1, -lift)
 	end)
+
+	local function showShoo(on: boolean)
+		if on and not button.Visible then
+			button.Visible = true
+			Style.popIn(button)
+		elseif not on then
+			button.Visible = false
+		end
+	end
+
+	if Ctx.live then
+		task.spawn(function()
+			while true do
+				showShoo(nearestGull() ~= nil)
+				task.wait(0.25)
+			end
+		end)
+	end
 
 	-- Tap or click straight on a gull -------------------------------------------
 	local params = RaycastParams.new()
@@ -7762,6 +7874,9 @@ function GullControls.start(gui: ScreenGui, toast: (string, Color3) -> ())
 	end)
 
 	-- Controller X / keyboard E: shoo the nearest -------------------------------
+	if not Ctx.live then
+		return { warn = warn, showShoo = showShoo }
+	end
 	ContextActionService:BindAction("ShooGull", function(_, state: Enum.UserInputState)
 		if state == Enum.UserInputState.Begin then
 			local m = nearestGull()
@@ -7772,180 +7887,256 @@ function GullControls.start(gui: ScreenGui, toast: (string, Color3) -> ())
 		end
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.KeyCode.ButtonX, Enum.KeyCode.E)
+	return { warn = warn, showShoo = showShoo }
 end
 
 return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="42">
+        <Item class="ModuleScript" referent="43">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
--- The on-screen display. Built in code so it is easy to tweak.
--- Phone first: everything sits top-centre, away from the thumbstick
--- (bottom-left) and jump button (bottom-right).
+-- The always-on display: money, stage progress, the rush timer, the menu
+-- buttons and pop-up messages. It only shows what the server says.
+--
+-- Layouts (see Responsive):
+--   wide   - money top-left, stage top-right, rush top-centre, menu down the left
+--   short  - landscape phones: money, then the menu as a row, all along the top,
+--            rush under the stage card; the bottom stays clear for thumbs
+--   narrow - portrait phones: money and stage share the top, rush below,
+--            menu down the left
 
-local TweenService = game:GetService("TweenService")
-local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Responsive = require(script.Parent.Responsive)
 
 local Hud = {}
 
 export type Hud = {
-	gui: ScreenGui,
-	cash: TextLabel,
-	till: TextLabel,
-	income: TextLabel,
-	stage: TextLabel,
-	rushBar: TextLabel,
-	toast: (text: string, colour: Color3) -> (),
+	root: Frame,
+	toast: (text: string, colour: Color3, icon: string?) -> (),
+	toastArea: Frame,
+	addMenu: (name: string, icon: string, label: string, colour: Color3, order: number) -> TextButton,
+	cashCard: Frame,
+	refresh: () -> (),
+	setRush: (now: number) -> (),
 }
 
-local FONT = Enum.Font.FredokaOne
+local C = Style.Colour
+local M = 16 -- screen margin
 
-local function corner(parent: Instance, px: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, px)
-	c.Parent = parent
+local function clock(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
-local function stroke(parent: Instance, thickness: number)
-	local s = Instance.new("UIStroke")
-	s.Thickness = thickness
-	s.Color = Color3.fromRGB(30, 40, 60)
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = parent
-end
-
-local function text(parent: Instance, name: string, size: UDim2, pos: UDim2, colour: Color3): TextLabel
-	local t = Instance.new("TextLabel")
-	t.Name = name
-	t.Size = size
-	t.Position = pos
-	t.BackgroundTransparency = 1
-	t.Font = FONT
-	t.TextScaled = true
-	t.TextColor3 = colour
-	t.TextStrokeTransparency = 0.3
-	t.TextStrokeColor3 = Color3.fromRGB(20, 30, 50)
-	t.Text = ""
-	t.Parent = parent
-	return t
-end
-
-function Hud.create(playerGui: PlayerGui): Hud
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "CodHud"
-	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-	-- Top panel
-	local panel = Instance.new("Frame")
-	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0)
-	panel.Position = UDim2.new(0.5, 0, 0, 6)
-	panel.Size = UDim2.new(0.5, 0, 0, 78)
-	panel.BackgroundColor3 = Color3.new(1, 1, 1)
-	panel.Parent = gui
-	corner(panel, 18)
-	stroke(panel, 3)
-	-- seaside blue, lighter at the top
-	local sky = Instance.new("UIGradient")
-	sky.Rotation = 90
-	sky.Color = ColorSequence.new(Color3.fromRGB(70, 185, 240), Color3.fromRGB(25, 105, 190))
-	sky.Parent = panel
-	-- a strip of bunting along the top edge
-	local flags = Instance.new("Frame")
-	flags.Name = "Bunting"
-	flags.BackgroundTransparency = 1
-	flags.Size = UDim2.new(1, -24, 0, 8)
-	flags.Position = UDim2.new(0, 12, 0, 0)
-	flags.Parent = panel
-	local flagLayout = Instance.new("UIListLayout")
-	flagLayout.FillDirection = Enum.FillDirection.Horizontal
-	flagLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	flagLayout.Padding = UDim.new(0, 6)
-	flagLayout.Parent = flags
-	local flagColours = {
-		Color3.fromRGB(240, 80, 80),
-		Color3.fromRGB(255, 220, 60),
-		Color3.fromRGB(255, 255, 255),
-		Color3.fromRGB(120, 220, 110),
-	}
-	for i = 1, 16 do
-		local f = Instance.new("Frame")
-		f.Size = UDim2.new(0, 10, 0, 8)
-		f.BackgroundColor3 = flagColours[(i % #flagColours) + 1]
-		f.BorderSizePixel = 0
-		f.LayoutOrder = i
-		f.Parent = flags
-		corner(f, 3)
+function Hud.create(root: Frame): Hud
+	------------------------------------------------------------------ money card
+	local cashCard = Style.glass(root, "CashCard")
+	cashCard:SetAttribute("HudBlock", true)
+	local coin = Style.icon(cashCard, "coin", 52)
+	coin.Name = "Coin"
+	coin.Position = UDim2.fromOffset(12, 12)
+	local cash = Style.text(cashCard, {
+		name = "Cash",
+		text = "£0",
+		font = Style.Font.display,
+		colour = C.gold,
+		scaled = { min = 18, max = 36 },
+		box = UDim2.new(1, -86, 0, 40),
+	})
+	cash.Position = UDim2.fromOffset(74, 8)
+	local cashStroke = Style.make("UIStroke", { Color = Style.darken(C.goldDeep, 0.5), Thickness = 1.5, Transparency = 0.3 }, cash)
+	cashStroke.Name = "TextStroke"
+	-- row under the money: income and till
+	local row = Style.make("Frame", {
+		Name = "Row",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(74, 50),
+		Size = UDim2.new(1, -84, 0, 26),
+	}, cashCard)
+	Style.list(row, true, 8, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	local function chip(name: string, icon: string, colour: Color3, order: number): TextLabel
+		local f = Style.make("Frame", {
+			Name = name,
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.65,
+			Size = UDim2.fromOffset(0, 26),
+			AutomaticSize = Enum.AutomaticSize.X,
+			LayoutOrder = order,
+		}, row)
+		Style.corner(f, 13)
+		Style.pad(f, 0, 10, 0, 6)
+		Style.list(f, true, 4, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+		local ic = Style.icon(f, icon, 16, colour)
+		ic.LayoutOrder = 1
+		local t = Style.text(f, {
+			name = "Value",
+			size = Style.Text.small,
+			font = Style.Font.heavy,
+			colour = colour,
+			box = UDim2.fromOffset(0, 26),
+			order = 2,
+		})
+		t.AutomaticSize = Enum.AutomaticSize.X
+		return t
 	end
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(250, 0)
-	limit.MaxSize = Vector2.new(420, math.huge)
-	limit.Parent = panel
+	local income = chip("Income", "bolt", C.mint, 1)
+	local till = chip("Till", "till", Color3.fromRGB(255, 236, 200), 2)
 
-	-- gold coin badge
-	local coin = text(panel, "Coin", UDim2.new(0, 34, 0, 34), UDim2.new(0, 10, 0, 12), Color3.fromRGB(190, 120, 0))
-	coin.BackgroundTransparency = 0
-	coin.BackgroundColor3 = Color3.fromRGB(255, 210, 60)
-	coin.TextStrokeTransparency = 1
-	coin.Text = "£"
-	corner(coin, 17)
-	stroke(coin, 2)
-	local cash = text(panel, "Cash", UDim2.new(0.62, -40, 0.58, 0), UDim2.new(0, 50, 0.08, 0), Color3.fromRGB(255, 225, 80))
-	cash.TextXAlignment = Enum.TextXAlignment.Left
-	local scale = Instance.new("UIScale")
-	scale.Parent = cash
+	------------------------------------------------------------------ stage card
+	local stageCard = Style.glass(root, "StageCard")
+	stageCard:SetAttribute("HudBlock", true)
+	stageCard.AnchorPoint = Vector2.new(1, 0)
+	local stageBadge = Style.make("Frame", {
+		Name = "Badge",
+		BackgroundColor3 = C.orange,
+		Size = UDim2.fromOffset(44, 44),
+		Position = UDim2.fromOffset(12, 12),
+	}, stageCard)
+	Style.corner(stageBadge, 12)
+	Style.gradient(stageBadge, Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200))
+	local stageIcon = Style.icon(stageBadge, "shop", 28)
+	stageIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	stageIcon.Position = UDim2.fromScale(0.5, 0.5)
+	local stageName = Style.text(stageCard, {
+		name = "Stage",
+		text = "VAN",
+		font = Style.Font.display,
+		colour = C.white,
+		size = 24,
+		box = UDim2.new(1, -78, 0, 28),
+	})
+	stageName.Position = UDim2.fromOffset(66, 8)
+	stageName.TextTruncate = Enum.TextTruncate.AtEnd
+	local stageNext = Style.text(stageCard, {
+		name = "Next",
+		text = "",
+		font = Style.Font.bold,
+		colour = Color3.fromRGB(200, 214, 236),
+		size = Style.Text.tiny,
+		box = UDim2.new(1, -78, 0, 18),
+	})
+	stageNext.Position = UDim2.fromOffset(66, 36)
+	stageNext.TextTruncate = Enum.TextTruncate.AtEnd
+	local barHolder = Style.make("Frame", {
+		Name = "BarHolder",
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 12, 1, -22),
+		Size = UDim2.new(1, -24, 0, 12),
+	}, stageCard)
+	local _, setStage = Style.progress(barHolder, C.gold, 12)
 
-	local income = text(panel, "Income", UDim2.new(0.34, 0, 0.36, 0), UDim2.new(0.62, 0, 0.1, 0), Color3.fromRGB(170, 255, 160))
-	income.TextXAlignment = Enum.TextXAlignment.Right
-	local stage = text(panel, "Stage", UDim2.new(0.34, 0, 0.3, 0), UDim2.new(0.62, 0, 0.52, 0), Color3.new(1, 1, 1))
-	stage.TextXAlignment = Enum.TextXAlignment.Right
-	local till = text(panel, "Till", UDim2.new(0.6, 0, 0.28, 0), UDim2.new(0.04, 0, 0.66, 0), Color3.fromRGB(255, 245, 215))
-	till.TextXAlignment = Enum.TextXAlignment.Left
+	------------------------------------------------------------------ rush pill
+	local rush = Style.make("Frame", {
+		Name = "RushPill",
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = C.navy,
+		BackgroundTransparency = 0.18,
+		Size = UDim2.fromOffset(230, 44),
+	}, root)
+	rush:SetAttribute("HudBlock", true)
+	Style.corner(rush, 22)
+	local rushStroke = Style.stroke(rush, C.white, 1.5, 0.82)
+	local rushGrad = Style.gradient(rush, Color3.new(1, 1, 1), Color3.fromRGB(170, 180, 200))
+	local rushInner = Style.make("Frame", { Name = "Inner", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, rush)
+	Style.list(rushInner, true, 8, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
+	local rushIcon = Style.icon(rushInner, "clock", 22, C.gold)
+	rushIcon.LayoutOrder = 1
+	local rushText = Style.text(rushInner, {
+		name = "RushText",
+		text = "Rush soon",
+		size = Style.Text.body,
+		font = Style.Font.heavy,
+		colour = C.white,
+		box = UDim2.fromOffset(0, 44),
+		order = 2,
+	})
+	rushText.AutomaticSize = Enum.AutomaticSize.X
 
-	-- Rush bar under the panel: "Rush in 12:34", or a gold banner during one
-	local rushBar = text(gui, "RushBar", UDim2.new(0, 260, 0, 34), UDim2.new(0.5, 0, 0, 90), Color3.new(1, 1, 1))
-	rushBar.AnchorPoint = Vector2.new(0.5, 0)
-	rushBar.BackgroundTransparency = 0.2
-	rushBar.BackgroundColor3 = Color3.fromRGB(60, 60, 90)
-	corner(rushBar, 12)
-	stroke(rushBar, 2)
-	local rpad = Instance.new("UIPadding")
-	rpad.PaddingTop = UDim.new(0, 4)
-	rpad.PaddingBottom = UDim.new(0, 4)
-	rpad.Parent = rushBar
+	------------------------------------------------------------------ menu
+	local menu = Style.make("Frame", {
+		Name = "Menu",
+		BackgroundTransparency = 1,
+		AutomaticSize = Enum.AutomaticSize.XY,
+		Size = UDim2.new(),
+	}, root)
+	menu:SetAttribute("HudBlock", true)
+	local menuLayout = Style.list(menu, false, 10, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Top)
+	local menuButtons: { TextButton } = {}
+	local tileSize = 76
 
-	-- Toast stack under the rush bar
-	local toasts = Instance.new("Frame")
-	toasts.Name = "Toasts"
-	toasts.AnchorPoint = Vector2.new(0.5, 0)
-	toasts.Position = UDim2.new(0.5, 0, 0, 132)
-	toasts.Size = UDim2.new(0.7, 0, 0, 160)
-	toasts.BackgroundTransparency = 1
-	toasts.Parent = gui
-	local tl = Instance.new("UISizeConstraint")
-	tl.MaxSize = Vector2.new(520, math.huge)
-	tl.Parent = toasts
-	local layout = Instance.new("UIListLayout")
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = toasts
+	local function styleTile(b: TextButton)
+		b.Size = UDim2.fromOffset(tileSize, tileSize)
+		local label = b:FindFirstChild("Label") :: TextLabel?
+		local icon = b:FindFirstChild("Icon") :: ImageLabel?
+		local compact = tileSize < 70
+		if label then
+			label.Visible = not compact
+		end
+		if icon then
+			icon.Size = UDim2.fromOffset(if compact then 30 else 34, if compact then 30 else 34)
+			icon.Position = UDim2.new(0.5, 0, if compact then 0.5 else 0.42, 0)
+		end
+	end
+
+	local function addMenu(name: string, icon: string, label: string, colour: Color3, order: number): TextButton
+		local b = Style.make("TextButton", {
+			Name = name,
+			BackgroundColor3 = colour,
+			AutoButtonColor = false,
+			Text = "",
+			LayoutOrder = order,
+		}, menu)
+		Style.corner(b, 18)
+		Style.gradient(b, Color3.new(1, 1, 1), Color3.fromRGB(205, 205, 205))
+		Style.stroke(b, Style.darken(colour, 0.4), 2, 0.1)
+		local ic = Style.icon(b, icon, 34)
+		ic.AnchorPoint = Vector2.new(0.5, 0.5)
+		local t = Style.text(b, {
+			name = "Label",
+			text = label,
+			size = Style.Text.tiny,
+			font = Style.Font.heavy,
+			colour = C.white,
+			align = Enum.TextXAlignment.Center,
+			box = UDim2.new(1, -4, 0, 18),
+		})
+		t.AnchorPoint = Vector2.new(0.5, 1)
+		t.Position = UDim2.new(0.5, 0, 1, -6)
+		t.TextScaled = true
+		Style.make("UITextSizeConstraint", { MaxTextSize = Style.Text.tiny, MinTextSize = 10 }, t)
+		Style.interact(b)
+		styleTile(b)
+		table.insert(menuButtons, b)
+		return b
+	end
+
+	------------------------------------------------------------------ toasts
+	local toasts = Style.make("Frame", {
+		Name = "Toasts",
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(440, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ZIndex = 15,
+	}, root)
+	Style.list(toasts, false, 8, Enum.HorizontalAlignment.Center)
 
 	local order = 0
-	local function toast(message: string, colour: Color3)
-		-- keep at most 3 on screen
-		local live: { TextLabel } = {}
+	local function toast(message: string, colour: Color3, icon: string?)
+		local live: { GuiObject } = {}
 		for _, c in toasts:GetChildren() do
-			if c:IsA("TextLabel") then
+			if c:IsA("GuiObject") and c.Name == "Toast" and c:GetAttribute("Gone") ~= true then
 				table.insert(live, c)
 			end
 		end
-		table.sort(live, function(a: TextLabel, b: TextLabel)
+		table.sort(live, function(a: GuiObject, b: GuiObject)
 			return a.LayoutOrder < b.LayoutOrder
 		end)
 		while #live >= 3 do
@@ -7955,36 +8146,215 @@ function Hud.create(playerGui: PlayerGui): Hud
 			end
 		end
 		order += 1
-		local t = text(toasts, "Toast", UDim2.new(1, 0, 0, 40), UDim2.new(), Color3.new(1, 1, 1))
-		t.LayoutOrder = order
-		t.BackgroundTransparency = 0.05
-		t.BackgroundColor3 = colour
-		t.Text = message
-		corner(t, 12)
-		stroke(t, 2)
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 10)
-		pad.PaddingRight = UDim.new(0, 10)
-		pad.PaddingTop = UDim.new(0, 4)
-		pad.PaddingBottom = UDim.new(0, 4)
-		pad.Parent = t
-		task.delay(2.6, function()
+		local t = Style.make("Frame", {
+			Name = "Toast",
+			BackgroundColor3 = C.navy,
+			BackgroundTransparency = 0.08,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = order,
+			ZIndex = 15,
+		}, toasts)
+		Style.corner(t, 14)
+		Style.stroke(t, colour, 2, 0.1)
+		Style.pad(t, 8, 14, 8, 10)
+		Style.list(t, true, 10, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+		local dot = Style.make("Frame", {
+			Name = "Dot",
+			Size = UDim2.fromOffset(30, 30),
+			BackgroundColor3 = colour,
+			LayoutOrder = 1,
+			ZIndex = 15,
+		}, t)
+		Style.corner(dot, 15)
+		local ic = Style.icon(dot, icon or "star", 18)
+		ic.AnchorPoint = Vector2.new(0.5, 0.5)
+		ic.Position = UDim2.fromScale(0.5, 0.5)
+		ic.ZIndex = 15
+		local label = Style.text(t, {
+			name = "Message",
+			text = message,
+			size = Style.Text.body,
+			font = Style.Font.bold,
+			colour = C.white,
+			wrap = true,
+			box = UDim2.new(1, -40, 0, 0),
+			order = 2,
+		})
+		label.AutomaticSize = Enum.AutomaticSize.Y
+		label.ZIndex = 15
+		Style.popIn(t)
+		task.delay(3.2, function()
 			if t.Parent then
-				TweenService:Create(t, TweenInfo.new(0.4), { BackgroundTransparency = 1, TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+				t:SetAttribute("Gone", true)
+				Style.tween(t, 0.3, { BackgroundTransparency = 1 })
+				Style.tween(label, 0.3, { TextTransparency = 1 })
+				Style.tween(dot, 0.3, { BackgroundTransparency = 1 })
+				Style.tween(ic, 0.3, { ImageTransparency = 1 })
+				task.delay(0.32, function()
+					t:Destroy()
+				end)
 			end
 		end)
-		Debris:AddItem(t, 3.1)
 	end
 
-	gui.Parent = playerGui
+	------------------------------------------------------------------ layout
+	Responsive.onChange(function(info)
+		local w = info.size.X
+		if info.layout == "short" then
+			cashCard.Size = UDim2.fromOffset(250, 84)
+			cashCard.Position = UDim2.fromOffset(M, M)
+			stageCard.Size = UDim2.fromOffset(240, 84)
+			stageCard.Position = UDim2.new(1, -M, 0, M)
+			rush.AnchorPoint = Vector2.new(1, 0)
+			rush.Position = UDim2.new(1, -M, 0, M + 84 + 8)
+			tileSize = 60
+			menuLayout.FillDirection = Enum.FillDirection.Horizontal
+			menu.Position = UDim2.fromOffset(M + 250 + 10, M)
+			toasts.Position = UDim2.new(0.5, 0, 0, M + 84 + 10)
+			toasts.Size = UDim2.fromOffset(math.min(440, w - 2 * (M + 250)), 0)
+		elseif info.layout == "narrow" then
+			local half = math.floor((w - M * 2 - 10) / 2)
+			cashCard.Size = UDim2.fromOffset(half, 84)
+			cashCard.Position = UDim2.fromOffset(M, M)
+			stageCard.Size = UDim2.fromOffset(half, 84)
+			stageCard.Position = UDim2.new(1, -M, 0, M)
+			rush.AnchorPoint = Vector2.new(0.5, 0)
+			rush.Position = UDim2.new(0.5, 0, 0, M + 84 + 10)
+			tileSize = 68
+			menuLayout.FillDirection = Enum.FillDirection.Vertical
+			menu.Position = UDim2.fromOffset(M, M + 84 + 10 + 44 + 16)
+			toasts.Position = UDim2.new(0.5, (68 + M) / 2, 0, M + 84 + 10 + 44 + 16)
+			toasts.Size = UDim2.fromOffset(w - 2 * M - 68 - 12, 0)
+		else
+			cashCard.Size = UDim2.fromOffset(290, 84)
+			cashCard.Position = UDim2.fromOffset(M, M)
+			stageCard.Size = UDim2.fromOffset(260, 84)
+			stageCard.Position = UDim2.new(1, -M, 0, M)
+			rush.AnchorPoint = Vector2.new(0.5, 0)
+			rush.Position = UDim2.new(0.5, 0, 0, M)
+			tileSize = 76
+			menuLayout.FillDirection = Enum.FillDirection.Vertical
+			menu.Position = UDim2.fromOffset(M, M + 84 + 24)
+			toasts.Position = UDim2.new(0.5, 0, 0, M + 44 + 12)
+			toasts.Size = UDim2.fromOffset(math.min(460, w - 2 * (M + 300)), 0)
+		end
+		menuLayout.Padding = UDim.new(0, if tileSize < 70 then 8 else 10)
+		for _, b in menuButtons do
+			styleTile(b)
+		end
+	end)
+
+	------------------------------------------------------------------ values
+	-- Money counts up smoothly rather than jumping.
+	local shownCash = 0
+	local cashGoal = 0
+	local counting = false
+	local function countCash()
+		if counting then
+			return
+		end
+		counting = true
+		task.spawn(function()
+			local from = shownCash
+			local start = os.clock()
+			local goal = cashGoal
+			while true do
+				local t = math.min(1, (os.clock() - start) / 0.35)
+				local eased = 1 - (1 - t) ^ 3
+				shownCash = from + (goal - from) * eased
+				cash.Text = Economy.formatCash(math.floor(shownCash + 0.5))
+				if t >= 1 then
+					if goal ~= cashGoal then
+						from, goal, start = shownCash, cashGoal, os.clock()
+					else
+						break
+					end
+				end
+				task.wait()
+			end
+			counting = false
+		end)
+	end
+
+	local STAGE_COLOURS = { Van = C.orange, Kiosk = C.blue, Shop = C.purple }
+	local lastCash: number? = nil
+	local function refresh()
+		local value = Ctx.number("Cash")
+		cashGoal = value
+		if lastCash == nil or not Ctx.live then
+			shownCash = value
+			cash.Text = Economy.formatCash(value)
+		elseif value ~= lastCash then
+			countCash()
+			if value > lastCash then
+				Style.bump(cashCard, 0.05)
+			end
+		end
+		lastCash = value
+		income.Text = "+" .. Economy.formatRate(Ctx.number("Income")) .. "/s"
+		till.Text = "Till " .. Economy.formatCash(Ctx.number("Till"))
+
+		local stage = Ctx.attr("Stage")
+		local stageText = if type(stage) == "string" then stage else "Van"
+		stageName.Text = string.upper(stageText)
+		stageBadge.BackgroundColor3 = STAGE_COLOURS[stageText] or C.orange
+		local owned, total = Ctx.number("StageOwned"), Ctx.number("StageTotal")
+		local nextStage = Ctx.attr("NextStage")
+		local branches = Ctx.number("Branches")
+		if type(nextStage) == "string" and nextStage ~= "" then
+			stageNext.Text = string.format("%d/%d upgrades · next: %s", owned, math.max(total, 1), nextStage)
+		elseif total > 0 then
+			stageNext.Text = string.format("%d/%d upgrades · top stage", owned, total)
+		else
+			stageNext.Text = ""
+		end
+		if branches > 0 then
+			stageName.Text ..= "  ·  BRANCH " .. (branches + 1)
+		end
+		setStage(if total > 0 then owned / total else 0, Ctx.live)
+	end
+	Ctx.watch({ "Cash", "Till", "Income", "Stage", "StageOwned", "StageTotal", "NextStage", "Branches" }, refresh)
+	refresh()
+
+	local rushOn: boolean? = nil
+	local function setRush(now: number)
+		local endsAt = workspace:GetAttribute("RushEndsAt")
+		local nextAt = workspace:GetAttribute("NextRushAt")
+		local active = type(endsAt) == "number" and now < endsAt
+		if active then
+			rushText.Text = "2× RUSH!  " .. clock((endsAt :: number) - now)
+		elseif type(nextAt) == "number" then
+			rushText.Text = "Rush in " .. clock(nextAt - now)
+		else
+			rushText.Text = "Rush soon"
+		end
+		if active ~= rushOn then
+			rushOn = active
+			rush.BackgroundColor3 = if active then C.orange else C.navy
+			rush.BackgroundTransparency = if active then 0 else 0.18
+			rushStroke.Color = if active then C.gold else C.white
+			rushStroke.Transparency = if active then 0 else 0.82
+			rushStroke.Thickness = if active then 2.5 else 1.5
+			rushGrad.Color = if active
+				then ColorSequence.new(Color3.fromRGB(255, 240, 160), Color3.fromRGB(255, 170, 60))
+				else ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 180, 200))
+			rushIcon.Image = Style.iconId(if active then "flame" else "clock")
+			rushIcon.ImageColor3 = if active then C.white else C.gold
+			if active then
+				Style.popIn(rush)
+			end
+		end
+	end
+
 	return {
-		gui = gui,
-		cash = cash,
-		till = till,
-		income = income,
-		stage = stage,
-		rushBar = rushBar,
+		root = root,
 		toast = toast,
+		toastArea = toasts,
+		addMenu = addMenu,
+		cashCard = cashCard,
+		refresh = refresh,
+		setRush = setRush,
 	}
 end
 
@@ -7992,7 +8362,395 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="43">
+        <Item class="ModuleScript" referent="44">
+          <Properties>
+            <string name="Name">Interface</string>
+            <string name="Source"><![CDATA[--!strict
+-- Builds the whole interface inside a container: the game's ScreenGui, or a
+-- fixed-size frame in the cloud layout test. Returns handles so the test can
+-- open each screen and measure it.
+
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Responsive = require(script.Parent.Responsive)
+local Hud = require(script.Parent.Hud)
+local Modal = require(script.Parent.Modal)
+
+local Interface = {}
+
+local C = Style.Colour
+
+local TOAST_STYLE: { [string]: { colour: Color3, icon: string } } = {
+	rush = { colour = C.orange, icon = "flame" },
+	buy = { colour = C.green, icon = "check" },
+	cash = { colour = C.gold, icon = "coin" },
+	info = { colour = C.blue, icon = "star" },
+	warn = { colour = C.red, icon = "gull" },
+}
+
+export type Handles = {
+	root: Frame,
+	hud: Hud.Hud,
+	panels: { [string]: Modal.Panel },
+	dialogs: any,
+	celebrate: any,
+	gulls: any,
+}
+
+function Interface.build(container: GuiBase2d): Handles
+	local root = Responsive.attach(container)
+	local hud = Hud.create(root)
+
+	local shopButton = hud.addMenu("ShopButton", "cart", "SHOP", C.orange, 1)
+	local goalsButton = hud.addMenu("GoalsButton", "target", "GOALS", C.green, 2)
+	local statsButton = hud.addMenu("StatsButton", "chart", "STATS", C.blue, 3)
+	local settingsButton = hud.addMenu("SettingsButton", "gear", "SETTINGS", C.slate, 4)
+	local testButton = hud.addMenu("TestButton", "flask", "TEST", C.purple, 5)
+
+	local panels = {
+		shop = require(script.Parent.Shop).start(root, shopButton),
+		goals = require(script.Parent.Goals).start(root, goalsButton),
+		stats = require(script.Parent.Stats).start(root, statsButton),
+		settings = require(script.Parent.Settings).start(root, settingsButton),
+		test = require(script.Parent.TestMenu).start(root, testButton),
+	}
+	local celebrate = require(script.Parent.Celebrate).start(root)
+	local dialogs = require(script.Parent.Dialogs).start(root, hud.toastArea)
+	local gulls = require(script.Parent.GullControls).start(root, hud.toast)
+	task.spawn(require(script.Parent.Tutorial).start, root)
+
+	Ctx.on("Notify", function(kind: unknown, text: unknown)
+		if type(kind) ~= "string" or type(text) ~= "string" then
+			return
+		end
+		local s = TOAST_STYLE[kind] or TOAST_STYLE.info
+		hud.toast(text, s.colour, s.icon)
+	end)
+
+	if Ctx.live then
+		task.spawn(function()
+			while true do
+				hud.setRush(workspace:GetServerTimeNow())
+				task.wait(0.25)
+			end
+		end)
+	end
+
+	return { root = root, hud = hud, panels = panels, dialogs = dialogs, celebrate = celebrate, gulls = gulls }
+end
+
+return Interface
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="45">
+          <Properties>
+            <string name="Name">Modal</string>
+            <string name="Source"><![CDATA[--!strict
+-- Pop-up panels (shop, goals, stats, settings, test menu) and small dialogs
+-- (daily reward, new branch). One panel is open at a time.
+--
+-- A panel: a dimmed backdrop (tap it to close), a coloured header with an
+-- icon, title and round close button, and a scrolling cream body. It sizes
+-- itself from the screen: as large as it can be up to its maximum, always
+-- leaving a margin, so it fits a landscape phone and a 4K monitor alike.
+
+local Style = require(script.Parent.Style)
+local Responsive = require(script.Parent.Responsive)
+
+local Modal = {}
+
+export type Panel = {
+	frame: Frame,
+	body: ScrollingFrame,
+	open: () -> (),
+	close: () -> (),
+	toggle: () -> (),
+	isOpen: () -> boolean,
+	onOpen: ((() -> ()) -> ()),
+	setTitle: (string) -> (),
+}
+
+export type Opts = {
+	name: string,
+	title: string,
+	icon: string,
+	accent: Color3,
+	max: Vector2, -- largest size in design units
+	scroll: boolean?, -- default true
+}
+
+local current: Panel? = nil
+local HEADER = 64
+
+function Modal.closeAll()
+	if current then
+		current.close()
+	end
+end
+
+function Modal.isAnyOpen(): boolean
+	return current ~= nil
+end
+
+function Modal.create(root: GuiObject, o: Opts): Panel
+	local backdrop = Style.make("TextButton", {
+		Name = o.name .. "Backdrop",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		Visible = false,
+		ZIndex = 20,
+	}, root)
+
+	local frame = Style.make("Frame", {
+		Name = o.name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		BackgroundColor3 = Style.Colour.cream,
+		Visible = false,
+		ZIndex = 21,
+	}, root)
+	Style.corner(frame, Style.Radius.xl)
+	Style.stroke(frame, Style.Colour.white, 3, 0.2)
+	local limit = Style.make("UISizeConstraint", { MaxSize = o.max }, frame)
+
+	-- header
+	local header = Style.make("Frame", {
+		Name = "Header",
+		Size = UDim2.new(1, 0, 0, HEADER),
+		BackgroundColor3 = o.accent,
+		ZIndex = 21,
+	}, frame)
+	Style.corner(header, Style.Radius.xl)
+	Style.gradient(header, Style.lighten(o.accent, 0.18), Style.darken(o.accent, 0.08))
+	-- square off the header's bottom corners
+	Style.make("Frame", {
+		Name = "Square",
+		Size = UDim2.new(1, 0, 0, Style.Radius.xl),
+		Position = UDim2.new(0, 0, 1, -Style.Radius.xl),
+		BackgroundColor3 = Style.darken(o.accent, 0.08),
+		BorderSizePixel = 0,
+		ZIndex = 21,
+	}, header)
+	local badge = Style.make("Frame", {
+		Name = "Badge",
+		Size = UDim2.fromOffset(44, 44),
+		Position = UDim2.new(0, 14, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = Style.Colour.white,
+		BackgroundTransparency = 0.78,
+		ZIndex = 22,
+	}, header)
+	Style.corner(badge, 22)
+	local ic = Style.icon(badge, o.icon, 28)
+	ic.AnchorPoint = Vector2.new(0.5, 0.5)
+	ic.Position = UDim2.fromScale(0.5, 0.5)
+	ic.ZIndex = 22
+	local title = Style.text(header, {
+		name = "Title",
+		text = o.title,
+		size = Style.Text.title,
+		font = Style.Font.display,
+		colour = Style.Colour.white,
+		box = UDim2.new(1, -140, 1, 0),
+	})
+	title.Position = UDim2.fromOffset(70, 0)
+	title.ZIndex = 22
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	local closeButton = Style.iconButton(header, "close", Style.darken(o.accent, 0.25), 48)
+	closeButton.Name = "Close"
+	closeButton.AnchorPoint = Vector2.new(1, 0.5)
+	closeButton.Position = UDim2.new(1, -10, 0.5, 0)
+	closeButton.ZIndex = 23
+	for _, d in closeButton:GetDescendants() do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 23
+		end
+	end
+
+	-- body
+	local body = Style.make("ScrollingFrame", {
+		Name = "Body",
+		Position = UDim2.fromOffset(0, HEADER),
+		Size = UDim2.new(1, 0, 1, -HEADER),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = Style.Colour.slate,
+		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+		ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+		ZIndex = 21,
+	}, frame)
+	Style.pad(body, 14, 16, 16, 16)
+	Style.list(body, false, 10, Enum.HorizontalAlignment.Center)
+	if o.scroll == false then
+		body.ScrollingEnabled = false
+	end
+
+	-- Fit the screen: fill it minus margins, up to the panel's maximum.
+	Responsive.onChange(function(info)
+		local margin = if info.layout == "wide" then 40 else 12
+		frame.Size = UDim2.new(1, -margin * 2, 1, -margin * 2)
+		limit.MaxSize = o.max
+	end)
+
+	local openHandlers: { () -> () } = {}
+	local panel: Panel
+	local isOpen = false
+	local closing = 0
+
+	local function close()
+		if not isOpen then
+			return
+		end
+		isOpen = false
+		if current == panel then
+			current = nil
+		end
+		closing += 1
+		local token = closing
+		Style.tween(backdrop, 0.15, { BackgroundTransparency = 1 })
+		Style.tween(Style.scaleOf(frame), TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.9 })
+		task.delay(0.14, function()
+			if token == closing and not isOpen then
+				frame.Visible = false
+				backdrop.Visible = false
+			end
+		end)
+	end
+
+	local function open()
+		if isOpen then
+			return
+		end
+		if current then
+			current.close()
+		end
+		isOpen = true
+		current = panel
+		closing += 1
+		backdrop.Visible = true
+		frame.Visible = true
+		backdrop.BackgroundTransparency = 1
+		Style.tween(backdrop, 0.18, { BackgroundTransparency = 0.45 })
+		Style.popIn(frame)
+		body.CanvasPosition = Vector2.zero
+		for _, fn in openHandlers do
+			task.spawn(fn)
+		end
+	end
+
+	closeButton.Activated:Connect(close)
+	backdrop.Activated:Connect(close)
+
+	panel = {
+		frame = frame,
+		body = body,
+		open = open,
+		close = close,
+		toggle = function()
+			if isOpen then
+				close()
+			else
+				open()
+			end
+		end,
+		isOpen = function()
+			return isOpen
+		end,
+		onOpen = function(fn: () -> ())
+			table.insert(openHandlers, fn)
+		end,
+		setTitle = function(text: string)
+			title.Text = text
+		end,
+	}
+	return panel
+end
+
+-- Clears a panel body except its layout and padding.
+function Modal.clear(body: Instance)
+	for _, c in body:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+end
+
+-- A small centred message with one or two buttons (daily reward, branch).
+export type Dialog = {
+	frame: Frame,
+	show: (title: string, body: string) -> (),
+	hide: () -> (),
+}
+
+function Modal.dialog(
+	root: GuiObject,
+	name: string,
+	icon: string,
+	accent: Color3,
+	buttons: { { text: string, colour: Color3, onTap: () -> () } }
+): Dialog
+	local panel = Modal.create(root, {
+		name = name,
+		title = "",
+		icon = icon,
+		accent = accent,
+		max = Vector2.new(500, 330),
+		scroll = true,
+	})
+	local message = Style.text(panel.body, {
+		name = "Message",
+		text = "",
+		size = Style.Text.label,
+		font = Style.Font.bold,
+		colour = Style.Colour.ink,
+		align = Enum.TextXAlignment.Center,
+		autoY = true,
+		order = 1,
+	})
+	local row = Style.make("Frame", {
+		Name = "Buttons",
+		Size = UDim2.new(1, 0, 0, Style.TAP),
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+	}, panel.body)
+	Style.list(row, true, 12, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
+	local share = 1 / #buttons
+	for i, spec in buttons do
+		local b = Style.button(row, {
+			text = spec.text,
+			colour = spec.colour,
+			size = UDim2.new(share, -(12 * (#buttons - 1)) / #buttons, 1, 0),
+			order = i,
+		})
+		b.Activated:Connect(function()
+			panel.close()
+			spec.onTap()
+		end)
+	end
+	return {
+		frame = panel.frame,
+		show = function(titleText: string, bodyText: string)
+			panel.setTitle(titleText)
+			message.Text = bodyText
+			panel.open()
+		end,
+		hide = panel.close,
+	}
+end
+
+return Modal
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="46">
           <Properties>
             <string name="Name">NpcAnimator</string>
             <string name="Source"><![CDATA[--!strict
@@ -8177,62 +8935,192 @@ return NpcAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="44">
+        <Item class="ModuleScript" referent="47">
+          <Properties>
+            <string name="Name">Responsive</string>
+            <string name="Source"><![CDATA[--!strict
+-- The one and only interface scaler.
+--
+-- Every screen is designed on a 1280 x 720 "design canvas". A single root
+-- frame fills the safe area of the screen and carries one UIScale, so the
+-- whole interface grows or shrinks together:
+--   scale = min(width / 1280, height / 720), kept between 0.8 and 1.5.
+-- The floor keeps buttons thumb-sized on phones (a 56-unit button never
+-- drops below 44 points), and the ceiling stops huge monitors getting
+-- giant buttons. The root is sized at 1/scale, so it always fills the
+-- screen exactly in design units.
+--
+-- Screens also get a layout class so they can rearrange, not just shrink:
+--   "short"  - landscape phones (little height): one row along the top
+--   "narrow" - portrait phones (little width): stacked, full-width panels
+--   "wide"   - everything else
+-- Modules call Responsive.onChange to lay themselves out again.
+
+local Responsive = {}
+
+Responsive.DESIGN = Vector2.new(1280, 720)
+Responsive.MIN_SCALE = 0.8
+Responsive.MAX_SCALE = 1.5
+Responsive.SHORT_BELOW = 560 -- design-unit height
+Responsive.NARROW_BELOW = 760 -- design-unit width
+
+export type Info = {
+	scale: number,
+	size: Vector2, -- usable area in design units
+	layout: "wide" | "short" | "narrow",
+}
+
+local listeners: { (Info) -> () } = {}
+local current: Info = { scale = 1, size = Responsive.DESIGN, layout = "wide" }
+local rootFrame: Frame? = nil
+
+function Responsive.compute(screen: Vector2): Info
+	local raw = math.min(screen.X / Responsive.DESIGN.X, screen.Y / Responsive.DESIGN.Y)
+	local scale = math.clamp(raw, Responsive.MIN_SCALE, Responsive.MAX_SCALE)
+	local size = Vector2.new(screen.X / scale, screen.Y / scale)
+	local layout: "wide" | "short" | "narrow" = "wide"
+	if size.X < Responsive.NARROW_BELOW then
+		layout = "narrow"
+	elseif size.Y < Responsive.SHORT_BELOW then
+		layout = "short"
+	end
+	return { scale = scale, size = size, layout = layout }
+end
+
+-- Builds the root inside `container` (a ScreenGui, or a fixed-size frame in
+-- the layout test) and keeps it scaled. Returns the root frame.
+function Responsive.attach(container: GuiBase2d): Frame
+	local root = Instance.new("Frame")
+	root.Name = "Root"
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	root.Position = UDim2.fromScale(0.5, 0.5)
+	root.BackgroundTransparency = 1
+	root.Parent = container
+	local uiScale = Instance.new("UIScale")
+	uiScale.Parent = root
+	rootFrame = root
+
+	local function update()
+		local screen = container.AbsoluteSize
+		if screen.X < 2 or screen.Y < 2 then
+			return
+		end
+		local info = Responsive.compute(screen)
+		uiScale.Scale = info.scale
+		root.Size = UDim2.fromScale(1 / info.scale, 1 / info.scale)
+		local changed = info.layout ~= current.layout or info.size ~= current.size
+		current = info
+		if changed then
+			for _, fn in listeners do
+				task.spawn(fn, info)
+			end
+		end
+	end
+	container:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	update()
+	return root
+end
+
+function Responsive.info(): Info
+	return current
+end
+
+function Responsive.root(): Frame?
+	return rootFrame
+end
+
+-- Runs fn now and every time the screen size or layout class changes.
+function Responsive.onChange(fn: (Info) -> ())
+	table.insert(listeners, fn)
+	fn(current)
+end
+
+-- Forget listeners (layout test rebuilds the interface per screen size).
+function Responsive.reset()
+	table.clear(listeners)
+	current = { scale = 1, size = Responsive.DESIGN, layout = "wide" }
+	rootFrame = nil
+end
+
+return Responsive
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="48">
           <Properties>
             <string name="Name">Settings</string>
             <string name="Source"><![CDATA[--!strict
--- Settings panel: music and sound on/off. Saved on the server with your game.
+-- Settings: music and sound on/off. Saved on the server with your game.
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Ui = require(script.Parent.Ui)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Modal = require(script.Parent.Modal)
 
 local Settings = {}
 
-local ON = Color3.fromRGB(70, 180, 90)
-local OFF = Color3.fromRGB(150, 150, 160)
+local C = Style.Colour
 
-function Settings.start(gui: ScreenGui, closeOthers: () -> ())
-	local player = Players.LocalPlayer
-	local setSetting = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SetSetting") :: RemoteEvent
+function Settings.start(root: Frame, menuButton: GuiButton)
+	local panel = Modal.create(root, {
+		name = "SettingsPanel",
+		title = "Settings",
+		icon = "gear",
+		accent = C.slate,
+		max = Vector2.new(520, 360),
+	})
+	local body = panel.body
 
-	local open = Ui.edgeButton(gui, "⚙️ SETTINGS", Color3.fromRGB(60, 150, 220), 2)
-	open.Name = "SettingsButton"
-	local panel, list = Ui.panel(gui, "SettingsPanel", Vector2.new(400, 330))
-	panel.Size = UDim2.new(0.8, 0, 0.6, 0)
-	local title = Ui.label(list, "Settings", 40, Color3.fromRGB(60, 150, 220))
-	title.LayoutOrder = 0
-
-	local function toggle(name: string, label: string, order: number)
-		local b = Ui.button(list, "", OFF)
-		b.LayoutOrder = order
-		local function show()
-			local on = player:GetAttribute("Setting_" .. name) ~= false
-			b.Text = label .. ": " .. (if on then "ON" else "OFF")
-			b.BackgroundColor3 = if on then ON else OFF
-		end
-		b.Activated:Connect(function()
-			local on = player:GetAttribute("Setting_" .. name) ~= false
-			setSetting:FireServer(name, not on)
+	local function toggle(name: string, label: string, hint: string, icon: string, order: number)
+		local f = Style.card(body, "Setting_" .. name, order)
+		f.Size = UDim2.new(1, 0, 0, 76)
+		local badge = Style.make("Frame", {
+			Name = "Badge",
+			Size = UDim2.fromOffset(44, 44),
+			Position = UDim2.new(0, 14, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
+			BackgroundColor3 = C.blue,
+		}, f)
+		Style.corner(badge, 12)
+		local ic = Style.icon(badge, icon, 26)
+		ic.AnchorPoint = Vector2.new(0.5, 0.5)
+		ic.Position = UDim2.fromScale(0.5, 0.5)
+		local t = Style.text(f, {
+			name = "Label",
+			text = label,
+			size = Style.Text.label,
+			font = Style.Font.heavy,
+			box = UDim2.new(1, -170, 0, 24),
+		})
+		t.Position = UDim2.fromOffset(70, 12)
+		local h = Style.text(f, {
+			name = "Hint",
+			text = hint,
+			size = Style.Text.small,
+			font = Style.Font.medium,
+			colour = C.muted,
+			box = UDim2.new(1, -170, 0, 20),
+		})
+		h.Position = UDim2.fromOffset(70, 38)
+		h.TextTruncate = Enum.TextTruncate.AtEnd
+		local key = "Setting_" .. name
+		local sw, set = Style.switch(f, function()
+			local on = Ctx.attr(key) ~= false
+			Ctx.send("SetSetting", name, not on)
 			-- show it straight away; the server's answer follows
-			player:SetAttribute("Setting_" .. name, not on)
+			Ctx.player:SetAttribute(key, not on)
 		end)
-		player:GetAttributeChangedSignal("Setting_" .. name):Connect(show)
+		sw.AnchorPoint = Vector2.new(1, 0.5)
+		sw.Position = UDim2.new(1, -14, 0.5, 0)
+		local function show()
+			set(Ctx.attr(key) ~= false)
+		end
+		Ctx.watch({ key }, show)
 		show()
 	end
-	toggle("music", "Music", 1)
-	toggle("sound", "Sound effects", 2)
-
-	local close = Ui.button(list, "Close", Color3.fromRGB(90, 90, 110))
-	close.LayoutOrder = 3
-	close.Activated:Connect(function()
-		panel.Visible = false
-	end)
-	open.Activated:Connect(function()
-		local show = not panel.Visible
-		closeOthers()
-		panel.Visible = show
+	toggle("music", "Music", "The seaside tune", "music", 1)
+	toggle("sound", "Sound effects", "Tills, gulls and cheers", "sound", 2)
+	menuButton.Activated:Connect(function()
+		panel.toggle()
 	end)
 	return panel
 end
@@ -8241,19 +9129,23 @@ return Settings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="45">
+        <Item class="ModuleScript" referent="49">
           <Properties>
             <string name="Name">Shop</string>
             <string name="Source"><![CDATA[--!strict
--- The shop screen. Only opens when you tap SHOP: no pop-ups, no pressure.
--- Prices come live from Roblox. Items with ID 0 say "Coming soon".
+-- The shop. Only opens when you tap SHOP: no pop-ups, no pressure.
+-- Prices and icons come live from Roblox. Items with ID 0 say "Coming soon".
 -- Cash packs show the exact amount you'd get before you buy.
+-- Cards sit in a grid: two across on big screens, one on phones.
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
-local Ui = require(script.Parent.Ui)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Modal = require(script.Parent.Modal)
+local Responsive = require(script.Parent.Responsive)
 
 local Shop = {}
 
@@ -8268,14 +9160,29 @@ type Item = {
 }
 
 type Info = { price: number?, icon: number? }
-local infos: { [string]: Info } = {} -- "pass:123" -> live price and icon
+local infos: { [string]: Info } = {}
+
+local C = Style.Colour
+local ACCENT = { pass = C.orange, rush = C.red, cash = C.green }
+local FALLBACK_ICON = {
+	DoubleCash = "bolt",
+	AutoCollect = "till",
+	GoldenChippy = "crown",
+	Bodyguard = "shield",
+	ServerRush = "flame",
+}
+local SECTIONS = {
+	{ kinds = { pass = true }, title = "Game passes", note = "Yours for good, on every visit." },
+	{ kinds = { rush = true }, title = "Boosts", note = "Everyone in the server gets it. Nice!" },
+	{ kinds = { cash = true }, title = "Cash packs", note = "Grows with your chippy." },
+}
 
 -- Live price and icon from Roblox (cached; nil fields if Roblox didn't answer).
 local function liveInfo(item: Item): Info
 	if item.id == 0 then
 		return {}
 	end
-	local cacheKey = (if item.kind == "pass" then "pass:" else "product:") .. item.id
+	local cacheKey = item.kind .. ":" .. item.id
 	if infos[cacheKey] then
 		return infos[cacheKey]
 	end
@@ -8296,168 +9203,232 @@ local function liveInfo(item: Item): Info
 	return result
 end
 
-local COLOURS = {
-	pass = Color3.fromRGB(240, 170, 30),
-	rush = Color3.fromRGB(240, 120, 40),
-	cash = Color3.fromRGB(70, 180, 90),
-}
+local CARD_H = 196
 
-function Shop.start(gui: ScreenGui, closeOthers: () -> ())
-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local getShop = remotes:WaitForChild("GetShop") :: RemoteFunction
-	local buy = remotes:WaitForChild("Buy") :: RemoteEvent
+local function card(parent: Instance, item: Item, order: number)
+	local accent = ACCENT[item.kind] or C.orange
+	local f = Style.card(parent, "Item_" .. item.key, order)
+	Style.pad(f, 12)
 
-	local open = Ui.edgeButton(gui, "🛒 SHOP", Color3.fromRGB(240, 150, 20), 0)
-	open.Name = "ShopButton"
-	local panel, list = Ui.panel(gui, "ShopPanel", Vector2.new(520, 620))
+	local art = Style.make("Frame", {
+		Name = "Art",
+		Size = UDim2.fromOffset(76, 76),
+		BackgroundColor3 = accent,
+	}, f)
+	Style.corner(art, 16)
+	Style.gradient(art, Style.lighten(accent, 0.25), accent)
+	local glyph = Style.icon(art, if item.kind == "cash" then "coin" else FALLBACK_ICON[item.key] or "star", 46)
+	glyph.AnchorPoint = Vector2.new(0.5, 0.5)
+	glyph.Position = UDim2.fromScale(0.5, 0.5)
+	local photo = Style.make("ImageLabel", {
+		Name = "Photo",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Image = "",
+		Visible = false,
+	}, art)
+	Style.corner(photo, 16)
 
-	local busy = false
-	local function card(item: Item, order: number)
-		local frame = Instance.new("Frame")
-		frame.Size = UDim2.new(1, -8, 0, 0)
-		frame.AutomaticSize = Enum.AutomaticSize.Y
-		frame.BackgroundColor3 = Color3.new(1, 1, 1)
-		frame.LayoutOrder = order
-		frame.Parent = list
-		Ui.corner(frame)
-		local outline = Instance.new("UIStroke")
-		outline.Thickness = 2
-		outline.Color = Color3.fromRGB(220, 210, 190)
-		outline.Parent = frame
-		Ui.pad(frame, 10)
-		local layout = Instance.new("UIListLayout")
-		layout.Padding = UDim.new(0, 6)
-		layout.SortOrder = Enum.SortOrder.LayoutOrder
-		layout.Parent = frame
+	local name = Style.text(f, {
+		name = "Name",
+		text = item.name,
+		size = Style.Text.label,
+		font = Style.Font.display,
+		colour = Style.darken(accent, 0.15),
+		box = UDim2.new(1, -88, 0, 26),
+	})
+	name.Position = UDim2.fromOffset(88, 0)
+	name.TextTruncate = Enum.TextTruncate.AtEnd
+	local desc = Style.text(f, {
+		name = "Description",
+		text = item.description,
+		size = Style.Text.small,
+		font = Style.Font.medium,
+		colour = C.muted,
+		wrap = true,
+		valign = Enum.TextYAlignment.Top,
+		box = UDim2.new(1, -88, 0, 70),
+	})
+	desc.Position = UDim2.fromOffset(88, 28)
+	desc.TextTruncate = Enum.TextTruncate.AtEnd
 
-		-- header: icon on the left, name beside it
-		local header = Instance.new("Frame")
-		header.Size = UDim2.new(1, 0, 0, 64)
-		header.BackgroundTransparency = 1
-		header.LayoutOrder = 1
-		header.Parent = frame
-		local icon = Instance.new("ImageLabel")
-		icon.Size = UDim2.new(0, 64, 0, 64)
-		icon.BackgroundColor3 = COLOURS[item.kind] or COLOURS.pass
-		icon.Image = ""
-		icon.Parent = header
-		Ui.corner(icon, 32)
-		local name = Ui.label(header, item.name, 34, COLOURS[item.kind] or COLOURS.pass)
-		name.Size = UDim2.new(1, -76, 0, 34)
-		name.Position = UDim2.new(0, 76, 0.5, 0)
-		name.AnchorPoint = Vector2.new(0, 0.5)
-		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.TextStrokeTransparency = 0.6
-		task.spawn(function()
-			local info = liveInfo(item)
-			if info.icon and icon.Parent then
-				icon.Image = "rbxassetid://" .. info.icon
-				icon.BackgroundColor3 = Color3.new(1, 1, 1)
-			end
-		end)
-		local desc = Ui.label(frame, item.description, 0, Ui.INK)
-		desc.TextScaled = false
-		desc.TextSize = 18
-		desc.TextWrapped = true
-		desc.AutomaticSize = Enum.AutomaticSize.Y
-		desc.TextXAlignment = Enum.TextXAlignment.Left
-		desc.LayoutOrder = 2
-		if item.kind == "cash" then
-			local get = Ui.label(
-				frame,
-				if item.amount then "You get exactly " .. Economy.formatCash(item.amount) else "Amount shows once your save loads",
-				26,
-				Color3.fromRGB(40, 150, 60)
-			)
-			get.TextXAlignment = Enum.TextXAlignment.Left
-			get.LayoutOrder = 3
-		end
+	local b = Style.button(f, {
+		name = "Buy",
+		text = "...",
+		colour = accent,
+		size = UDim2.new(1, 0, 0, Style.TAP),
+		textSize = Style.Text.body,
+	})
+	b.AnchorPoint = Vector2.new(0, 1)
+	b.Position = UDim2.fromScale(0, 1)
 
-		local b = Ui.button(frame, "...", COLOURS[item.kind] or COLOURS.pass)
-		b.LayoutOrder = 4
-		if item.id == 0 then
-			b.Text = "Coming soon"
-			b.BackgroundColor3 = Color3.fromRGB(150, 150, 160)
-			b.AutoButtonColor = false
-			return
-		end
-		if item.owned then
-			b.Text = "Owned - thank you!"
-			b.BackgroundColor3 = Color3.fromRGB(70, 180, 90)
-			b.AutoButtonColor = false
-			return
-		end
-		if item.kind == "cash" and not item.amount then
-			b.Text = "Not available right now"
-			b.BackgroundColor3 = Color3.fromRGB(150, 150, 160)
-			b.AutoButtonColor = false
-			return
-		end
-		task.spawn(function()
-			local info = liveInfo(item)
-			if b.Parent then
-				b.Text = if info.price then "Buy for R$ " .. info.price else "Buy"
-			end
-		end)
-		b.Activated:Connect(function()
-			buy:FireServer(item.key)
-		end)
+	if item.kind == "cash" then
+		local get = Style.text(f, {
+			name = "Amount",
+			text = if item.amount then "You get " .. Economy.formatCash(item.amount) else "Amount shows once your save loads",
+			size = Style.Text.small,
+			font = Style.Font.heavy,
+			colour = C.green,
+			box = UDim2.new(1, -88, 0, 20),
+		})
+		get.AnchorPoint = Vector2.new(0, 1)
+		get.Position = UDim2.new(0, 88, 1, -Style.TAP - 8)
+		desc.Size = UDim2.new(1, -88, 0, 46)
 	end
 
+	task.spawn(function()
+		local info = liveInfo(item)
+		if info.icon and photo.Parent then
+			photo.Image = "rbxassetid://" .. info.icon
+			photo.Visible = true
+			glyph.Visible = false
+		end
+	end)
+
+	if item.id == 0 then
+		Style.setButton(b, "Coming soon", C.grey)
+		b.Active = false
+		return
+	end
+	if item.owned then
+		Style.setButton(b, "Owned · thank you!", C.green)
+		b.Active = false
+		return
+	end
+	if item.kind == "cash" and not item.amount then
+		Style.setButton(b, "Not available right now", C.grey)
+		b.Active = false
+		return
+	end
+	task.spawn(function()
+		local info = liveInfo(item)
+		if b.Parent then
+			Style.setButton(b, if info.price then "R$ " .. info.price else "Buy")
+		end
+	end)
+	b.Activated:Connect(function()
+		Ctx.send("Buy", item.key)
+	end)
+end
+
+function Shop.start(root: Frame, menuButton: GuiButton)
+	local panel = Modal.create(root, {
+		name = "ShopPanel",
+		title = "Chippy Shop",
+		icon = "cart",
+		accent = C.orange,
+		max = Vector2.new(820, 640),
+	})
+	local body = panel.body
+	local grids: { UIGridLayout } = {}
+
+	local function columns(): number
+		local width = body.AbsoluteSize.X / Responsive.info().scale
+		return if width >= 640 then 2 else 1
+	end
+	local function sizeGrids()
+		local cols = columns()
+		for _, g in grids do
+			g.CellSize = UDim2.new(1 / cols, if cols == 2 then -6 else 0, 0, CARD_H)
+		end
+	end
+	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeGrids)
+
+	local busy = false
 	local function fill()
 		if busy then
 			return
 		end
 		busy = true
-		for _, c in list:GetChildren() do
-			if c:IsA("GuiObject") then
-				c:Destroy()
-			end
-		end
-		local title = Ui.label(list, "Chippy Shop", 40, Color3.fromRGB(240, 150, 20))
-		title.LayoutOrder = 0
-		local note = Ui.label(list, "Everything here is optional. You can do it all for free!", 22, Ui.INK)
-		note.LayoutOrder = 1
-		local close = Ui.button(list, "Close", Color3.fromRGB(90, 90, 110))
-		close.LayoutOrder = 999
-		close.Activated:Connect(function()
-			panel.Visible = false
-		end)
-
-		local ok, items = pcall(function()
-			return getShop:InvokeServer()
-		end)
+		Modal.clear(body)
+		table.clear(grids)
+		local intro = Style.text(body, {
+			name = "Intro",
+			text = "Everything here is optional. You can do it all for free!",
+			size = Style.Text.body,
+			font = Style.Font.bold,
+			colour = C.muted,
+			align = Enum.TextXAlignment.Center,
+			autoY = true,
+			order = 0,
+		})
+		intro.Name = "Intro"
+		local ok, items = Ctx.invoke("GetShop")
 		if not ok or type(items) ~= "table" or #items == 0 then
-			local err = Ui.label(list, "The shop's having a cuppa. Try again in a moment.", 30, Color3.fromRGB(200, 70, 60))
-			err.LayoutOrder = 2
+			Style.text(body, {
+				name = "Error",
+				text = "The shop's having a cuppa. Try again in a moment.",
+				size = Style.Text.label,
+				colour = C.red,
+				align = Enum.TextXAlignment.Center,
+				autoY = true,
+				order = 1,
+			})
 			busy = false
 			return
 		end
-		for i, raw in items :: { any } do
-			if type(raw) == "table" and type(raw.key) == "string" and type(raw.id) == "number" then
-				card(raw :: Item, 10 + i)
+		for s, section in SECTIONS do
+			local mine = {}
+			for _, raw in items :: { any } do
+				if type(raw) == "table" and type(raw.key) == "string" and type(raw.id) == "number" and section.kinds[raw.kind] then
+					table.insert(mine, raw :: Item)
+				end
+			end
+			if #mine > 0 then
+				local head = Style.make("Frame", {
+					Name = "Section" .. s,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, 0, 0, 44),
+					LayoutOrder = s * 10,
+				}, body)
+				local t = Style.text(head, {
+					text = section.title,
+					size = Style.Text.title,
+					font = Style.Font.display,
+					colour = C.ink,
+					box = UDim2.new(1, 0, 0, 28),
+				})
+				t.Name = "Title"
+				local n = Style.text(head, {
+					text = section.note,
+					size = Style.Text.small,
+					font = Style.Font.medium,
+					colour = C.muted,
+					box = UDim2.new(1, 0, 0, 18),
+				})
+				n.Name = "Note"
+				n.Position = UDim2.fromOffset(0, 26)
+				local gridFrame = Style.make("Frame", {
+					Name = "Grid" .. s,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, 0, 0, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					LayoutOrder = s * 10 + 1,
+				}, body)
+				local grid = Style.make("UIGridLayout", {
+					CellPadding = UDim2.fromOffset(12, 12),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}, gridFrame)
+				table.insert(grids, grid)
+				for i, item in mine do
+					card(gridFrame, item, i)
+				end
 			end
 		end
+		sizeGrids()
 		busy = false
 	end
 
-	open.Activated:Connect(function()
-		local show = not panel.Visible
-		closeOthers()
-		panel.Visible = show
-		if show then
+	panel.onOpen(fill)
+	menuButton.Activated:Connect(function()
+		panel.toggle()
+	end)
+	-- refresh "Owned" straight after a pass purchase
+	Ctx.watch({ "DoubleCash", "AutoCollect", "GoldenChippy", "Bodyguard" }, function()
+		if panel.isOpen() then
 			task.spawn(fill)
 		end
 	end)
-	-- refresh "Owned" straight after a pass purchase
-	local player = game:GetService("Players").LocalPlayer
-	for _, attr in { "DoubleCash", "AutoCollect", "GoldenChippy", "Bodyguard" } do
-		player:GetAttributeChangedSignal(attr):Connect(function()
-			if panel.Visible then
-				task.spawn(fill)
-			end
-		end)
-	end
 	return panel
 end
 
@@ -8465,7 +9436,7 @@ return Shop
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="46">
+        <Item class="ModuleScript" referent="50">
           <Properties>
             <string name="Name">Sounds</string>
             <string name="Source"><![CDATA[--!strict
@@ -8552,56 +9523,570 @@ return Sounds
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="47">
+        <Item class="ModuleScript" referent="51">
+          <Properties>
+            <string name="Name">Stats</string>
+            <string name="Source"><![CDATA[--!strict
+-- Stats panel: your chippy's lifetime numbers, straight from your save.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Modal = require(script.Parent.Modal)
+local Responsive = require(script.Parent.Responsive)
+
+local Stats = {}
+
+local C = Style.Colour
+
+local function duration(seconds: number): string
+	local h = seconds // 3600
+	local m = (seconds % 3600) // 60
+	if h > 0 then
+		return string.format("%dh %dm", h, m)
+	end
+	return string.format("%dm", m)
+end
+
+local function tile(parent: Instance, icon: string, colour: Color3, value: string, label: string, order: number)
+	local f = Style.card(parent, "Stat", order)
+	local badge = Style.make("Frame", {
+		Name = "Badge",
+		Size = UDim2.fromOffset(44, 44),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = colour,
+	}, f)
+	Style.corner(badge, 12)
+	local ic = Style.icon(badge, icon, 26)
+	ic.AnchorPoint = Vector2.new(0.5, 0.5)
+	ic.Position = UDim2.fromScale(0.5, 0.5)
+	local v = Style.text(f, {
+		name = "Value",
+		text = value,
+		font = Style.Font.display,
+		colour = C.ink,
+		scaled = { min = 14, max = 24 },
+		box = UDim2.new(1, -72, 0, 28),
+	})
+	v.Position = UDim2.fromOffset(66, 10)
+	local l = Style.text(f, {
+		name = "Label",
+		text = label,
+		size = Style.Text.small,
+		font = Style.Font.medium,
+		colour = C.muted,
+		box = UDim2.new(1, -72, 0, 20),
+	})
+	l.Position = UDim2.fromOffset(66, 38)
+	l.TextTruncate = Enum.TextTruncate.AtEnd
+end
+
+function Stats.start(root: Frame, menuButton: GuiButton)
+	local panel = Modal.create(root, {
+		name = "StatsPanel",
+		title = "Your Chippy",
+		icon = "chart",
+		accent = C.blue,
+		max = Vector2.new(640, 520),
+	})
+	local body = panel.body
+	local grid: UIGridLayout? = nil
+
+	local function sizeGrid()
+		if grid then
+			local width = body.AbsoluteSize.X / Responsive.info().scale
+			local cols = if width >= 520 then 2 else 1
+			grid.CellSize = UDim2.new(1 / cols, if cols == 2 then -6 else 0, 0, 70)
+		end
+	end
+	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeGrid)
+
+	local function fill()
+		Modal.clear(body)
+		local ok, s = Ctx.invoke("GetStats")
+		if not ok or type(s) ~= "table" or s.totalEarned == nil then
+			Style.text(body, {
+				text = "Still counting the takings... try again in a moment.",
+				size = Style.Text.label,
+				colour = C.muted,
+				align = Enum.TextXAlignment.Center,
+				autoY = true,
+			})
+			return
+		end
+		local holder = Style.make("Frame", {
+			Name = "Grid",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+		}, body)
+		grid = Style.make("UIGridLayout", {
+			CellPadding = UDim2.fromOffset(12, 12),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, holder)
+		local function n(key: string): number
+			local v = s[key]
+			return if type(v) == "number" then v else 0
+		end
+		tile(holder, "coin", C.gold, Economy.formatCash(n("totalEarned")), "Earned all time", 1)
+		tile(holder, "home", C.purple, tostring(n("branches")) .. " (+" .. n("bonus") .. "%)", "Branches opened", 2)
+		tile(holder, "star", C.orange, tostring(n("upgradesBought")), "Upgrades bought", 3)
+		tile(holder, "gull", C.blue, tostring(n("gullsShooed")), "Gulls shooed", 4)
+		tile(holder, "crown", C.goldDeep, tostring(n("vipsServed")), "VIPs served", 5)
+		tile(holder, "clock", C.slate, duration(n("playSeconds")), "Time frying", 6)
+		tile(holder, "gift", C.green, tostring(n("streak")) .. " days", "Daily streak", 7)
+		sizeGrid()
+	end
+	panel.onOpen(fill)
+	menuButton.Activated:Connect(function()
+		panel.toggle()
+	end)
+	return panel
+end
+
+return Stats
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="52">
+          <Properties>
+            <string name="Name">Style</string>
+            <string name="Source"><![CDATA[--!strict
+-- The design kit: colours, fonts, sizes and the building blocks every screen
+-- is made from, so the whole interface looks like one game.
+--
+-- Look: deep-sea navy "glass" for the always-on HUD, warm cream panels for
+-- menus, gold for money. Rounded corners, soft top-lit gradients, a darker
+-- "lip" under buttons for depth, and quick springy animations.
+-- All sizes are design units (see Responsive): 56 is the smallest thing you
+-- can tap, which stays at least 44 points on any phone.
+
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Images = require(ReplicatedStorage.Shared.Images)
+
+local Style = {}
+
+local BUILDER = "rbxasset://fonts/families/BuilderSans.json"
+Style.Font = {
+	display = Font.fromEnum(Enum.Font.FredokaOne), -- money, titles
+	heavy = Font.new(BUILDER, Enum.FontWeight.ExtraBold),
+	bold = Font.new(BUILDER, Enum.FontWeight.Bold),
+	medium = Font.new(BUILDER, Enum.FontWeight.Medium),
+}
+
+Style.Colour = {
+	navy = Color3.fromRGB(16, 30, 56),
+	navyLight = Color3.fromRGB(34, 58, 98),
+	ink = Color3.fromRGB(28, 36, 54),
+	muted = Color3.fromRGB(104, 112, 130),
+	cream = Color3.fromRGB(250, 246, 236),
+	card = Color3.fromRGB(255, 255, 255),
+	line = Color3.fromRGB(228, 220, 204),
+	white = Color3.new(1, 1, 1),
+	gold = Color3.fromRGB(255, 200, 50),
+	goldDeep = Color3.fromRGB(214, 140, 10),
+	green = Color3.fromRGB(56, 186, 98),
+	mint = Color3.fromRGB(150, 245, 170),
+	red = Color3.fromRGB(226, 72, 66),
+	blue = Color3.fromRGB(52, 140, 230),
+	orange = Color3.fromRGB(246, 140, 30),
+	purple = Color3.fromRGB(128, 92, 220),
+	slate = Color3.fromRGB(92, 104, 132),
+	grey = Color3.fromRGB(160, 164, 176),
+}
+
+Style.Radius = { sm = 8, md = 12, lg = 18, xl = 24 }
+Style.Space = { xs = 4, sm = 8, md = 12, lg = 16, xl = 24 }
+Style.TAP = 56 -- smallest tappable size (design units)
+Style.Text = { tiny = 14, small = 16, body = 18, label = 20, title = 26, big = 34 }
+
+local QUICK = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local SPRING = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+-- Helpers ---------------------------------------------------------------------
+
+function Style.tween(obj: Instance, info: TweenInfo | number, props: { [string]: any }): Tween
+	local ti = if typeof(info) == "number" then TweenInfo.new(info, Enum.EasingStyle.Quad) else info
+	local t = TweenService:Create(obj, ti :: TweenInfo, props)
+	t:Play()
+	return t
+end
+
+function Style.lighten(c: Color3, amount: number): Color3
+	return c:Lerp(Color3.new(1, 1, 1), amount)
+end
+
+function Style.darken(c: Color3, amount: number): Color3
+	return c:Lerp(Color3.new(0, 0, 0), amount)
+end
+
+function Style.make(class: string, props: { [string]: any }, parent: Instance?): any
+	local obj = Instance.new(class)
+	for k, v in props do
+		(obj :: any)[k] = v
+	end
+	if parent then
+		obj.Parent = parent
+	end
+	return obj
+end
+
+function Style.corner(parent: Instance, radius: number?): UICorner
+	return Style.make("UICorner", { CornerRadius = UDim.new(0, radius or Style.Radius.md) }, parent)
+end
+
+function Style.stroke(parent: Instance, colour: Color3, thickness: number?, transparency: number?): UIStroke
+	return Style.make("UIStroke", {
+		Color = colour,
+		Thickness = thickness or 2,
+		Transparency = transparency or 0,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, parent)
+end
+
+function Style.pad(parent: Instance, top: number, right: number?, bottom: number?, left: number?): UIPadding
+	local r = right or top
+	return Style.make("UIPadding", {
+		PaddingTop = UDim.new(0, top),
+		PaddingRight = UDim.new(0, r),
+		PaddingBottom = UDim.new(0, bottom or top),
+		PaddingLeft = UDim.new(0, left or r),
+	}, parent)
+end
+
+function Style.gradient(parent: Instance, top: Color3, bottom: Color3, rotation: number?): UIGradient
+	return Style.make("UIGradient", {
+		Color = ColorSequence.new(top, bottom),
+		Rotation = rotation or 90,
+	}, parent)
+end
+
+function Style.list(parent: Instance, horizontal: boolean, gap: number, align: Enum.HorizontalAlignment?, valign: Enum.VerticalAlignment?): UIListLayout
+	return Style.make("UIListLayout", {
+		FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
+		Padding = UDim.new(0, gap),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = align or Enum.HorizontalAlignment.Left,
+		VerticalAlignment = valign or Enum.VerticalAlignment.Top,
+	}, parent)
+end
+
+-- Text ----------------------------------------------------------------------------
+
+export type TextOpts = {
+	text: string?,
+	size: number?,
+	font: Font?,
+	colour: Color3?,
+	align: Enum.TextXAlignment?,
+	valign: Enum.TextYAlignment?,
+	wrap: boolean?,
+	autoY: boolean?, -- grow downwards to fit (wrapped paragraphs)
+	scaled: { min: number, max: number }?, -- shrink to fit a fixed box
+	order: number?,
+	name: string?,
+	box: UDim2?,
+}
+
+function Style.text(parent: Instance, o: TextOpts): TextLabel
+	local t = Style.make("TextLabel", {
+		Name = o.name or "Text",
+		BackgroundTransparency = 1,
+		FontFace = o.font or Style.Font.bold,
+		Text = o.text or "",
+		TextColor3 = o.colour or Style.Colour.ink,
+		TextSize = o.size or Style.Text.body,
+		TextXAlignment = o.align or Enum.TextXAlignment.Left,
+		TextYAlignment = o.valign or Enum.TextYAlignment.Center,
+		TextWrapped = o.wrap == true or o.autoY == true,
+		LayoutOrder = o.order or 0,
+		Size = o.box or UDim2.new(1, 0, 0, math.ceil((o.size or Style.Text.body) * 1.3)),
+	}, parent)
+	if o.autoY then
+		t.AutomaticSize = Enum.AutomaticSize.Y
+		t.Size = o.box or UDim2.new(1, 0, 0, 0)
+	end
+	if o.scaled then
+		t.TextScaled = true
+		Style.make("UITextSizeConstraint", { MinTextSize = o.scaled.min, MaxTextSize = o.scaled.max }, t)
+	end
+	return t
+end
+
+-- Icons -----------------------------------------------------------------------------
+
+function Style.iconId(name: string): string
+	return Images.get(Images.ui, name)
+end
+
+function Style.icon(parent: Instance, name: string, size: number, colour: Color3?): ImageLabel
+	return Style.make("ImageLabel", {
+		Name = "Icon",
+		BackgroundTransparency = 1,
+		Image = Style.iconId(name),
+		ImageColor3 = colour or Style.Colour.white,
+		Size = UDim2.fromOffset(size, size),
+		ScaleType = Enum.ScaleType.Fit,
+	}, parent)
+end
+
+-- One UIScale per object, shared by hover, press, pop and bump (Roblox only
+-- honours one UIScale per object, so they must not each add their own).
+function Style.scaleOf(obj: GuiObject): UIScale
+	local s = obj:FindFirstChild("FxScale") :: UIScale?
+	if not s then
+		s = Style.make("UIScale", { Name = "FxScale" }, obj)
+	end
+	return s :: UIScale
+end
+
+-- Interaction feel ---------------------------------------------------------------
+-- Every tappable thing gets the same feel: lifts a touch on hover (mouse),
+-- squashes when pressed, springs back on release.
+
+function Style.interact(button: GuiButton, target: GuiObject?)
+	local s = Style.scaleOf(target or button)
+	local hovering = false
+	button.MouseEnter:Connect(function()
+		hovering = true
+		Style.tween(s, QUICK, { Scale = 1.04 })
+	end)
+	button.MouseLeave:Connect(function()
+		hovering = false
+		Style.tween(s, QUICK, { Scale = 1 })
+	end)
+	button.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1 then
+			Style.tween(s, QUICK, { Scale = 0.94 })
+		end
+	end)
+	button.InputEnded:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1 then
+			Style.tween(s, SPRING, { Scale = if hovering then 1.04 else 1 })
+		end
+	end)
+end
+
+-- Buttons -------------------------------------------------------------------------
+
+export type ButtonOpts = {
+	text: string?,
+	icon: string?,
+	colour: Color3?,
+	textColour: Color3?,
+	size: UDim2?,
+	textSize: number?,
+	order: number?,
+	name: string?,
+}
+
+-- A solid, top-lit button with a darker lip underneath. Returns the button;
+-- set its text with Style.setButton (it keeps icon and label in step).
+function Style.button(parent: Instance, o: ButtonOpts): TextButton
+	local colour = o.colour or Style.Colour.green
+	local b = Style.make("TextButton", {
+		Name = o.name or "Button",
+		Size = o.size or UDim2.new(1, 0, 0, Style.TAP),
+		BackgroundColor3 = colour,
+		AutoButtonColor = false,
+		Text = "",
+		LayoutOrder = o.order or 0,
+	}, parent)
+	Style.corner(b, Style.Radius.md)
+	Style.gradient(b, Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 215))
+	local lip = Style.stroke(b, Style.darken(colour, 0.35), 2, 0.1)
+	lip.Name = "Lip"
+	local content = Style.make("Frame", {
+		Name = "Content",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+	}, b)
+	Style.pad(content, 6, 12)
+	Style.list(content, true, 8, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
+	local textSize = o.textSize or Style.Text.label
+	if o.icon then
+		local ic = Style.icon(content, o.icon, math.floor(textSize * 1.25), o.textColour)
+		ic.LayoutOrder = 1
+	end
+	local label = Style.text(content, {
+		name = "Label",
+		text = o.text or "",
+		size = textSize,
+		font = Style.Font.heavy,
+		colour = o.textColour or Style.Colour.white,
+		align = Enum.TextXAlignment.Center,
+		order = 2,
+		box = UDim2.new(0, 0, 1, 0),
+	})
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	-- shrink (and cut with "...") rather than spill out of a narrow button
+	Style.make("UIFlexItem", { FlexMode = Enum.UIFlexMode.Shrink }, label)
+	Style.interact(b)
+	return b
+end
+
+function Style.setButton(b: TextButton, text: string?, colour: Color3?)
+	local label = b:FindFirstChild("Label", true) :: TextLabel?
+	if label and text then
+		label.Text = text
+	end
+	if colour then
+		b.BackgroundColor3 = colour
+		local lip = b:FindFirstChild("Lip") :: UIStroke?
+		if lip then
+			lip.Color = Style.darken(colour, 0.35)
+		end
+	end
+end
+
+-- Round icon-only button (close, info).
+function Style.iconButton(parent: Instance, icon: string, colour: Color3, size: number?): ImageButton
+	local s = size or Style.TAP
+	local b = Style.make("ImageButton", {
+		Name = "IconButton",
+		Size = UDim2.fromOffset(s, s),
+		BackgroundColor3 = colour,
+		AutoButtonColor = false,
+		Image = "",
+	}, parent)
+	Style.corner(b, math.floor(s / 2))
+	Style.stroke(b, Style.darken(colour, 0.35), 2, 0.1)
+	local ic = Style.icon(b, icon, math.floor(s * 0.42))
+	ic.AnchorPoint = Vector2.new(0.5, 0.5)
+	ic.Position = UDim2.fromScale(0.5, 0.5)
+	Style.interact(b)
+	return b
+end
+
+-- Surfaces -------------------------------------------------------------------------
+
+-- Dark translucent HUD card.
+function Style.glass(parent: Instance, name: string): Frame
+	local f = Style.make("Frame", {
+		Name = name,
+		BackgroundColor3 = Style.Colour.navy,
+		BackgroundTransparency = 0.18,
+	}, parent)
+	Style.corner(f, Style.Radius.lg)
+	Style.gradient(f, Color3.new(1, 1, 1), Color3.fromRGB(170, 180, 200))
+	Style.stroke(f, Style.Colour.white, 1.5, 0.82)
+	return f
+end
+
+-- White card for inside panels.
+function Style.card(parent: Instance, name: string?, order: number?): Frame
+	local f = Style.make("Frame", {
+		Name = name or "Card",
+		BackgroundColor3 = Style.Colour.card,
+		LayoutOrder = order or 0,
+	}, parent)
+	Style.corner(f, Style.Radius.md)
+	Style.stroke(f, Style.Colour.line, 1.5)
+	return f
+end
+
+-- Progress bar. Returns (track, set(fraction, animate?)).
+function Style.progress(parent: Instance, colour: Color3, height: number, track: Color3?): (Frame, (number, boolean?) -> ())
+	local bar = Style.make("Frame", {
+		Name = "Progress",
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundColor3 = track or Color3.fromRGB(0, 0, 0),
+		BackgroundTransparency = if track then 0 else 0.6,
+	}, parent)
+	Style.corner(bar, math.floor(height / 2))
+	local fill = Style.make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = colour,
+	}, bar)
+	Style.corner(fill, math.floor(height / 2))
+	Style.gradient(fill, Style.lighten(colour, 0.25), colour)
+	local function set(fraction: number, animate: boolean?)
+		local goal = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
+		if animate then
+			Style.tween(fill, TweenInfo.new(0.45, Enum.EasingStyle.Quart), { Size = goal })
+		else
+			fill.Size = goal
+		end
+	end
+	return bar, set
+end
+
+-- On/off switch. Returns (switch, set(on)).
+function Style.switch(parent: Instance, onTap: () -> ()): (TextButton, (boolean) -> ())
+	local w, h = 76, 40
+	local sw = Style.make("TextButton", {
+		Name = "Switch",
+		Size = UDim2.fromOffset(w, h),
+		BackgroundColor3 = Style.Colour.grey,
+		AutoButtonColor = false,
+		Text = "",
+	}, parent)
+	Style.corner(sw, h // 2)
+	local knob = Style.make("Frame", {
+		Name = "Knob",
+		Size = UDim2.fromOffset(h - 8, h - 8),
+		Position = UDim2.fromOffset(4, 4),
+		BackgroundColor3 = Style.Colour.white,
+	}, sw)
+	Style.corner(knob, (h - 8) // 2)
+	local function set(on: boolean)
+		Style.tween(sw, QUICK, { BackgroundColor3 = if on then Style.Colour.green else Style.Colour.grey })
+		Style.tween(knob, SPRING, { Position = UDim2.fromOffset(if on then w - h + 4 else 4, 4) })
+	end
+	sw.Activated:Connect(onTap)
+	Style.interact(sw)
+	return sw, set
+end
+
+-- Pops a GuiObject in: grows from 85% with a little spring.
+function Style.popIn(obj: GuiObject)
+	local sc = Style.scaleOf(obj)
+	sc.Scale = 0.85
+	Style.tween(sc, SPRING, { Scale = 1 })
+end
+
+-- A quick "boing" on something that just changed.
+function Style.bump(obj: GuiObject, amount: number?)
+	local sc = Style.scaleOf(obj)
+	sc.Scale = 1 + (amount or 0.12)
+	Style.tween(sc, SPRING, { Scale = 1 })
+end
+
+return Style
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="53">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
--- Owner-only test menu (the server re-checks every tap).
--- A "TEST" button sits on the left edge, under SHOP, GOALS and SETTINGS.
--- Buttons for features not built yet are left out.
+-- Owner-only test menu (the server re-checks every tap). Its menu button
+-- only appears for the owner; everyone else never sees it.
 
 local LogService = game:GetService("LogService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Modal = require(script.Parent.Modal)
+local Responsive = require(script.Parent.Responsive)
 
 local TestMenu = {}
 
-local FONT = Enum.Font.FredokaOne
+local C = Style.Colour
 
-local function corner(parent: Instance)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 14)
-	c.Parent = parent
-end
-
-local function button(parent: Instance, text: string, colour: Color3, order: number): TextButton
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.new(1, 0, 0, 56) -- big enough for a thumb
-	b.BackgroundColor3 = colour
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.TextScaled = true
-	b.Font = FONT
-	b.Text = text
-	b.LayoutOrder = order
-	b.AutoButtonColor = true
-	corner(b)
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 8)
-	pad.PaddingBottom = UDim.new(0, 8)
-	pad.Parent = b
-	b.Parent = parent
-	return b
-end
-
-function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
-	local player = Players.LocalPlayer
-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local action = remotes:WaitForChild("TestAction") :: RemoteEvent
-	local errorsEvent = remotes:WaitForChild("TestErrors") :: RemoteEvent
-
+function TestMenu.start(root: Frame, menuButton: GuiButton)
 	-- This device's own errors, so client problems show up too.
 	local localErrors: { string } = {}
 	LogService.MessageOut:Connect(function(message, messageType)
@@ -8618,141 +10103,112 @@ function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
 		end
 	end)
 
-	local open = button(gui, "🧪 TEST", Color3.fromRGB(120, 90, 200), 0)
-	open.Name = "TestButton"
-	-- left edge, above the thumbstick, so it never covers SHOO! or jump
-	open.Position = UDim2.new(0, 10, 0.2, 3 * 62)
-	open.Size = UDim2.new(0, 120, 0, 54)
-	open.Visible = false
-
-	local panel = Instance.new("Frame")
-	panel.Name = "TestPanel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.52)
-	panel.Size = UDim2.new(0.8, 0, 0.66, 0)
-	panel.BackgroundColor3 = Color3.fromRGB(255, 250, 235)
-	panel.Visible = false
-	panel.Parent = gui
-	corner(panel)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(460, 560)
-	limit.Parent = panel
-	local padding = Instance.new("UIPadding")
-	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-		(padding :: any)[side] = UDim.new(0, 12)
+	local panel = Modal.create(root, {
+		name = "TestPanel",
+		title = "Owner test menu",
+		icon = "flask",
+		accent = C.purple,
+		max = Vector2.new(680, 640),
+	})
+	local body = panel.body
+	local holder = Style.make("Frame", {
+		Name = "Grid",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 1,
+	}, body)
+	local grid = Style.make("UIGridLayout", {
+		CellPadding = UDim2.fromOffset(10, 10),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, holder)
+	local function sizeGrid()
+		local width = body.AbsoluteSize.X / Responsive.info().scale
+		local cols = if width >= 480 then 2 else 1
+		grid.CellSize = UDim2.new(1 / cols, if cols == 2 then -5 else 0, 0, Style.TAP)
 	end
-	padding.Parent = panel
+	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeGrid)
+	sizeGrid()
 
-	local list = Instance.new("ScrollingFrame")
-	list.Size = UDim2.fromScale(1, 1)
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.CanvasSize = UDim2.new()
-	list.ScrollBarThickness = 6
-	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 10)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
-
-	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, 0, 0, 40)
-	title.BackgroundTransparency = 1
-	title.Font = FONT
-	title.TextScaled = true
-	title.TextColor3 = Color3.fromRGB(120, 90, 200)
-	title.Text = "Owner test menu"
-	title.LayoutOrder = 0
-	title.Parent = list
-
-	local order = 1
-	for _, amount in Config.TestMenu.CashAmounts do
-		local b = button(list, "Give " .. Economy.formatCash(amount), Color3.fromRGB(70, 180, 90), order)
-		b.Activated:Connect(function()
-			action:FireServer("giveCash", amount)
-		end)
+	local order = 0
+	local function add(text: string, icon: string, colour: Color3): TextButton
 		order += 1
+		return Style.button(holder, { text = text, icon = icon, colour = colour, order = order, textSize = Style.Text.body })
 	end
-	local resetButton = button(list, "Reset my save", Color3.fromRGB(230, 140, 40), order)
-	order += 1
+
+	for _, amount in Config.TestMenu.CashAmounts do
+		add("Give " .. Economy.formatCash(amount), "coin", C.green).Activated:Connect(function()
+			Ctx.send("TestAction", "giveCash", amount)
+		end)
+	end
+	local resetButton = add("Reset my save", "close", C.orange)
 	local armed = false
 	resetButton.Activated:Connect(function()
 		if not armed then
 			-- first tap only asks; a second tap within 4 seconds does it
 			armed = true
-			resetButton.Text = "Tap again to wipe EVERYTHING"
+			Style.setButton(resetButton, "Tap again to wipe!", C.red)
 			task.delay(4, function()
 				armed = false
-				resetButton.Text = "Reset my save"
+				Style.setButton(resetButton, "Reset my save", C.orange)
 			end)
 			return
 		end
 		armed = false
-		resetButton.Text = "Reset my save"
-		action:FireServer("resetSave", "confirmed")
+		Style.setButton(resetButton, "Reset my save", C.orange)
+		Ctx.send("TestAction", "resetSave", "confirmed")
 	end)
-	local raidButton = button(list, "Start a gull raid", Color3.fromRGB(60, 150, 220), order)
-	order += 1
-	raidButton.Activated:Connect(function()
-		panel.Visible = false
-		action:FireServer("raid")
+	add("Start a gull raid", "gull", C.blue).Activated:Connect(function()
+		panel.close()
+		Ctx.send("TestAction", "raid")
 	end)
-	local rushButton = button(list, "Start a rush", Color3.fromRGB(240, 150, 20), order)
-	order += 1
-	rushButton.Activated:Connect(function()
-		action:FireServer("rush")
+	add("Start a rush", "flame", C.orange).Activated:Connect(function()
+		Ctx.send("TestAction", "rush")
 	end)
-	local pretendButton = button(list, "", Color3.fromRGB(200, 160, 30), order)
-	order += 1
+	local passButton = add("", "crown", C.goldDeep)
 	local PASS_LABELS = {
-		real = "Passes: REAL (tap: all on)",
-		on = "Passes: ALL ON (tap: all off)",
-		off = "Passes: ALL OFF (tap: real)",
+		real = "Passes: REAL",
+		on = "Passes: ALL ON",
+		off = "Passes: ALL OFF",
 	}
 	local function showPassMode()
-		local mode = player:GetAttribute("PassTestMode")
-		pretendButton.Text = PASS_LABELS[if type(mode) == "string" then mode else "real"] or PASS_LABELS.real
+		local mode = Ctx.attr("PassTestMode")
+		Style.setButton(passButton, PASS_LABELS[if type(mode) == "string" then mode else "real"] or PASS_LABELS.real)
 	end
-	player:GetAttributeChangedSignal("PassTestMode"):Connect(showPassMode)
+	Ctx.watch({ "PassTestMode" }, showPassMode)
 	showPassMode()
-	pretendButton.Activated:Connect(function()
-		action:FireServer("pretend")
+	passButton.Activated:Connect(function()
+		Ctx.send("TestAction", "pretend")
 	end)
-	local nightButton = button(list, "Day / night", Color3.fromRGB(70, 70, 140), order)
-	order += 1
-	nightButton.Activated:Connect(function()
-		action:FireServer("night")
+	add("Day / night", "clock", Color3.fromRGB(70, 70, 150)).Activated:Connect(function()
+		Ctx.send("TestAction", "night")
 	end)
-	local drizzleButton = button(list, "Start a drizzle", Color3.fromRGB(100, 140, 170), order)
-	order += 1
-	drizzleButton.Activated:Connect(function()
-		action:FireServer("drizzle")
+	add("Start a drizzle", "sound", Color3.fromRGB(90, 130, 170)).Activated:Connect(function()
+		Ctx.send("TestAction", "drizzle")
 	end)
-	local errorsButton = button(list, "Show recent errors", Color3.fromRGB(225, 80, 70), order)
-	order += 1
-	local close = button(list, "Close", Color3.fromRGB(90, 90, 110), order)
-	order += 1
+	local errorsButton = add("Show recent errors", "flask", C.red)
 
-	local log = Instance.new("TextLabel")
-	log.Size = UDim2.new(1, 0, 0, 0)
-	log.AutomaticSize = Enum.AutomaticSize.Y
-	log.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
-	log.TextColor3 = Color3.fromRGB(230, 230, 230)
-	log.Font = Enum.Font.Code
-	log.TextSize = 14
-	log.TextWrapped = true
-	log.TextXAlignment = Enum.TextXAlignment.Left
-	log.TextYAlignment = Enum.TextYAlignment.Top
-	log.LayoutOrder = order
-	log.Visible = false
-	log.Parent = list
-	corner(log)
+	local log = Style.make("TextLabel", {
+		Name = "Log",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromRGB(26, 28, 40),
+		TextColor3 = Color3.fromRGB(230, 230, 230),
+		Font = Enum.Font.Code,
+		TextSize = 14,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		LayoutOrder = 2,
+		Visible = false,
+	}, body)
+	Style.corner(log, Style.Radius.md)
+	Style.pad(log, 10)
 
 	errorsButton.Activated:Connect(function()
-		action:FireServer("errors")
+		Ctx.send("TestAction", "errors")
 	end)
-	errorsEvent.OnClientEvent:Connect(function(lines: unknown)
+	Ctx.on("TestErrors", function(lines: unknown)
 		local out = {}
 		if type(lines) == "table" then
 			for _, l in lines :: { any } do
@@ -8768,23 +10224,17 @@ function TestMenu.start(gui: ScreenGui, closeOthers: () -> ()): Frame
 		log.Visible = true
 	end)
 
-	open.Activated:Connect(function()
-		local show = not panel.Visible
-		closeOthers()
-		panel.Visible = show
+	menuButton.Activated:Connect(function()
+		panel.toggle()
 	end)
-	close.Activated:Connect(function()
-		panel.Visible = false
-	end)
-
 	local function refresh()
-		local tester = player:GetAttribute("Tester") == true
-		open.Visible = tester
+		local tester = Ctx.attr("Tester") == true
+		menuButton.Visible = tester
 		if not tester then
-			panel.Visible = false
+			panel.close()
 		end
 	end
-	player:GetAttributeChangedSignal("Tester"):Connect(refresh)
+	Ctx.watch({ "Tester" }, refresh)
 	refresh()
 	return panel
 end
@@ -8793,87 +10243,7 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="48">
-          <Properties>
-            <string name="Name">Theme</string>
-            <string name="Source"><![CDATA[--!strict
--- One look for every button on screen: a glossy chunky finish, a dark
--- outline and a little squish when pressed. Applied to everything in the
--- HUD, including buttons made later, so the whole interface matches.
-
-local TweenService = game:GetService("TweenService")
-
-local Theme = {}
-
-local INK = Color3.fromRGB(30, 40, 60)
-local SHEEN = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(245, 245, 245)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(205, 205, 215)),
-})
-local PRESS = TweenInfo.new(0.08, Enum.EasingStyle.Quad)
-local RELEASE = TweenInfo.new(0.18, Enum.EasingStyle.Back)
-
-local function styleButton(b: TextButton)
-	if b:GetAttribute("Themed") then
-		return
-	end
-	b:SetAttribute("Themed", true)
-	if not b:FindFirstChildOfClass("UIGradient") then
-		local g = Instance.new("UIGradient")
-		g.Color = SHEEN
-		g.Rotation = 90
-		g.Parent = b
-	end
-	if not b:FindFirstChildOfClass("UIStroke") then
-		local s = Instance.new("UIStroke")
-		s.Thickness = 3
-		s.Color = INK
-		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		s.Parent = b
-	end
-	b.TextStrokeTransparency = 0.55
-	b.TextStrokeColor3 = INK
-	local scale = b:FindFirstChildOfClass("UIScale")
-	if not scale then
-		local created = Instance.new("UIScale")
-		created.Parent = b
-		scale = created
-	end
-	local sc = scale :: UIScale
-	b.InputBegan:Connect(function(input)
-		local t = input.UserInputType
-		if t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1 then
-			TweenService:Create(sc, PRESS, { Scale = 0.92 }):Play()
-		end
-	end)
-	b.InputEnded:Connect(function(input)
-		local t = input.UserInputType
-		if t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1 then
-			TweenService:Create(sc, RELEASE, { Scale = 1 }):Play()
-		end
-	end)
-end
-
-function Theme.apply(gui: ScreenGui)
-	for _, d in gui:GetDescendants() do
-		if d:IsA("TextButton") then
-			styleButton(d)
-		end
-	end
-	gui.DescendantAdded:Connect(function(d)
-		if d:IsA("TextButton") then
-			-- wait a frame so the maker has finished setting it up
-			task.defer(styleButton, d)
-		end
-	end)
-end
-
-return Theme
-]]></string>
-          </Properties>
-        </Item>
-        <Item class="ModuleScript" referent="49">
+        <Item class="ModuleScript" referent="54">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -8882,11 +10252,11 @@ return Theme
 -- it's done (that only sets a "seen it" flag).
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Responsive = require(script.Parent.Responsive)
 
 local Tutorial = {}
-
-local FONT = Enum.Font.FredokaOne
 
 type Step = {
 	text: string,
@@ -8903,70 +10273,83 @@ local STEPS: { Step } = {
 	{ text = "Champion! Now turn that rusty van into a proper chippy.", seconds = 4 },
 }
 
-local function myPlot(player: Player): Model?
+local function myPlot(): Model?
 	for _, m in workspace:GetChildren() do
-		if m:IsA("Model") and m:GetAttribute("OwnerUserId") == player.UserId then
+		if m:IsA("Model") and m:GetAttribute("OwnerUserId") == Ctx.userId then
 			return m
 		end
 	end
 	return nil
 end
 
-function Tutorial.start(gui: ScreenGui)
-	local player = Players.LocalPlayer
-	local done = (ReplicatedStorage:WaitForChild("Remotes")):WaitForChild("TutorialDone") :: RemoteEvent
-
+function Tutorial.start(gui: Frame)
 	-- wait until the server has said whether we've seen it
-	while player:GetAttribute("TutorialDone") == nil do
-		player:GetAttributeChangedSignal("TutorialDone"):Wait()
+	while Ctx.attr("TutorialDone") == nil do
+		Ctx.player:GetAttributeChangedSignal("TutorialDone"):Wait()
 	end
-	if player:GetAttribute("TutorialDone") == true then
+	if Ctx.attr("TutorialDone") == true then
 		return
 	end
 
 	-- Card at the bottom middle, between the thumbstick and the jump button
-	local card = Instance.new("Frame")
-	card.Name = "Tutorial"
-	card.AnchorPoint = Vector2.new(0.5, 1)
-	card.Position = UDim2.new(0.5, 0, 1, -96)
-	card.Size = UDim2.new(0.5, 0, 0, 96)
-	card.BackgroundColor3 = Color3.fromRGB(255, 250, 235)
-	card.Parent = gui
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 16)
-	c.Parent = card
-	local st = Instance.new("UIStroke")
-	st.Thickness = 3
-	st.Color = Color3.fromRGB(60, 150, 230)
-	st.Parent = card
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(260, 0)
-	limit.MaxSize = Vector2.new(520, 96)
-	limit.Parent = card
-
-	local text = Instance.new("TextLabel")
-	text.Size = UDim2.new(0.74, 0, 1, -12)
-	text.Position = UDim2.new(0, 10, 0, 6)
-	text.BackgroundTransparency = 1
-	text.Font = FONT
-	text.TextScaled = true
-	text.TextWrapped = true
-	text.TextColor3 = Color3.fromRGB(40, 40, 60)
-	text.Parent = card
-
-	local skip = Instance.new("TextButton")
+	local C = Style.Colour
+	local card = Style.make("Frame", {
+		Name = "Tutorial",
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = C.cream,
+		Size = UDim2.fromOffset(540, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ZIndex = 12,
+	}, gui)
+	card:SetAttribute("HudBlock", true)
+	Style.corner(card, 18)
+	Style.stroke(card, C.blue, 3)
+	Style.pad(card, 12, 14)
+	local badge = Style.make("Frame", {
+		Name = "Badge",
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = C.blue,
+		ZIndex = 12,
+	}, card)
+	Style.corner(badge, 22)
+	local stepText = Style.text(badge, {
+		name = "Step",
+		text = "1",
+		font = Style.Font.display,
+		colour = C.white,
+		size = 22,
+		align = Enum.TextXAlignment.Center,
+		box = UDim2.fromScale(1, 1),
+	})
+	stepText.ZIndex = 12
+	local text = Style.text(card, {
+		name = "Text",
+		size = Style.Text.body,
+		font = Style.Font.bold,
+		colour = C.ink,
+		wrap = true,
+		box = UDim2.new(1, -56 - 110, 0, 0),
+	})
+	text.AutomaticSize = Enum.AutomaticSize.Y
+	text.Position = UDim2.fromOffset(56, 0)
+	text.ZIndex = 12
+	Style.make("UISizeConstraint", { MinSize = Vector2.new(0, 56) }, text)
+	local skip = Style.button(card, { text = "Skip", colour = C.slate, size = UDim2.fromOffset(100, Style.TAP), textSize = Style.Text.body })
+	skip.Name = "Skip"
 	skip.AnchorPoint = Vector2.new(1, 0.5)
-	skip.Position = UDim2.new(1, -8, 0.5, 0)
-	skip.Size = UDim2.new(0.22, 0, 0, 56)
-	skip.BackgroundColor3 = Color3.fromRGB(110, 110, 130)
-	skip.TextColor3 = Color3.new(1, 1, 1)
-	skip.Font = FONT
-	skip.TextScaled = true
-	skip.Text = "Skip"
-	skip.Parent = card
-	local sc = Instance.new("UICorner")
-	sc.CornerRadius = UDim.new(0, 12)
-	sc.Parent = skip
+	skip.Position = UDim2.new(1, 0, 0.5, 0)
+	for _, d in skip:GetDescendants() do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 12
+		end
+	end
+	skip.ZIndex = 12
+	Responsive.onChange(function(info)
+		-- keep clear of the thumbstick (left) and jump button (right) on phones
+		local side = if info.layout == "wide" then 40 else 250
+		card.Size = UDim2.fromOffset(math.min(560, info.size.X - side * 2), 0)
+		card.Position = UDim2.new(0.5, 0, 1, if info.layout == "short" then -12 else -24)
+	end)
 
 	-- Guide line from you to the target
 	local beam = Instance.new("Beam")
@@ -8994,14 +10377,14 @@ function Tutorial.start(gui: ScreenGui)
 		beam:Destroy()
 		fromAtt:Destroy()
 		toAtt:Destroy()
-		done:FireServer()
+		Ctx.send("TutorialDone")
 	end
 	skip.Activated:Connect(finish)
 
 	local function pointAt(name: string?)
-		local plot = myPlot(player)
+		local plot = myPlot()
 		local target = if plot and name then plot:FindFirstChild(name, true) else nil
-		local character = player.Character
+		local character = if Players.LocalPlayer then Players.LocalPlayer.Character else nil
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if target and target:IsA("BasePart") and root then
 			fromAtt.Parent = root
@@ -9013,23 +10396,25 @@ function Tutorial.start(gui: ScreenGui)
 	end
 
 	task.spawn(function()
-		for _, step in STEPS do
+		for i, step in STEPS do
 			if finished then
 				return
 			end
 			text.Text = step.text
-			local startCash = player:GetAttribute("Cash")
-			local startIncome = player:GetAttribute("Income")
+			stepText.Text = tostring(i)
+			Style.popIn(card)
+			local startCash = Ctx.attr("Cash")
+			local startIncome = Ctx.attr("Income")
 			local started = os.clock()
 			while not finished do
 				pointAt(step.target)
 				if step.waitFor == "collect" then
-					local cash = player:GetAttribute("Cash")
+					local cash = Ctx.attr("Cash")
 					if type(cash) == "number" and type(startCash) == "number" and cash > startCash then
 						break
 					end
 				elseif step.waitFor == "buy" then
-					local income = player:GetAttribute("Income")
+					local income = Ctx.attr("Income")
 					if type(income) == "number" and type(startIncome) == "number" and income > startIncome then
 						break
 					end
@@ -9047,119 +10432,10 @@ return Tutorial
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="50">
-          <Properties>
-            <string name="Name">Ui</string>
-            <string name="Source"><![CDATA[--!strict
--- Small helpers so every panel looks the same: chunky, rounded, thumb-sized.
-
-local Ui = {}
-
-Ui.FONT = Enum.Font.FredokaOne
-Ui.CREAM = Color3.fromRGB(255, 250, 235)
-Ui.INK = Color3.fromRGB(30, 40, 60)
-
-function Ui.corner(parent: Instance, px: number?)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, px or 14)
-	c.Parent = parent
-end
-
-function Ui.pad(parent: Instance, px: number)
-	local p = Instance.new("UIPadding")
-	p.PaddingTop = UDim.new(0, px)
-	p.PaddingBottom = UDim.new(0, px)
-	p.PaddingLeft = UDim.new(0, px)
-	p.PaddingRight = UDim.new(0, px)
-	p.Parent = parent
-end
-
-function Ui.label(parent: Instance, text: string, height: number, colour: Color3): TextLabel
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.new(1, 0, 0, height)
-	t.BackgroundTransparency = 1
-	t.Font = Ui.FONT
-	t.TextScaled = true
-	t.TextColor3 = colour
-	t.Text = text
-	t.Parent = parent
-	return t
-end
-
-function Ui.button(parent: Instance, text: string, colour: Color3): TextButton
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.new(1, 0, 0, 56) -- big enough for a thumb
-	b.BackgroundColor3 = colour
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.TextScaled = true
-	b.Font = Ui.FONT
-	b.Text = text
-	b.AutoButtonColor = true
-	Ui.corner(b)
-	local p = Instance.new("UIPadding")
-	p.PaddingTop = UDim.new(0, 8)
-	p.PaddingBottom = UDim.new(0, 8)
-	p.PaddingLeft = UDim.new(0, 6)
-	p.PaddingRight = UDim.new(0, 6)
-	p.Parent = b
-	b.Parent = parent
-	return b
-end
-
--- A button on the left edge of the screen. Slot 0, 1, 2... stack downwards,
--- above the thumbstick and well away from the jump and SHOO! buttons.
-function Ui.edgeButton(gui: ScreenGui, text: string, colour: Color3, slot: number): TextButton
-	local b = Ui.button(gui, text, colour)
-	b.AnchorPoint = Vector2.new(0, 0)
-	b.Position = UDim2.new(0, 10, 0.2, slot * 62)
-	b.Size = UDim2.new(0, 120, 0, 54)
-	return b
-end
-
--- A centred pop-up panel with a scrolling list inside. Returns (panel, list).
-function Ui.panel(gui: ScreenGui, name: string, maxSize: Vector2): (Frame, ScrollingFrame)
-	local panel = Instance.new("Frame")
-	panel.Name = name
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.54)
-	panel.Size = UDim2.new(0.86, 0, 0.72, 0)
-	panel.BackgroundColor3 = Ui.CREAM
-	panel.Visible = false
-	panel.ZIndex = 5
-	panel.Parent = gui
-	Ui.corner(panel, 18)
-	local s = Instance.new("UIStroke")
-	s.Thickness = 3
-	s.Color = Ui.INK
-	s.Parent = panel
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = maxSize
-	limit.Parent = panel
-	Ui.pad(panel, 12)
-
-	local list = Instance.new("ScrollingFrame")
-	list.Size = UDim2.fromScale(1, 1)
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.CanvasSize = UDim2.new()
-	list.ScrollBarThickness = 6
-	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 10)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
-	return panel, list
-end
-
-return Ui
-]]></string>
-          </Properties>
-        </Item>
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="51">
+  <Item class="Workspace" referent="55">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

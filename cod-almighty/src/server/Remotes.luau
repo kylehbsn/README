@@ -61,6 +61,9 @@ Remotes.GetShop = func("GetShop")
 -- Client -> server: GetGoals() returns the goal list with progress (rate limited).
 Remotes.GetGoals = func("GetGoals")
 
+-- Client -> server: GetStats() returns this player's lifetime numbers (rate limited).
+Remotes.GetStats = func("GetStats")
+
 -- Client -> server: Buy(key). Checked, then Roblox shows its own prompt.
 Remotes.Buy = event("Buy")
 

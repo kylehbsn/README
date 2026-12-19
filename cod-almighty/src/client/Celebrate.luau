@@ -2,11 +2,10 @@
 -- A bit of fun: confetti when you buy something, and a big banner when your
 -- chippy grows to a new stage. Pieces are reused so cheap phones stay smooth.
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Ui = require(script.Parent.Ui)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
 
 local Celebrate = {}
 
@@ -19,8 +18,9 @@ local COLOURS = {
 	Color3.fromRGB(240, 130, 200),
 }
 
-function Celebrate.start(gui: ScreenGui)
-	local player = Players.LocalPlayer
+export type Celebrate = { stage: (name: string) -> (), confetti: (count: number) -> () }
+
+function Celebrate.start(gui: Frame): Celebrate
 	local layer = Instance.new("Frame")
 	layer.Name = "Confetti"
 	layer.Size = UDim2.fromScale(1, 1)
@@ -64,50 +64,66 @@ function Celebrate.start(gui: ScreenGui)
 		end
 	end
 
-	-- stage banner
-	local banner = Ui.label(gui, "", 70, Color3.new(1, 1, 1))
-	banner.Name = "StageBanner"
-	banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	banner.Position = UDim2.fromScale(0.5, 0.4)
-	banner.Size = UDim2.new(0.8, 0, 0, 70)
-	banner.BackgroundColor3 = Color3.fromRGB(240, 150, 20)
-	banner.BackgroundTransparency = 0
-	banner.TextStrokeTransparency = 0.3
-	banner.Visible = false
-	banner.ZIndex = 9
-	Ui.corner(banner, 18)
-	Ui.pad(banner, 8)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(560, 70)
-	limit.Parent = banner
-	local scale = Instance.new("UIScale")
-	scale.Parent = banner
+	-- stage banner: a big gold ribbon with a star
+	local banner = Style.make("Frame", {
+		Name = "StageBanner",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.38),
+		Size = UDim2.fromOffset(560, 96),
+		BackgroundColor3 = Style.Colour.orange,
+		Visible = false,
+		ZIndex = 9,
+	}, gui)
+	Style.corner(banner, 24)
+	Style.gradient(banner, Color3.fromRGB(255, 214, 90), Color3.fromRGB(240, 130, 20))
+	Style.stroke(banner, Color3.fromRGB(255, 245, 200), 3, 0)
+	local limit = Style.make("UISizeConstraint", { MaxSize = Vector2.new(560, 96) }, banner)
+	limit.Name = "Limit"
+	local star = Style.icon(banner, "star", 56)
+	star.AnchorPoint = Vector2.new(0, 0.5)
+	star.Position = UDim2.new(0, 18, 0.5, 0)
+	star.ZIndex = 9
+	local label = Style.text(banner, {
+		name = "Text",
+		font = Style.Font.display,
+		colour = Style.Colour.white,
+		scaled = { min = 16, max = 34 },
+		box = UDim2.new(1, -100, 1, -20),
+	})
+	label.Position = UDim2.fromOffset(86, 10)
+	label.ZIndex = 9
+	Style.make("UIStroke", { Color = Color3.fromRGB(150, 70, 0), Thickness = 2, Transparency = 0.2 }, label)
+	-- never wider than the screen
+	banner.Size = UDim2.new(1, -32, 0, 96)
 
-	local lastStage = player:GetAttribute("Stage")
-	player:GetAttributeChangedSignal("Stage"):Connect(function()
-		local stage = player:GetAttribute("Stage")
-		local was = lastStage
-		lastStage = stage
-		-- only when growing (not on join or after a branch/reset)
-		if type(stage) ~= "string" or stage == "Van" or was == nil or was == stage then
-			return
-		end
-		banner.Text = "Your chippy is now a " .. string.upper(stage) .. "!"
+	local function stage(name: string)
+		label.Text = "Your chippy is now a " .. string.upper(name) .. "!"
 		banner.Visible = true
-		scale.Scale = 0.3
-		TweenService:Create(scale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		Style.popIn(banner)
 		confetti(PIECES)
 		task.delay(3, function()
 			banner.Visible = false
 		end)
+	end
+
+	local lastStage = Ctx.attr("Stage")
+	Ctx.watch({ "Stage" }, function()
+		local now = Ctx.attr("Stage")
+		local was = lastStage
+		lastStage = now
+		-- only when growing (not on join or after a branch/reset)
+		if type(now) ~= "string" or now == "Van" or was == nil or was == now then
+			return
+		end
+		stage(now)
 	end)
 
-	local notify = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Notify") :: RemoteEvent
-	notify.OnClientEvent:Connect(function(kind: unknown)
+	Ctx.on("Notify", function(kind: unknown)
 		if kind == "buy" then
 			confetti(12)
 		end
 	end)
+	return { stage = stage, confetti = confetti }
 end
 
 return Celebrate

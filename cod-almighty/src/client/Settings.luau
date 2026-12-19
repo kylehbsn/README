@@ -1,56 +1,75 @@
 --!strict
--- Settings panel: music and sound on/off. Saved on the server with your game.
+-- Settings: music and sound on/off. Saved on the server with your game.
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Ui = require(script.Parent.Ui)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Modal = require(script.Parent.Modal)
 
 local Settings = {}
 
-local ON = Color3.fromRGB(70, 180, 90)
-local OFF = Color3.fromRGB(150, 150, 160)
+local C = Style.Colour
 
-function Settings.start(gui: ScreenGui, closeOthers: () -> ())
-	local player = Players.LocalPlayer
-	local setSetting = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SetSetting") :: RemoteEvent
+function Settings.start(root: Frame, menuButton: GuiButton)
+	local panel = Modal.create(root, {
+		name = "SettingsPanel",
+		title = "Settings",
+		icon = "gear",
+		accent = C.slate,
+		max = Vector2.new(520, 360),
+	})
+	local body = panel.body
 
-	local open = Ui.edgeButton(gui, "⚙️ SETTINGS", Color3.fromRGB(60, 150, 220), 2)
-	open.Name = "SettingsButton"
-	local panel, list = Ui.panel(gui, "SettingsPanel", Vector2.new(400, 330))
-	panel.Size = UDim2.new(0.8, 0, 0.6, 0)
-	local title = Ui.label(list, "Settings", 40, Color3.fromRGB(60, 150, 220))
-	title.LayoutOrder = 0
-
-	local function toggle(name: string, label: string, order: number)
-		local b = Ui.button(list, "", OFF)
-		b.LayoutOrder = order
-		local function show()
-			local on = player:GetAttribute("Setting_" .. name) ~= false
-			b.Text = label .. ": " .. (if on then "ON" else "OFF")
-			b.BackgroundColor3 = if on then ON else OFF
-		end
-		b.Activated:Connect(function()
-			local on = player:GetAttribute("Setting_" .. name) ~= false
-			setSetting:FireServer(name, not on)
+	local function toggle(name: string, label: string, hint: string, icon: string, order: number)
+		local f = Style.card(body, "Setting_" .. name, order)
+		f.Size = UDim2.new(1, 0, 0, 76)
+		local badge = Style.make("Frame", {
+			Name = "Badge",
+			Size = UDim2.fromOffset(44, 44),
+			Position = UDim2.new(0, 14, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
+			BackgroundColor3 = C.blue,
+		}, f)
+		Style.corner(badge, 12)
+		local ic = Style.icon(badge, icon, 26)
+		ic.AnchorPoint = Vector2.new(0.5, 0.5)
+		ic.Position = UDim2.fromScale(0.5, 0.5)
+		local t = Style.text(f, {
+			name = "Label",
+			text = label,
+			size = Style.Text.label,
+			font = Style.Font.heavy,
+			box = UDim2.new(1, -170, 0, 24),
+		})
+		t.Position = UDim2.fromOffset(70, 12)
+		local h = Style.text(f, {
+			name = "Hint",
+			text = hint,
+			size = Style.Text.small,
+			font = Style.Font.medium,
+			colour = C.muted,
+			box = UDim2.new(1, -170, 0, 20),
+		})
+		h.Position = UDim2.fromOffset(70, 38)
+		h.TextTruncate = Enum.TextTruncate.AtEnd
+		local key = "Setting_" .. name
+		local sw, set = Style.switch(f, function()
+			local on = Ctx.attr(key) ~= false
+			Ctx.send("SetSetting", name, not on)
 			-- show it straight away; the server's answer follows
-			player:SetAttribute("Setting_" .. name, not on)
+			Ctx.player:SetAttribute(key, not on)
 		end)
-		player:GetAttributeChangedSignal("Setting_" .. name):Connect(show)
+		sw.AnchorPoint = Vector2.new(1, 0.5)
+		sw.Position = UDim2.new(1, -14, 0.5, 0)
+		local function show()
+			set(Ctx.attr(key) ~= false)
+		end
+		Ctx.watch({ key }, show)
 		show()
 	end
-	toggle("music", "Music", 1)
-	toggle("sound", "Sound effects", 2)
-
-	local close = Ui.button(list, "Close", Color3.fromRGB(90, 90, 110))
-	close.LayoutOrder = 3
-	close.Activated:Connect(function()
-		panel.Visible = false
-	end)
-	open.Activated:Connect(function()
-		local show = not panel.Visible
-		closeOthers()
-		panel.Visible = show
+	toggle("music", "Music", "The seaside tune", "music", 1)
+	toggle("sound", "Sound effects", "Tills, gulls and cheers", "sound", 2)
+	menuButton.Activated:Connect(function()
+		panel.toggle()
 	end)
 	return panel
 end

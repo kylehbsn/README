@@ -83,6 +83,25 @@ function Economy.currentStage(state: State): string
 	return stage
 end
 
+-- How far through the current stage you are: upgrades owned of the stage's
+-- total (its stage-up upgrade included), and the next stage's name ("" at the end).
+function Economy.stageProgress(state: State): (number, number, string)
+	local stage = Economy.currentStage(state)
+	local owned, total, nextStage = 0, 0, ""
+	for _, u in Config.Upgrades do
+		if u.stage == stage then
+			total += 1
+			if state.owned[u.id] then
+				owned += 1
+			end
+			if u.kind == "stage" and u.unlocks then
+				nextStage = u.unlocks
+			end
+		end
+	end
+	return owned, total, nextStage
+end
+
 function Economy.multiplier(state: State): number
 	return 1 + Config.Economy.BranchBonus * state.branches
 end

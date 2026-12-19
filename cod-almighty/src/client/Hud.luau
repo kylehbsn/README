@@ -1,168 +1,243 @@
 --!strict
--- The on-screen display. Built in code so it is easy to tweak.
--- Phone first: everything sits top-centre, away from the thumbstick
--- (bottom-left) and jump button (bottom-right).
+-- The always-on display: money, stage progress, the rush timer, the menu
+-- buttons and pop-up messages. It only shows what the server says.
+--
+-- Layouts (see Responsive):
+--   wide   - money top-left, stage top-right, rush top-centre, menu down the left
+--   short  - landscape phones: money, then the menu as a row, all along the top,
+--            rush under the stage card; the bottom stays clear for thumbs
+--   narrow - portrait phones: money and stage share the top, rush below,
+--            menu down the left
 
-local TweenService = game:GetService("TweenService")
-local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Responsive = require(script.Parent.Responsive)
 
 local Hud = {}
 
 export type Hud = {
-	gui: ScreenGui,
-	cash: TextLabel,
-	till: TextLabel,
-	income: TextLabel,
-	stage: TextLabel,
-	rushBar: TextLabel,
-	toast: (text: string, colour: Color3) -> (),
+	root: Frame,
+	toast: (text: string, colour: Color3, icon: string?) -> (),
+	toastArea: Frame,
+	addMenu: (name: string, icon: string, label: string, colour: Color3, order: number) -> TextButton,
+	cashCard: Frame,
+	refresh: () -> (),
+	setRush: (now: number) -> (),
 }
 
-local FONT = Enum.Font.FredokaOne
+local C = Style.Colour
+local M = 16 -- screen margin
 
-local function corner(parent: Instance, px: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, px)
-	c.Parent = parent
+local function clock(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
-local function stroke(parent: Instance, thickness: number)
-	local s = Instance.new("UIStroke")
-	s.Thickness = thickness
-	s.Color = Color3.fromRGB(30, 40, 60)
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = parent
-end
-
-local function text(parent: Instance, name: string, size: UDim2, pos: UDim2, colour: Color3): TextLabel
-	local t = Instance.new("TextLabel")
-	t.Name = name
-	t.Size = size
-	t.Position = pos
-	t.BackgroundTransparency = 1
-	t.Font = FONT
-	t.TextScaled = true
-	t.TextColor3 = colour
-	t.TextStrokeTransparency = 0.3
-	t.TextStrokeColor3 = Color3.fromRGB(20, 30, 50)
-	t.Text = ""
-	t.Parent = parent
-	return t
-end
-
-function Hud.create(playerGui: PlayerGui): Hud
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "CodHud"
-	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-	-- Top panel
-	local panel = Instance.new("Frame")
-	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0)
-	panel.Position = UDim2.new(0.5, 0, 0, 6)
-	panel.Size = UDim2.new(0.5, 0, 0, 78)
-	panel.BackgroundColor3 = Color3.new(1, 1, 1)
-	panel.Parent = gui
-	corner(panel, 18)
-	stroke(panel, 3)
-	-- seaside blue, lighter at the top
-	local sky = Instance.new("UIGradient")
-	sky.Rotation = 90
-	sky.Color = ColorSequence.new(Color3.fromRGB(70, 185, 240), Color3.fromRGB(25, 105, 190))
-	sky.Parent = panel
-	-- a strip of bunting along the top edge
-	local flags = Instance.new("Frame")
-	flags.Name = "Bunting"
-	flags.BackgroundTransparency = 1
-	flags.Size = UDim2.new(1, -24, 0, 8)
-	flags.Position = UDim2.new(0, 12, 0, 0)
-	flags.Parent = panel
-	local flagLayout = Instance.new("UIListLayout")
-	flagLayout.FillDirection = Enum.FillDirection.Horizontal
-	flagLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	flagLayout.Padding = UDim.new(0, 6)
-	flagLayout.Parent = flags
-	local flagColours = {
-		Color3.fromRGB(240, 80, 80),
-		Color3.fromRGB(255, 220, 60),
-		Color3.fromRGB(255, 255, 255),
-		Color3.fromRGB(120, 220, 110),
-	}
-	for i = 1, 16 do
-		local f = Instance.new("Frame")
-		f.Size = UDim2.new(0, 10, 0, 8)
-		f.BackgroundColor3 = flagColours[(i % #flagColours) + 1]
-		f.BorderSizePixel = 0
-		f.LayoutOrder = i
-		f.Parent = flags
-		corner(f, 3)
+function Hud.create(root: Frame): Hud
+	------------------------------------------------------------------ money card
+	local cashCard = Style.glass(root, "CashCard")
+	cashCard:SetAttribute("HudBlock", true)
+	local coin = Style.icon(cashCard, "coin", 52)
+	coin.Name = "Coin"
+	coin.Position = UDim2.fromOffset(12, 12)
+	local cash = Style.text(cashCard, {
+		name = "Cash",
+		text = "£0",
+		font = Style.Font.display,
+		colour = C.gold,
+		scaled = { min = 18, max = 36 },
+		box = UDim2.new(1, -86, 0, 40),
+	})
+	cash.Position = UDim2.fromOffset(74, 8)
+	local cashStroke = Style.make("UIStroke", { Color = Style.darken(C.goldDeep, 0.5), Thickness = 1.5, Transparency = 0.3 }, cash)
+	cashStroke.Name = "TextStroke"
+	-- row under the money: income and till
+	local row = Style.make("Frame", {
+		Name = "Row",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(74, 50),
+		Size = UDim2.new(1, -84, 0, 26),
+	}, cashCard)
+	Style.list(row, true, 8, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	local function chip(name: string, icon: string, colour: Color3, order: number): TextLabel
+		local f = Style.make("Frame", {
+			Name = name,
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.65,
+			Size = UDim2.fromOffset(0, 26),
+			AutomaticSize = Enum.AutomaticSize.X,
+			LayoutOrder = order,
+		}, row)
+		Style.corner(f, 13)
+		Style.pad(f, 0, 10, 0, 6)
+		Style.list(f, true, 4, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+		local ic = Style.icon(f, icon, 16, colour)
+		ic.LayoutOrder = 1
+		local t = Style.text(f, {
+			name = "Value",
+			size = Style.Text.small,
+			font = Style.Font.heavy,
+			colour = colour,
+			box = UDim2.fromOffset(0, 26),
+			order = 2,
+		})
+		t.AutomaticSize = Enum.AutomaticSize.X
+		return t
 	end
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(250, 0)
-	limit.MaxSize = Vector2.new(420, math.huge)
-	limit.Parent = panel
+	local income = chip("Income", "bolt", C.mint, 1)
+	local till = chip("Till", "till", Color3.fromRGB(255, 236, 200), 2)
 
-	-- gold coin badge
-	local coin = text(panel, "Coin", UDim2.new(0, 34, 0, 34), UDim2.new(0, 10, 0, 12), Color3.fromRGB(190, 120, 0))
-	coin.BackgroundTransparency = 0
-	coin.BackgroundColor3 = Color3.fromRGB(255, 210, 60)
-	coin.TextStrokeTransparency = 1
-	coin.Text = "£"
-	corner(coin, 17)
-	stroke(coin, 2)
-	local cash = text(panel, "Cash", UDim2.new(0.62, -40, 0.58, 0), UDim2.new(0, 50, 0.08, 0), Color3.fromRGB(255, 225, 80))
-	cash.TextXAlignment = Enum.TextXAlignment.Left
-	local scale = Instance.new("UIScale")
-	scale.Parent = cash
+	------------------------------------------------------------------ stage card
+	local stageCard = Style.glass(root, "StageCard")
+	stageCard:SetAttribute("HudBlock", true)
+	stageCard.AnchorPoint = Vector2.new(1, 0)
+	local stageBadge = Style.make("Frame", {
+		Name = "Badge",
+		BackgroundColor3 = C.orange,
+		Size = UDim2.fromOffset(44, 44),
+		Position = UDim2.fromOffset(12, 12),
+	}, stageCard)
+	Style.corner(stageBadge, 12)
+	Style.gradient(stageBadge, Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200))
+	local stageIcon = Style.icon(stageBadge, "shop", 28)
+	stageIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	stageIcon.Position = UDim2.fromScale(0.5, 0.5)
+	local stageName = Style.text(stageCard, {
+		name = "Stage",
+		text = "VAN",
+		font = Style.Font.display,
+		colour = C.white,
+		size = 24,
+		box = UDim2.new(1, -78, 0, 28),
+	})
+	stageName.Position = UDim2.fromOffset(66, 8)
+	stageName.TextTruncate = Enum.TextTruncate.AtEnd
+	local stageNext = Style.text(stageCard, {
+		name = "Next",
+		text = "",
+		font = Style.Font.bold,
+		colour = Color3.fromRGB(200, 214, 236),
+		size = Style.Text.tiny,
+		box = UDim2.new(1, -78, 0, 18),
+	})
+	stageNext.Position = UDim2.fromOffset(66, 36)
+	stageNext.TextTruncate = Enum.TextTruncate.AtEnd
+	local barHolder = Style.make("Frame", {
+		Name = "BarHolder",
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 12, 1, -22),
+		Size = UDim2.new(1, -24, 0, 12),
+	}, stageCard)
+	local _, setStage = Style.progress(barHolder, C.gold, 12)
 
-	local income = text(panel, "Income", UDim2.new(0.34, 0, 0.36, 0), UDim2.new(0.62, 0, 0.1, 0), Color3.fromRGB(170, 255, 160))
-	income.TextXAlignment = Enum.TextXAlignment.Right
-	local stage = text(panel, "Stage", UDim2.new(0.34, 0, 0.3, 0), UDim2.new(0.62, 0, 0.52, 0), Color3.new(1, 1, 1))
-	stage.TextXAlignment = Enum.TextXAlignment.Right
-	local till = text(panel, "Till", UDim2.new(0.6, 0, 0.28, 0), UDim2.new(0.04, 0, 0.66, 0), Color3.fromRGB(255, 245, 215))
-	till.TextXAlignment = Enum.TextXAlignment.Left
+	------------------------------------------------------------------ rush pill
+	local rush = Style.make("Frame", {
+		Name = "RushPill",
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = C.navy,
+		BackgroundTransparency = 0.18,
+		Size = UDim2.fromOffset(230, 44),
+	}, root)
+	rush:SetAttribute("HudBlock", true)
+	Style.corner(rush, 22)
+	local rushStroke = Style.stroke(rush, C.white, 1.5, 0.82)
+	local rushGrad = Style.gradient(rush, Color3.new(1, 1, 1), Color3.fromRGB(170, 180, 200))
+	local rushInner = Style.make("Frame", { Name = "Inner", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, rush)
+	Style.list(rushInner, true, 8, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
+	local rushIcon = Style.icon(rushInner, "clock", 22, C.gold)
+	rushIcon.LayoutOrder = 1
+	local rushText = Style.text(rushInner, {
+		name = "RushText",
+		text = "Rush soon",
+		size = Style.Text.body,
+		font = Style.Font.heavy,
+		colour = C.white,
+		box = UDim2.fromOffset(0, 44),
+		order = 2,
+	})
+	rushText.AutomaticSize = Enum.AutomaticSize.X
 
-	-- Rush bar under the panel: "Rush in 12:34", or a gold banner during one
-	local rushBar = text(gui, "RushBar", UDim2.new(0, 260, 0, 34), UDim2.new(0.5, 0, 0, 90), Color3.new(1, 1, 1))
-	rushBar.AnchorPoint = Vector2.new(0.5, 0)
-	rushBar.BackgroundTransparency = 0.2
-	rushBar.BackgroundColor3 = Color3.fromRGB(60, 60, 90)
-	corner(rushBar, 12)
-	stroke(rushBar, 2)
-	local rpad = Instance.new("UIPadding")
-	rpad.PaddingTop = UDim.new(0, 4)
-	rpad.PaddingBottom = UDim.new(0, 4)
-	rpad.Parent = rushBar
+	------------------------------------------------------------------ menu
+	local menu = Style.make("Frame", {
+		Name = "Menu",
+		BackgroundTransparency = 1,
+		AutomaticSize = Enum.AutomaticSize.XY,
+		Size = UDim2.new(),
+	}, root)
+	menu:SetAttribute("HudBlock", true)
+	local menuLayout = Style.list(menu, false, 10, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Top)
+	local menuButtons: { TextButton } = {}
+	local tileSize = 76
 
-	-- Toast stack under the rush bar
-	local toasts = Instance.new("Frame")
-	toasts.Name = "Toasts"
-	toasts.AnchorPoint = Vector2.new(0.5, 0)
-	toasts.Position = UDim2.new(0.5, 0, 0, 132)
-	toasts.Size = UDim2.new(0.7, 0, 0, 160)
-	toasts.BackgroundTransparency = 1
-	toasts.Parent = gui
-	local tl = Instance.new("UISizeConstraint")
-	tl.MaxSize = Vector2.new(520, math.huge)
-	tl.Parent = toasts
-	local layout = Instance.new("UIListLayout")
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = toasts
+	local function styleTile(b: TextButton)
+		b.Size = UDim2.fromOffset(tileSize, tileSize)
+		local label = b:FindFirstChild("Label") :: TextLabel?
+		local icon = b:FindFirstChild("Icon") :: ImageLabel?
+		local compact = tileSize < 70
+		if label then
+			label.Visible = not compact
+		end
+		if icon then
+			icon.Size = UDim2.fromOffset(if compact then 30 else 34, if compact then 30 else 34)
+			icon.Position = UDim2.new(0.5, 0, if compact then 0.5 else 0.42, 0)
+		end
+	end
+
+	local function addMenu(name: string, icon: string, label: string, colour: Color3, order: number): TextButton
+		local b = Style.make("TextButton", {
+			Name = name,
+			BackgroundColor3 = colour,
+			AutoButtonColor = false,
+			Text = "",
+			LayoutOrder = order,
+		}, menu)
+		Style.corner(b, 18)
+		Style.gradient(b, Color3.new(1, 1, 1), Color3.fromRGB(205, 205, 205))
+		Style.stroke(b, Style.darken(colour, 0.4), 2, 0.1)
+		local ic = Style.icon(b, icon, 34)
+		ic.AnchorPoint = Vector2.new(0.5, 0.5)
+		local t = Style.text(b, {
+			name = "Label",
+			text = label,
+			size = Style.Text.tiny,
+			font = Style.Font.heavy,
+			colour = C.white,
+			align = Enum.TextXAlignment.Center,
+			box = UDim2.new(1, -4, 0, 18),
+		})
+		t.AnchorPoint = Vector2.new(0.5, 1)
+		t.Position = UDim2.new(0.5, 0, 1, -6)
+		t.TextScaled = true
+		Style.make("UITextSizeConstraint", { MaxTextSize = Style.Text.tiny, MinTextSize = 10 }, t)
+		Style.interact(b)
+		styleTile(b)
+		table.insert(menuButtons, b)
+		return b
+	end
+
+	------------------------------------------------------------------ toasts
+	local toasts = Style.make("Frame", {
+		Name = "Toasts",
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(440, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ZIndex = 15,
+	}, root)
+	Style.list(toasts, false, 8, Enum.HorizontalAlignment.Center)
 
 	local order = 0
-	local function toast(message: string, colour: Color3)
-		-- keep at most 3 on screen
-		local live: { TextLabel } = {}
+	local function toast(message: string, colour: Color3, icon: string?)
+		local live: { GuiObject } = {}
 		for _, c in toasts:GetChildren() do
-			if c:IsA("TextLabel") then
+			if c:IsA("GuiObject") and c.Name == "Toast" and c:GetAttribute("Gone") ~= true then
 				table.insert(live, c)
 			end
 		end
-		table.sort(live, function(a: TextLabel, b: TextLabel)
+		table.sort(live, function(a: GuiObject, b: GuiObject)
 			return a.LayoutOrder < b.LayoutOrder
 		end)
 		while #live >= 3 do
@@ -172,36 +247,215 @@ function Hud.create(playerGui: PlayerGui): Hud
 			end
 		end
 		order += 1
-		local t = text(toasts, "Toast", UDim2.new(1, 0, 0, 40), UDim2.new(), Color3.new(1, 1, 1))
-		t.LayoutOrder = order
-		t.BackgroundTransparency = 0.05
-		t.BackgroundColor3 = colour
-		t.Text = message
-		corner(t, 12)
-		stroke(t, 2)
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 10)
-		pad.PaddingRight = UDim.new(0, 10)
-		pad.PaddingTop = UDim.new(0, 4)
-		pad.PaddingBottom = UDim.new(0, 4)
-		pad.Parent = t
-		task.delay(2.6, function()
+		local t = Style.make("Frame", {
+			Name = "Toast",
+			BackgroundColor3 = C.navy,
+			BackgroundTransparency = 0.08,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = order,
+			ZIndex = 15,
+		}, toasts)
+		Style.corner(t, 14)
+		Style.stroke(t, colour, 2, 0.1)
+		Style.pad(t, 8, 14, 8, 10)
+		Style.list(t, true, 10, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+		local dot = Style.make("Frame", {
+			Name = "Dot",
+			Size = UDim2.fromOffset(30, 30),
+			BackgroundColor3 = colour,
+			LayoutOrder = 1,
+			ZIndex = 15,
+		}, t)
+		Style.corner(dot, 15)
+		local ic = Style.icon(dot, icon or "star", 18)
+		ic.AnchorPoint = Vector2.new(0.5, 0.5)
+		ic.Position = UDim2.fromScale(0.5, 0.5)
+		ic.ZIndex = 15
+		local label = Style.text(t, {
+			name = "Message",
+			text = message,
+			size = Style.Text.body,
+			font = Style.Font.bold,
+			colour = C.white,
+			wrap = true,
+			box = UDim2.new(1, -40, 0, 0),
+			order = 2,
+		})
+		label.AutomaticSize = Enum.AutomaticSize.Y
+		label.ZIndex = 15
+		Style.popIn(t)
+		task.delay(3.2, function()
 			if t.Parent then
-				TweenService:Create(t, TweenInfo.new(0.4), { BackgroundTransparency = 1, TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+				t:SetAttribute("Gone", true)
+				Style.tween(t, 0.3, { BackgroundTransparency = 1 })
+				Style.tween(label, 0.3, { TextTransparency = 1 })
+				Style.tween(dot, 0.3, { BackgroundTransparency = 1 })
+				Style.tween(ic, 0.3, { ImageTransparency = 1 })
+				task.delay(0.32, function()
+					t:Destroy()
+				end)
 			end
 		end)
-		Debris:AddItem(t, 3.1)
 	end
 
-	gui.Parent = playerGui
+	------------------------------------------------------------------ layout
+	Responsive.onChange(function(info)
+		local w = info.size.X
+		if info.layout == "short" then
+			cashCard.Size = UDim2.fromOffset(250, 84)
+			cashCard.Position = UDim2.fromOffset(M, M)
+			stageCard.Size = UDim2.fromOffset(240, 84)
+			stageCard.Position = UDim2.new(1, -M, 0, M)
+			rush.AnchorPoint = Vector2.new(1, 0)
+			rush.Position = UDim2.new(1, -M, 0, M + 84 + 8)
+			tileSize = 60
+			menuLayout.FillDirection = Enum.FillDirection.Horizontal
+			menu.Position = UDim2.fromOffset(M + 250 + 10, M)
+			toasts.Position = UDim2.new(0.5, 0, 0, M + 84 + 10)
+			toasts.Size = UDim2.fromOffset(math.min(440, w - 2 * (M + 250)), 0)
+		elseif info.layout == "narrow" then
+			local half = math.floor((w - M * 2 - 10) / 2)
+			cashCard.Size = UDim2.fromOffset(half, 84)
+			cashCard.Position = UDim2.fromOffset(M, M)
+			stageCard.Size = UDim2.fromOffset(half, 84)
+			stageCard.Position = UDim2.new(1, -M, 0, M)
+			rush.AnchorPoint = Vector2.new(0.5, 0)
+			rush.Position = UDim2.new(0.5, 0, 0, M + 84 + 10)
+			tileSize = 68
+			menuLayout.FillDirection = Enum.FillDirection.Vertical
+			menu.Position = UDim2.fromOffset(M, M + 84 + 10 + 44 + 16)
+			toasts.Position = UDim2.new(0.5, (68 + M) / 2, 0, M + 84 + 10 + 44 + 16)
+			toasts.Size = UDim2.fromOffset(w - 2 * M - 68 - 12, 0)
+		else
+			cashCard.Size = UDim2.fromOffset(290, 84)
+			cashCard.Position = UDim2.fromOffset(M, M)
+			stageCard.Size = UDim2.fromOffset(260, 84)
+			stageCard.Position = UDim2.new(1, -M, 0, M)
+			rush.AnchorPoint = Vector2.new(0.5, 0)
+			rush.Position = UDim2.new(0.5, 0, 0, M)
+			tileSize = 76
+			menuLayout.FillDirection = Enum.FillDirection.Vertical
+			menu.Position = UDim2.fromOffset(M, M + 84 + 24)
+			toasts.Position = UDim2.new(0.5, 0, 0, M + 44 + 12)
+			toasts.Size = UDim2.fromOffset(math.min(460, w - 2 * (M + 300)), 0)
+		end
+		menuLayout.Padding = UDim.new(0, if tileSize < 70 then 8 else 10)
+		for _, b in menuButtons do
+			styleTile(b)
+		end
+	end)
+
+	------------------------------------------------------------------ values
+	-- Money counts up smoothly rather than jumping.
+	local shownCash = 0
+	local cashGoal = 0
+	local counting = false
+	local function countCash()
+		if counting then
+			return
+		end
+		counting = true
+		task.spawn(function()
+			local from = shownCash
+			local start = os.clock()
+			local goal = cashGoal
+			while true do
+				local t = math.min(1, (os.clock() - start) / 0.35)
+				local eased = 1 - (1 - t) ^ 3
+				shownCash = from + (goal - from) * eased
+				cash.Text = Economy.formatCash(math.floor(shownCash + 0.5))
+				if t >= 1 then
+					if goal ~= cashGoal then
+						from, goal, start = shownCash, cashGoal, os.clock()
+					else
+						break
+					end
+				end
+				task.wait()
+			end
+			counting = false
+		end)
+	end
+
+	local STAGE_COLOURS = { Van = C.orange, Kiosk = C.blue, Shop = C.purple }
+	local lastCash: number? = nil
+	local function refresh()
+		local value = Ctx.number("Cash")
+		cashGoal = value
+		if lastCash == nil or not Ctx.live then
+			shownCash = value
+			cash.Text = Economy.formatCash(value)
+		elseif value ~= lastCash then
+			countCash()
+			if value > lastCash then
+				Style.bump(cashCard, 0.05)
+			end
+		end
+		lastCash = value
+		income.Text = "+" .. Economy.formatRate(Ctx.number("Income")) .. "/s"
+		till.Text = "Till " .. Economy.formatCash(Ctx.number("Till"))
+
+		local stage = Ctx.attr("Stage")
+		local stageText = if type(stage) == "string" then stage else "Van"
+		stageName.Text = string.upper(stageText)
+		stageBadge.BackgroundColor3 = STAGE_COLOURS[stageText] or C.orange
+		local owned, total = Ctx.number("StageOwned"), Ctx.number("StageTotal")
+		local nextStage = Ctx.attr("NextStage")
+		local branches = Ctx.number("Branches")
+		if type(nextStage) == "string" and nextStage ~= "" then
+			stageNext.Text = string.format("%d/%d upgrades · next: %s", owned, math.max(total, 1), nextStage)
+		elseif total > 0 then
+			stageNext.Text = string.format("%d/%d upgrades · top stage", owned, total)
+		else
+			stageNext.Text = ""
+		end
+		if branches > 0 then
+			stageName.Text ..= "  ·  BRANCH " .. (branches + 1)
+		end
+		setStage(if total > 0 then owned / total else 0, Ctx.live)
+	end
+	Ctx.watch({ "Cash", "Till", "Income", "Stage", "StageOwned", "StageTotal", "NextStage", "Branches" }, refresh)
+	refresh()
+
+	local rushOn: boolean? = nil
+	local function setRush(now: number)
+		local endsAt = workspace:GetAttribute("RushEndsAt")
+		local nextAt = workspace:GetAttribute("NextRushAt")
+		local active = type(endsAt) == "number" and now < endsAt
+		if active then
+			rushText.Text = "2× RUSH!  " .. clock((endsAt :: number) - now)
+		elseif type(nextAt) == "number" then
+			rushText.Text = "Rush in " .. clock(nextAt - now)
+		else
+			rushText.Text = "Rush soon"
+		end
+		if active ~= rushOn then
+			rushOn = active
+			rush.BackgroundColor3 = if active then C.orange else C.navy
+			rush.BackgroundTransparency = if active then 0 else 0.18
+			rushStroke.Color = if active then C.gold else C.white
+			rushStroke.Transparency = if active then 0 else 0.82
+			rushStroke.Thickness = if active then 2.5 else 1.5
+			rushGrad.Color = if active
+				then ColorSequence.new(Color3.fromRGB(255, 240, 160), Color3.fromRGB(255, 170, 60))
+				else ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 180, 200))
+			rushIcon.Image = Style.iconId(if active then "flame" else "clock")
+			rushIcon.ImageColor3 = if active then C.white else C.gold
+			if active then
+				Style.popIn(rush)
+			end
+		end
+	end
+
 	return {
-		gui = gui,
-		cash = cash,
-		till = till,
-		income = income,
-		stage = stage,
-		rushBar = rushBar,
+		root = root,
 		toast = toast,
+		toastArea = toasts,
+		addMenu = addMenu,
+		cashCard = cashCard,
+		refresh = refresh,
+		setRush = setRush,
 	}
 end
 

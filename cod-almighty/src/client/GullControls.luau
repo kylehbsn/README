@@ -11,26 +11,20 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Responsive = require(script.Parent.Responsive)
 
 local GullControls = {}
 
-local FONT = Enum.Font.FredokaOne
+export type Controls = { warn: () -> (), showShoo: (boolean) -> () }
 
-local function corner(parent: Instance, px: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, px)
-	c.Parent = parent
-end
-
-function GullControls.start(gui: ScreenGui, toast: (string, Color3) -> ())
-	local player = Players.LocalPlayer
-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
-	local shoo = remotes:WaitForChild("Shoo") :: RemoteEvent
-	local warning = remotes:WaitForChild("GullWarning") :: RemoteEvent
-	local gullFolder = workspace:WaitForChild("Gulls")
+function GullControls.start(gui: Frame, toast: (string, Color3, string?) -> ()): Controls
+	local C = Style.Colour
+	local gullFolder = workspace:WaitForChild("Gulls", if Ctx.live then 30 else 1) or Instance.new("Folder")
 
 	local function myRoot(): BasePart?
-		local c = player.Character
+		local c = if Players.LocalPlayer then Players.LocalPlayer.Character else nil
 		return c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 	end
 
@@ -61,84 +55,129 @@ function GullControls.start(gui: ScreenGui, toast: (string, Color3) -> ())
 		if m then
 			local id = m:GetAttribute("GullId")
 			if type(id) == "number" then
-				shoo:FireServer(id)
+				Ctx.send("Shoo", id)
 			end
 		end
 	end
 
 	-- Big warning banner -------------------------------------------------------
-	local banner = Instance.new("TextLabel")
-	banner.Name = "GullWarning"
-	banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	banner.Position = UDim2.fromScale(0.5, 0.36)
-	banner.Size = UDim2.new(0.7, 0, 0, 80)
-	banner.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
-	banner.TextColor3 = Color3.new(1, 1, 1)
-	banner.Font = FONT
-	banner.TextScaled = true
-	banner.Text = "SEAGULLS INCOMING! Tap them to shoo!"
-	banner.Visible = false
-	banner.Parent = gui
-	corner(banner, 16)
-	local bl = Instance.new("UISizeConstraint")
-	bl.MaxSize = Vector2.new(560, 80)
-	bl.Parent = banner
-	local bp = Instance.new("UIPadding")
-	bp.PaddingTop = UDim.new(0, 10)
-	bp.PaddingBottom = UDim.new(0, 10)
-	bp.PaddingLeft = UDim.new(0, 12)
-	bp.PaddingRight = UDim.new(0, 12)
-	bp.Parent = banner
+	local banner = Style.make("Frame", {
+		Name = "GullWarning",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.36),
+		Size = UDim2.new(1, -32, 0, 84),
+		BackgroundColor3 = C.red,
+		Visible = false,
+		ZIndex = 10,
+	}, gui)
+	Style.corner(banner, 22)
+	Style.gradient(banner, Color3.fromRGB(255, 120, 100), Color3.fromRGB(205, 40, 40))
+	Style.stroke(banner, Color3.fromRGB(255, 220, 210), 3)
+	Style.make("UISizeConstraint", { MaxSize = Vector2.new(600, 84) }, banner)
+	local gullIcon = Style.icon(banner, "gull", 52)
+	gullIcon.AnchorPoint = Vector2.new(0, 0.5)
+	gullIcon.Position = UDim2.new(0, 16, 0.5, 0)
+	gullIcon.ZIndex = 10
+	local warnText = Style.text(banner, {
+		name = "Text",
+		text = "SEAGULLS INCOMING! Tap them to shoo!",
+		font = Style.Font.display,
+		colour = C.white,
+		scaled = { min = 14, max = 30 },
+		box = UDim2.new(1, -96, 1, -16),
+	})
+	warnText.Position = UDim2.fromOffset(80, 8)
+	warnText.ZIndex = 10
 
-	warning.OnClientEvent:Connect(function(ownerUserId: unknown, ownerName: unknown, plotPos: unknown)
-		if ownerUserId == player.UserId then
-			banner.Visible = true
-			task.delay(Config.Gulls.WarningSeconds + 1.5, function()
+	local warnToken = 0
+	local function warn()
+		warnToken += 1
+		local token = warnToken
+		banner.Visible = true
+		Style.popIn(banner)
+		-- a gentle pulse while it's up
+		task.spawn(function()
+			while token == warnToken and banner.Visible do
+				Style.bump(banner, 0.04)
+				task.wait(0.6)
+			end
+		end)
+		task.delay(Config.Gulls.WarningSeconds + 1.5, function()
+			if token == warnToken then
 				banner.Visible = false
-			end)
+			end
+		end)
+	end
+
+	Ctx.on("GullWarning", function(ownerUserId: unknown, ownerName: unknown, plotPos: unknown)
+		if ownerUserId == Ctx.userId then
+			warn()
 		elseif type(ownerName) == "string" and typeof(plotPos) == "Vector3" then
 			local root = myRoot()
 			if root and (root.Position - (plotPos :: Vector3)).Magnitude < 120 then
-				toast("Gulls are raiding " .. ownerName .. "'s chippy! Help shoo them!", Color3.fromRGB(220, 80, 60))
+				toast("Gulls are raiding " .. ownerName .. "'s chippy! Help shoo them!", C.red, "gull")
 			end
 		end
 	end)
 
 	-- SHOO! button: right side, above the jump button, only when gulls are close
-	local button = Instance.new("TextButton")
-	button.Name = "ShooButton"
-	button.AnchorPoint = Vector2.new(1, 1)
-	button.Position = UDim2.new(1, -24, 1, -190)
-	button.Size = UDim2.new(0, 130, 0, 130)
-	button.BackgroundColor3 = Color3.fromRGB(255, 210, 50)
-	button.TextColor3 = Color3.fromRGB(60, 40, 0)
-	button.Font = FONT
-	button.TextScaled = true
-	button.Text = "SHOO!"
-	button.Visible = false
-	button.Parent = gui
-	corner(button, 65)
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 4
-	stroke.Color = Color3.fromRGB(60, 40, 0)
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = button
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 30)
-	pad.PaddingBottom = UDim.new(0, 30)
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 12)
-	pad.Parent = button
+	local button = Style.make("TextButton", {
+		Name = "ShooButton",
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromOffset(120, 120),
+		BackgroundColor3 = C.gold,
+		AutoButtonColor = false,
+		Text = "",
+		Visible = false,
+		ZIndex = 10,
+	}, gui)
+	button:SetAttribute("HudBlock", true)
+	Style.corner(button, 60)
+	Style.gradient(button, Color3.fromRGB(255, 240, 150), Color3.fromRGB(245, 170, 20))
+	Style.stroke(button, Color3.fromRGB(120, 70, 0), 4)
+	local shooIcon = Style.icon(button, "gull", 46, Color3.fromRGB(90, 50, 0))
+	shooIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	shooIcon.Position = UDim2.fromScale(0.5, 0.36)
+	shooIcon.ZIndex = 10
+	local shooText = Style.text(button, {
+		name = "Label",
+		text = "SHOO!",
+		font = Style.Font.display,
+		colour = Color3.fromRGB(90, 50, 0),
+		size = 26,
+		align = Enum.TextXAlignment.Center,
+		box = UDim2.new(1, 0, 0, 30),
+	})
+	shooText.AnchorPoint = Vector2.new(0.5, 0)
+	shooText.Position = UDim2.fromScale(0.5, 0.58)
+	shooText.ZIndex = 10
+	Style.interact(button)
 	button.Activated:Connect(function()
 		shooModel(nearestGull())
 	end)
-
-	task.spawn(function()
-		while true do
-			button.Visible = nearestGull() ~= nil
-			task.wait(0.25)
-		end
+	Responsive.onChange(function(info)
+		-- above Roblox's jump button on touch screens; bottom-right otherwise
+		local lift = if Ctx.touch then (if info.layout == "short" then 150 else 200) else 24
+		button.Position = UDim2.new(1, -24, 1, -lift)
 	end)
+
+	local function showShoo(on: boolean)
+		if on and not button.Visible then
+			button.Visible = true
+			Style.popIn(button)
+		elseif not on then
+			button.Visible = false
+		end
+	end
+
+	if Ctx.live then
+		task.spawn(function()
+			while true do
+				showShoo(nearestGull() ~= nil)
+				task.wait(0.25)
+			end
+		end)
+	end
 
 	-- Tap or click straight on a gull -------------------------------------------
 	local params = RaycastParams.new()
@@ -169,6 +208,9 @@ function GullControls.start(gui: ScreenGui, toast: (string, Color3) -> ())
 	end)
 
 	-- Controller X / keyboard E: shoo the nearest -------------------------------
+	if not Ctx.live then
+		return { warn = warn, showShoo = showShoo }
+	end
 	ContextActionService:BindAction("ShooGull", function(_, state: Enum.UserInputState)
 		if state == Enum.UserInputState.Begin then
 			local m = nearestGull()
@@ -179,6 +221,7 @@ function GullControls.start(gui: ScreenGui, toast: (string, Color3) -> ())
 		end
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.KeyCode.ButtonX, Enum.KeyCode.E)
+	return { warn = warn, showShoo = showShoo }
 end
 
 return GullControls
