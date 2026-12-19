@@ -186,7 +186,6 @@ local function dump(stateName)
 					local size = if o.TextScaled then nil else o.TextSize * scale
 					if o.TextScaled then
 						-- find the size the engine chose: the biggest that fits the box
-						local pad = o:FindFirstChildOfClass("UIPadding")
 						local box = o.AbsoluteSize / scale
 						if pad then
 							box -= Vector2.new(pad.PaddingLeft.Offset + pad.PaddingRight.Offset, pad.PaddingTop.Offset + pad.PaddingBottom.Offset)

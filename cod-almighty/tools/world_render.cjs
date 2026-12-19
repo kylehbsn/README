@@ -1,0 +1,218 @@
+// Draws the world from tests/cloud/world_dump.luau's part list with three.js,
+// from a set of camera spots, so the map can be checked without a device.
+// Shapes, sizes, positions, colours, textures and sign text are the real
+// ones; lighting is an approximation of Roblox's (sun, sky light, shadows),
+// and character meshes are drawn as boxes.
+//
+// usage: node tools/world_render.cjs world.json outDir threeDir [width height]
+//   threeDir: a folder with node_modules/three (npm i three)
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright");
+
+const [worldFile, outDir, threeDir, W = "1280", H = "720"] = process.argv.slice(2);
+const root = path.join(__dirname, "..");
+fs.mkdirSync(outDir, { recursive: true });
+const world = JSON.parse(fs.readFileSync(worldFile, "utf8"));
+
+const ids = JSON.parse(fs.readFileSync(path.join(root, "art/image_ids.json"), "utf8"));
+const images = {};
+for (const [key, id] of Object.entries(ids)) {
+	const file = path.join(root, "art", key + ".png");
+	if (fs.existsSync(file)) images[String(id)] = "data:image/png;base64," + fs.readFileSync(file).toString("base64");
+}
+
+const P = world.plots;
+const VIEWS = {
+	overview: { pos: [0, 70, 150], look: [0, 0, -25], fov: 55 },
+	aerial: { pos: [0, 300, 140], look: [0, 0, -10], fov: 55 },
+	spawn: { pos: [0, 6, 16], look: [0, 5, -20], fov: 70 },
+	plot1_shop: { pos: [P[0][0] + 6, 16, 30], look: [P[0][0], 6, -25], fov: 60 },
+	plot2_kiosk: { pos: [P[1][0] + 6, 14, 26], look: [P[1][0], 5, -25], fov: 60 },
+	plot3_van: { pos: [P[2][0] + 4, 10, 18], look: [P[2][0], 4, -22], fov: 60 },
+	plot_free: { pos: [P[4][0], 12, 22], look: [P[4][0], 3, -25], fov: 60 },
+	beach: { pos: [-40, 8, 60], look: [-60, 2, 20], fov: 65 },
+	lighthouse: { pos: [-230, 25, 90], look: [-292, 40, 168], fov: 60 },
+	pier: { pos: [200, 25, 60], look: [290, 5, 130], fov: 60 },
+	street: { pos: [-60, 8, -60], look: [-120, 6, -25], fov: 65 },
+};
+
+const html = `<!doctype html><html><head><style>html,body{margin:0;background:#000}</style>
+<script type="importmap">{"imports":{"three":"http://local/three.module.js"}}</script>
+</head><body><script type="module">
+import * as THREE from "three";
+const world = window.WORLD, images = window.IMAGES;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(${W}, ${H});
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd4f5);
+scene.fog = new THREE.Fog(0xcfe6f7, 220, 900);
+const hex = (h) => new THREE.Color("#" + h);
+
+// light: sun from the clock time, plus sky/ground fill
+const hemi = new THREE.HemisphereLight(0xdbeeff, 0xc9b48a, 1.25);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+const t = (world.lighting.clock - 6) / 12 * Math.PI;
+sun.position.set(-Math.cos(t) * 300, Math.sin(t) * 300 + 40, -160);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+const sc = sun.shadow.camera; sc.left = -380; sc.right = 380; sc.top = 380; sc.bottom = -380; sc.far = 1200;
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+const loader = new THREE.TextureLoader();
+const texCache = {};
+function tex(id, ru, rv) {
+	const src = images[id];
+	if (!src) return null;
+	const t = loader.load(src);
+	t.colorSpace = THREE.SRGBColorSpace;
+	t.wrapS = t.wrapT = THREE.RepeatWrapping;
+	t.repeat.set(ru, rv);
+	t.anisotropy = 8;
+	return t;
+}
+function textTexture(text, fg, bg) {
+	const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+	const g = c.getContext("2d");
+	if (bg) { g.fillStyle = "#" + bg; g.fillRect(0, 0, 512, 256); }
+	g.fillStyle = "#" + fg; g.textAlign = "center"; g.textBaseline = "middle";
+	let size = 120; g.font = "bold " + size + "px sans-serif";
+	while (g.measureText(text).width > 480 && size > 20) { size -= 4; g.font = "bold " + size + "px sans-serif"; }
+	g.fillText(text, 256, 128);
+	const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+function baseMaterial(p) {
+	const colour = hex(p.col);
+	const opts = { color: colour, roughness: 0.82, metalness: 0 };
+	if (p.m === "Neon") return new THREE.MeshBasicMaterial({ color: colour.clone().multiplyScalar(1.6) });
+	if (p.m === "Metal" || p.m === "DiamondPlate" || p.m === "CorrodedMetal") { opts.metalness = 0.55; opts.roughness = 0.45; }
+	if (p.m === "SmoothPlastic") opts.roughness = 0.6;
+	if (p.m === "Glass" || p.m === "ForceField") { opts.transparent = true; opts.opacity = 0.45; opts.roughness = 0.1; }
+	if (p.t > 0) { opts.transparent = true; opts.opacity = Math.min(opts.opacity ?? 1, 1 - p.t); }
+	return new THREE.MeshStandardMaterial(opts);
+}
+
+// Roblox faces -> BoxGeometry material slots (px nx py ny pz nz); Front is -Z
+const FACE = { Right: 0, Left: 1, Top: 2, Bottom: 3, Back: 4, Front: 5 };
+function faceDims(face, s) {
+	if (face === "Right" || face === "Left") return [s[2], s[1]];
+	if (face === "Top" || face === "Bottom") return [s[0], s[2]];
+	return [s[0], s[1]];
+}
+
+function wedgeGeometry() {
+	// Roblox wedge: slope rises from the front-bottom edge to the back-top edge
+	const g = new THREE.BufferGeometry();
+	const v = [
+		-0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, -0.5, -0.5, 0.5, // bottom
+		-0.5, 0.5, 0.5, 0.5, 0.5, 0.5, // top back edge
+	];
+	const idx = [0, 2, 1, 0, 3, 2, /*back*/ 3, 4, 5, 3, 5, 2, /*slope*/ 0, 1, 5, 0, 5, 4, /*sides*/ 0, 4, 3, 1, 2, 5];
+	g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+	g.setIndex(idx); g.computeVertexNormals();
+	return g;
+}
+const WEDGE = wedgeGeometry();
+
+for (const p of world.parts) {
+	const s = p.s;
+	let geo, scale = [s[0], s[1], s[2]];
+	let mats = baseMaterial(p);
+	if (p.mesh === "Sphere" || p.sh === "ball") {
+		geo = new THREE.SphereGeometry(0.5, 24, 16);
+		if (p.ms) scale = [s[0] * p.ms[0], s[1] * p.ms[1], s[2] * p.ms[2]];
+	} else if (p.sh === "cyl" || p.mesh === "Cylinder") {
+		geo = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
+		geo.rotateZ(Math.PI / 2); // Roblox cylinders run along X
+	} else if (p.sh === "wedge" || p.mesh === "Wedge") {
+		geo = WEDGE;
+	} else {
+		geo = new THREE.BoxGeometry(1, 1, 1);
+		if (p.tx || p.sg) {
+			const base = mats;
+			mats = [base, base, base, base, base, base];
+			for (const tx of p.tx || []) {
+				const [face, id, colour, transp, su, sv] = tx;
+				const slot = FACE[face]; if (slot === undefined) continue;
+				const [fu, fv] = faceDims(face, s);
+				const map = su ? tex(id, fu / su, fv / sv) : tex(id, 1, 1);
+				if (!map) continue;
+				const m = base.clone(); m.map = map;
+				m.color = hex(colour).multiply(su ? hex(p.col).lerp(new THREE.Color(1, 1, 1), 0.55) : new THREE.Color(1, 1, 1));
+				if (!su) { m.transparent = true; m.alphaTest = 0.05; }
+				mats[slot] = m;
+			}
+			if (p.sg) {
+				const [face, text, fg, bg] = p.sg;
+				const slot = FACE[face];
+				if (slot !== undefined) { const m = base.clone(); m.map = textTexture(text, fg, bg || p.col); m.color = new THREE.Color(1, 1, 1); mats[slot] = m; }
+			}
+		}
+	}
+	const mesh = new THREE.Mesh(geo, mats);
+	const c = p.c;
+	const x = new THREE.Vector3(c[3], c[4], c[5]), y = new THREE.Vector3(c[6], c[7], c[8]);
+	const z = new THREE.Vector3().crossVectors(x, y);
+	mesh.matrixAutoUpdate = false;
+	const m4 = new THREE.Matrix4().makeBasis(x, y, z);
+	m4.scale(new THREE.Vector3(scale[0], scale[1], scale[2]));
+	m4.setPosition(c[0], c[1], c[2]);
+	mesh.matrix.copy(m4);
+	const big = s[0] * s[1] * s[2];
+	mesh.castShadow = p.m !== "Neon" && p.t < 0.5 && big < 20000;
+	mesh.receiveShadow = true;
+	scene.add(mesh);
+	if (p.li) {
+		const l = new THREE.PointLight(hex(p.li[0]), p.li[1] * 0.6, p.li[2]);
+		l.position.set(c[0], c[1], c[2]);
+		scene.add(l);
+	}
+}
+// terrain water
+const water = new THREE.Mesh(new THREE.PlaneGeometry(1800, 500), new THREE.MeshStandardMaterial({ color: hex(world.lighting.water), roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.82 }));
+water.rotation.x = -Math.PI / 2; water.position.set(0, -2.7, 290); water.receiveShadow = true;
+scene.add(water);
+
+const camera = new THREE.PerspectiveCamera(60, ${W} / ${H}, 0.5, 3000);
+window.shoot = (v) => {
+	camera.fov = v.fov; camera.updateProjectionMatrix();
+	camera.position.set(...v.pos); camera.lookAt(...v.look);
+	renderer.render(scene, camera);
+	return renderer.domElement.toDataURL("image/png");
+};
+window.ready = true;
+</script></body></html>`;
+
+(async () => {
+	const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+	const page = await browser.newPage({ viewport: { width: +W, height: +H } });
+	page.on("console", (m) => { if (m.type() === "error") console.log("page:", m.text()); });
+	page.on("pageerror", (e) => console.log("page error:", e.message));
+	await page.addInitScript(([w, i]) => { window.WORLD = w; window.IMAGES = i; }, [world, images]);
+	// module scripts can't load from file://, so serve both files from memory
+	const threeJs = fs.readFileSync(path.join(threeDir, "node_modules/three/build/three.module.js"));
+	await page.route("http://local/**", (route) => {
+		const url = route.request().url();
+		if (url.endsWith("three.module.js")) return route.fulfill({ body: threeJs, contentType: "text/javascript" });
+		return route.fulfill({ body: html, contentType: "text/html" });
+	});
+	await page.goto("http://local/world.html");
+	await page.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
+	await page.waitForTimeout(1500); // textures
+	const only = process.env.VIEWS ? process.env.VIEWS.split(",") : Object.keys(VIEWS);
+	for (const name of only) {
+		const data = await page.evaluate((v) => window.shoot(v), VIEWS[name]);
+		fs.writeFileSync(path.join(outDir, name + ".png"), Buffer.from(data.split(",")[1], "base64"));
+		console.log("wrote", name);
+	}
+	await browser.close();
+})();

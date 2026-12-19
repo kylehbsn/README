@@ -1,0 +1,168 @@
+--!nocheck
+-- Cloud world dump: builds the seafront and all six plots on a Roblox server
+-- (plot 1 fully upgraded to the Shop, plot 2 a Kiosk, plot 3 a Van, the rest
+-- free) with customers, then lists every visible part so tools/world_render.cjs
+-- can draw it from any angle. Also reports floating parts: anchored parts
+-- with nothing under them that aren't meant to hover.
+
+local HttpService = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
+local RS = game:GetService("ReplicatedStorage")
+local S = game:GetService("ServerScriptService").Server
+
+local Config = require(RS.Shared.Config)
+local Economy = require(RS.Shared.Economy)
+local Rigs = require(S.Rigs)
+local World = require(S.World)
+local Plot = require(S.Plot)
+
+Rigs.init()
+World.build()
+local plots = {}
+for i = 1, 6 do
+	plots[i] = Plot.new(i)
+end
+local function ownUpTo(plot, stage)
+	local order = { Van = 1, Kiosk = 2, Shop = 3 }
+	local st = Economy.newState()
+	for _, u in Config.Upgrades do
+		if order[u.stage] <= order[stage] and (u.unlocks == nil or order[u.unlocks] <= order[stage]) then
+			st.owned[u.id] = true
+		end
+	end
+	st.till = 400
+	plot:refresh(st)
+	plot:setPasses(stage == "Shop", stage == "Shop")
+end
+ownUpTo(plots[1], "Shop")
+ownUpTo(plots[2], "Kiosk")
+ownUpTo(plots[3], "Van")
+task.wait(1)
+
+local function hex(c)
+	return string.format("%02x%02x%02x", math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
+end
+local function r2(n)
+	return math.floor(n * 100 + 0.5) / 100
+end
+
+local parts = {}
+local shapes = { [Enum.PartType.Ball] = "ball", [Enum.PartType.Cylinder] = "cyl", [Enum.PartType.Wedge] = "wedge", [Enum.PartType.CornerWedge] = "cwedge" }
+for _, d in workspace:GetDescendants() do
+	if d:IsA("BasePart") and d.Transparency < 0.98 and d.Name ~= "Terrain" then
+		local cf = d.CFrame
+		local p = {
+			n = d.Name,
+			s = { r2(d.Size.X), r2(d.Size.Y), r2(d.Size.Z) },
+			c = { r2(cf.X), r2(cf.Y), r2(cf.Z), r2(cf.XVector.X), r2(cf.XVector.Y), r2(cf.XVector.Z), r2(cf.YVector.X), r2(cf.YVector.Y), r2(cf.YVector.Z) },
+			col = hex(d.Color),
+			m = d.Material.Name,
+			t = r2(d.Transparency),
+		}
+		if d:IsA("Part") then
+			p.sh = shapes[d.Shape]
+		elseif d:IsA("WedgePart") then
+			p.sh = "wedge"
+		elseif d:IsA("MeshPart") then
+			p.sh = "mesh"
+		end
+		local mesh = d:FindFirstChildOfClass("SpecialMesh")
+		if mesh then
+			p.mesh = mesh.MeshType.Name
+			p.ms = { r2(mesh.Scale.X), r2(mesh.Scale.Y), r2(mesh.Scale.Z) }
+		end
+		local tex = {}
+		for _, t in d:GetChildren() do
+			if (t:IsA("Texture") or t:IsA("Decal")) and t.Transparency < 0.98 then
+				local id = string.match(t.Texture, "%d+")
+				if id then
+					local e = { t.Face.Name, id, hex(t.Color3), r2(t.Transparency) }
+					if t:IsA("Texture") then
+						table.insert(e, r2(t.StudsPerTileU))
+						table.insert(e, r2(t.StudsPerTileV))
+					end
+					table.insert(tex, e)
+				end
+			end
+		end
+		if #tex > 0 then
+			p.tx = tex
+		end
+		if d:FindFirstChildOfClass("SurfaceGui") then
+			local sg = d:FindFirstChildOfClass("SurfaceGui")
+			local label = sg:FindFirstChildWhichIsA("TextLabel", true)
+			if label and label.Text ~= "" then
+				p.sg = { sg.Face.Name, label.Text, hex(label.TextColor3), if label.BackgroundTransparency < 1 then hex(label.BackgroundColor3) else nil }
+			end
+		end
+		local light = d:FindFirstChildWhichIsA("Light")
+		if light and light.Enabled then
+			p.li = { hex(light.Color), r2(light.Brightness), r2(light.Range) }
+		end
+		table.insert(parts, p)
+	end
+end
+
+-- Floating check: anchored, collidable-looking parts whose bottom has empty
+-- space under it, ignoring things meant to hover (lights, signs, flags...).
+local floating = {}
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Exclude
+local HOVER = { "Bunting", "Flag", "Cloud", "Gull", "Beam", "Light", "Glow", "Sign", "Wire", "Lamp", "Rope", "Sky", "Balloon", "Kite", "Bird" }
+local checked = 0
+for _, d in workspace:GetDescendants() do
+	if d:IsA("BasePart") and d.Anchored and d.Transparency < 0.5 and d.Size.Magnitude > 1.5 and checked < 6000 then
+		local skip = false
+		for _, w in HOVER do
+			if string.find(d.Name, w) or (d.Parent and string.find(d.Parent.Name, w)) then
+				skip = true
+			end
+		end
+		if not skip and d.Position.Y > 1 then
+			checked += 1
+			params.FilterDescendantsInstances = { d }
+			local bottom = d.Position - Vector3.new(0, d.Size.Y / 2 + 0.05, 0)
+			local hit = workspace:Raycast(bottom, Vector3.new(0, -3, 0), params)
+			-- also try the corners (a table on four legs has nothing under its middle)
+			if not hit then
+				local half = d.Size / 2
+				for _, o in { Vector3.new(half.X, 0, half.Z), Vector3.new(-half.X, 0, half.Z), Vector3.new(half.X, 0, -half.Z), Vector3.new(-half.X, 0, -half.Z) } do
+					hit = hit or workspace:Raycast(bottom + d.CFrame:VectorToWorldSpace(o) * 0.9, Vector3.new(0, -3, 0), params)
+				end
+			end
+			-- and something touching its sides or top holding it up
+			if not hit then
+				local touching = workspace:GetPartBoundsInBox(d.CFrame, d.Size + Vector3.new(0.3, 0.3, 0.3))
+				for _, t in touching do
+					if t ~= d and t.Transparency < 1 then
+						hit = true
+						break
+					end
+				end
+			end
+			if not hit then
+				table.insert(floating, d:GetFullName() .. " @ " .. tostring(Vector3.new(math.floor(d.Position.X), math.floor(d.Position.Y), math.floor(d.Position.Z))))
+			end
+		end
+	end
+end
+
+local plotCF = {}
+for i = 1, 6 do
+	local cf = World.plotCFrame(i)
+	plotCF[i] = { cf.X, cf.Y, cf.Z }
+end
+
+return HttpService:JSONEncode({
+	lighting = {
+		clock = Lighting.ClockTime,
+		ambient = hex(Lighting.Ambient),
+		outdoor = hex(Lighting.OutdoorAmbient),
+		brightness = Lighting.Brightness,
+		water = hex(workspace.Terrain.WaterColor),
+	},
+	plots = plotCF,
+	count = #parts,
+	parts = parts,
+	floating = floating,
+})

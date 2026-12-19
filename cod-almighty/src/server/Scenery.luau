@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
+local Town = require(script.Parent.Town)
 
 local Scenery = {}
 
@@ -33,8 +34,8 @@ end
 
 function Scenery.lighting()
 	Lighting.ExposureCompensation = 0.1
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.4
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 0.7
 	effect("Atmosphere", {
 		Density = 0.28,
 		Offset = 0.1,
@@ -139,10 +140,8 @@ local function lifebuoy(parent: Instance, at: Vector3)
 end
 
 local function headland(parent: Instance, x: number, z: number)
-	-- distant green cliffs with white chalk faces
-	Build.part(parent, { Name = "Cliff", Size = Vector3.new(160, 40, 80), CFrame = CFrame.new(x, 14, z), Color = Color3.fromRGB(240, 238, 225), Material = Enum.Material.Limestone, CanCollide = false })
-	Build.part(parent, { Name = "Grass", Size = Vector3.new(164, 6, 84), CFrame = CFrame.new(x, 36, z), Color = Color3.fromRGB(110, 190, 90), Material = Enum.Material.Grass, CanCollide = false })
-	Build.part(parent, { Name = "Hill", shape = "Ball", Size = Vector3.new(90, 40, 70), CFrame = CFrame.new(x, 38, z + 10), Color = Color3.fromRGB(100, 180, 80), Material = Enum.Material.Grass, CanCollide = false })
+	-- distant green cliffs with rugged white chalk faces
+	Town.cliff(parent, Vector3.new(x, 0, z), 170, Random.new(math.floor(x)))
 end
 
 -- Things that gently bob on the water (moved on each player's device by
@@ -163,7 +162,7 @@ local function boat(parent: Instance, at: CFrame, hull: Color3, sail: boolean)
 	local m = Instance.new("Model")
 	m.Name = "Boat"
 	local base = plain(m, { Name = "Hull", Size = Vector3.new(4, 2, 12), CFrame = at * CFrame.new(0, 0.6, 0), Color = hull, Material = Enum.Material.WoodPlanks })
-	plain(m, { Name = "Bow", shape = "Wedge", Size = Vector3.new(4, 2, 4), CFrame = at * CFrame.new(0, 0.6, -8), Color = hull, Material = Enum.Material.WoodPlanks })
+	plain(m, { Name = "Bow", shape = "Wedge", Size = Vector3.new(4, 2, 4), CFrame = at * CFrame.new(0, 0.6, -8) * CFrame.Angles(0, 0, math.pi), Color = hull, Material = Enum.Material.WoodPlanks })
 	plain(m, { Name = "Stripe", Size = Vector3.new(4.1, 0.4, 12), CFrame = at * CFrame.new(0, 1.3, 0), Color = Color3.new(1, 1, 1) })
 	if sail then
 		plain(m, { Name = "Mast", Size = Vector3.new(0.3, 12, 0.3), CFrame = at * CFrame.new(0, 7, -1), Color = Color3.fromRGB(150, 110, 70) })

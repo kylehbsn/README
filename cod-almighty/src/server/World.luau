@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
 local Scenery = require(script.Parent.Scenery)
+local Town = require(script.Parent.Town)
 
 local World = {}
 
@@ -52,7 +53,7 @@ local function beachHut(parent: Instance, pos: Vector3, colour: Color3)
 			shape = "Wedge",
 			Size = Vector3.new(7, 2.5, 3.5),
 			CFrame = CFrame.new(pos + Vector3.new(0, 8.25, side * 1.75))
-				* CFrame.Angles(0, if side == 1 then 0 else math.pi, 0),
+				* CFrame.Angles(0, if side == 1 then math.pi else 0, 0),
 			Color = Color3.fromRGB(250, 250, 250),
 		})
 	end
@@ -216,6 +217,8 @@ function World.build(): Folder
 	Scenery.beachDetails(folder, length)
 	Scenery.landmarks(folder, length)
 	Scenery.seaLife(folder, length)
+	Town.build(folder, length)
+	Town.welcome(folder)
 
 	-- Puddles: invisible until it drizzles (see Weather)
 	local r = Random.new(11)
