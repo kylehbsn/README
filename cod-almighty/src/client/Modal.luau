@@ -20,6 +20,7 @@ export type Panel = {
 	toggle: () -> (),
 	isOpen: () -> boolean,
 	onOpen: ((() -> ()) -> ()),
+	onClose: ((() -> ()) -> ()),
 	setTitle: (string) -> (),
 }
 
@@ -173,6 +174,7 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 	bodyList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 
 	local openHandlers: { () -> () } = {}
+	local closeHandlers: { () -> () } = {}
 	local panel: Panel
 	local isOpen = false
 	local closing = 0
@@ -187,6 +189,9 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 		end
 		closing += 1
 		local token = closing
+		for _, fn in closeHandlers do
+			task.spawn(fn)
+		end
 		Style.tween(backdrop, 0.15, { BackgroundTransparency = 1 })
 		Style.tween(Style.scaleOf(frame), TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.9 })
 		task.delay(0.14, function()
@@ -239,6 +244,9 @@ function Modal.create(root: GuiObject, o: Opts): Panel
 		onOpen = function(fn: () -> ())
 			table.insert(openHandlers, fn)
 		end,
+		onClose = function(fn: () -> ())
+			table.insert(closeHandlers, fn)
+		end,
 		setTitle = function(text: string)
 			title.Text = text
 		end,
@@ -256,6 +264,7 @@ function Modal.clear(body: Instance)
 end
 
 -- A small centred message with one or two buttons (daily reward, branch).
+-- The first button is the "safe" answer: it is also what closing it means.
 export type Dialog = {
 	frame: Frame,
 	show: (title: string, body: string) -> (),
@@ -295,6 +304,7 @@ function Modal.dialog(
 	}, panel.body)
 	Style.list(row, true, 12, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
 	local share = 1 / #buttons
+	local answered = true
 	for i, spec in buttons do
 		local b = Style.button(row, {
 			text = spec.text,
@@ -303,15 +313,28 @@ function Modal.dialog(
 			order = i,
 		})
 		b.Activated:Connect(function()
+			if answered then
+				return
+			end
+			answered = true
 			panel.close()
 			spec.onTap()
 		end)
 	end
+	-- Closing it any other way (the X, tapping outside, another panel opening)
+	-- counts as the first button, so the server is never left waiting.
+	panel.onClose(function()
+		if not answered then
+			answered = true
+			buttons[1].onTap()
+		end
+	end)
 	return {
 		frame = panel.frame,
 		show = function(titleText: string, bodyText: string)
 			panel.setTitle(titleText)
 			message.Text = bodyText
+			answered = false
 			panel.open()
 		end,
 		hide = panel.close,

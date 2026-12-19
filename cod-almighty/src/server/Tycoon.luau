@@ -29,7 +29,7 @@ type Session = {
 	queue: Customers.Queue?,
 	lastPay: number,
 	lastTooDear: number,
-	branchOffered: boolean,
+	branchOfferedAt: number,
 	nextRaidAt: number,
 	nextVipAt: number,
 	dailyOffer: { today: number, amount: number }?,
@@ -120,8 +120,10 @@ local function onButton(player: Player, id: string)
 		return
 	end
 	if id == Plot.BRANCH_ID then
-		if Economy.canOpenBranch(s.state) and not s.branchOffered then
-			s.branchOffered = true
+		-- ask again after a few seconds (in case the box was missed or closed)
+		local now = os.clock()
+		if Economy.canOpenBranch(s.state) and now - s.branchOfferedAt > 4 then
+			s.branchOfferedAt = now
 			local next = s.state.branches + 1
 			Remotes.BranchPrompt:FireClient(player, math.floor(next * Config.Economy.BranchBonus * 100 + 0.5))
 		end
@@ -174,7 +176,6 @@ local function onOpenBranch(player: Player, confirmed: unknown)
 	if not s or not branchLimit(player) then
 		return
 	end
-	s.branchOffered = false
 	if confirmed ~= true then
 		return
 	end
@@ -293,7 +294,7 @@ local function onPlayerAdded(player: Player)
 		queue = nil,
 		lastPay = os.clock(),
 		lastTooDear = 0,
-		branchOffered = false,
+		branchOfferedAt = -math.huge,
 		nextRaidAt = os.clock() + nextRaidDelay(),
 		nextVipAt = os.clock() + nextVipDelay(),
 		dailyOffer = nil,
