@@ -2,7 +2,7 @@
 
 A daft British seaside chippy tycoon for Roblox. Start with a rusty chip van, fry your way up to a proper shop, and fight off the seagulls.
 
-**Status: version one complete (milestone 5 of 5).** Six plots, 34 upgrades across three stages (Van, Kiosk, Shop), new branches, saving, seagull raids, Friday Night Rush, a tutorial, a daily reward, a leaderboard, a shop for paid items, settings with music and sound toggles, and some confetti.
+**Status: version one complete (milestone 5 of 5).** Six plots, 47 upgrades across four stages (Van, Kiosk, Shop, Pier), new branches, saving, seagull raids, Friday Night Rush, a tutorial, a daily reward, a leaderboard, a shop for paid items, settings with music and sound toggles, and some confetti.
 
 **Start here: [GUIDE.md](GUIDE.md)** explains, step by step on an iPad, how to test the game, create the paid items, add sounds, go public, and what to check. It also has the store description and promo ideas.
 
@@ -30,8 +30,9 @@ Only the game's owner sees the purple **TEST** button, the last tile in the menu
 - Customers walk up the promenade, queue at the hatch and pay. Their money goes into the **till**.
 - Step on the **golden pad** by the till to bank the money.
 - Step on a **green button** to buy that upgrade. Red means you can't afford it yet.
-- Buy everything in a stage and the next stage's button appears: Van → Kiosk → Shop.
-- Finish the Shop and a gold **Open a New Branch** button appears. It asks first, then starts you again with +25% earnings for good.
+- Buy everything in a stage and the next stage's button appears: Van → Kiosk → Shop → Pier.
+- **The Pier**: a walkway out over the sea from your plot, with a platform at the end for a kiosk, candy floss, ice cream, an arcade, a helter skelter, a big wheel and more.
+- Finish the Pier and a gold **Open a New Branch** button appears. It asks first, then starts you again with +25% earnings for good.
 - Your progress saves automatically every minute, when you leave and when the server shuts down.
 - **Seagulls** raid every 1 to 2 minutes (not in your first 2 minutes). Tap them, press the big **SHOO!** button, or press X on a controller. Ignore them and they nick a little from your uncollected till, never your bank. Help on other people's plots to share the bonus.
 - **Friday Night Rush**: every 15 minutes the whole server earns double for 3 minutes, with extra customers.
@@ -44,7 +45,7 @@ Only the game's owner sees the purple **TEST** button, the last tile in the menu
 - **STYLE**: pick colours for your kitchen tiles, floor and awning, and put out decorations (flower bed, fish flag, lobster pots, surfboard, delivery scooter). Some unlock as you grow.
 - **Likes**: tap **Like** at someone else's chippy sign, once a day per chippy. Totals show on their sign and on the pink **Best Chippies** board.
 - **Events**: every 6-10 minutes (never during a rush): a **coach party** (faster customers, +50% cash for 90s), a **sunny spell** (+25% for 2 min) or a **Boss Gull** that needs 6 shoos and pays 5x the bonus.
-- **Badges**: 8 milestone badges. They're listed in `Config.Badges`; each needs creating on Roblox and its ID pasting in (0 = not awarded yet).
+- **Badges**: 9 milestone badges (the newest: End of the Pier). They're listed in `Config.Badges`; each needs creating on Roblox and its ID pasting in (0 = not awarded yet).
 
 ## Paid items
 

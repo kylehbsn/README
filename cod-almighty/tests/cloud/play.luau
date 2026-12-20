@@ -86,7 +86,7 @@ step("play to a second branch", function()
 			lastStage = stage
 		end
 		if Economy.canOpenBranch(state) then
-			table.insert(timeline, "shop complete at " .. math.floor(played / 60 * 10) / 10 .. " min")
+			table.insert(timeline, "pier complete at " .. math.floor(played / 60 * 10) / 10 .. " min")
 			assert(Economy.openBranch(state), "openBranch failed")
 		end
 	end

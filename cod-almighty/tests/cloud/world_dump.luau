@@ -27,7 +27,7 @@ for i = 1, 6 do
 	plots[i] = Plot.new(i)
 end
 local function ownUpTo(plot, stage)
-	local order = { Van = 1, Kiosk = 2, Shop = 3 }
+	local order = { Van = 1, Kiosk = 2, Shop = 3, Pier = 4 }
 	local st = Economy.newState()
 	for _, u in Config.Upgrades do
 		if order[u.stage] <= order[stage] and (u.unlocks == nil or order[u.unlocks] <= order[stage]) then
@@ -36,9 +36,10 @@ local function ownUpTo(plot, stage)
 	end
 	st.till = 400
 	plot:refresh(st)
-	plot:setPasses(stage == "Shop", stage == "Shop")
+	plot:setPasses(stage ~= "Van", stage ~= "Van")
 end
 ownUpTo(plots[1], "Shop")
+ownUpTo(plots[4], "Pier")
 ownUpTo(plots[2], "Kiosk")
 ownUpTo(plots[3], "Van")
 task.wait(1)

@@ -46,6 +46,10 @@ const VIEWS = {
 	lighthouse: { pos: [-230, 25, 90], look: [-292, 40, 168], fov: 60 },
 	pier: { pos: [200, 25, 60], look: [290, 5, 130], fov: 60 },
 	street: { pos: [-60, 8, -60], look: [-120, 6, -25], fov: 65 },
+	my_pier: { pos: [P[3][0] - 45, 40, 30], look: [P[3][0], 2, 85], fov: 60 },
+	pier_walk: { pos: [P[3][0] + 1.5, 9, 6], look: [P[3][0] + 1.5, 6, 70], fov: 70 },
+	pier_end: { pos: [P[3][0] + 1.5, 11, 66], look: [P[3][0] + 1.5, 6, 104], fov: 75 },
+	pier_side: { pos: [P[3][0] + 40, 14, 100], look: [P[3][0], 6, 98], fov: 65 },
 };
 
 const html = `<!doctype html><html><head><style>html,body{margin:0;background:#000}</style>

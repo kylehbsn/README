@@ -18,10 +18,10 @@ function Likes.startBoard(rows: () -> { Row })
 	local board = Build.part(workspace, {
 		Name = "LikesBoard",
 		Size = Vector3.new(12, 9, 0.5),
-		CFrame = CFrame.new(-35.5, 6.5, 15.2),
+		CFrame = CFrame.new(-60, 6.5, 15.2),
 		Color = Color3.fromRGB(220, 70, 120),
 	})
-	for _, x in { -40.5, -30.5 } do
+	for _, x in { -65, -55 } do
 		Build.part(workspace, {
 			Name = "LikesBoardLeg",
 			Size = Vector3.new(0.6, 2.2, 0.6),

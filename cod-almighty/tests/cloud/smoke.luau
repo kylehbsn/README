@@ -42,8 +42,8 @@ step("Plot.new x6", function()
 		plots[i] = Plot.new(i)
 	end
 end)
-local ORDER = { Van = 1, Kiosk = 2, Shop = 3 }
-for _, stage in { "Van", "Kiosk", "Shop" } do
+local ORDER = { Van = 1, Kiosk = 2, Shop = 3, Pier = 4 }
+for _, stage in { "Van", "Kiosk", "Shop", "Pier" } do
 	step("all upgrades " .. stage, function()
 		-- own everything up to and including this stage (stage upgrades too)
 		local st = Economy.newState()

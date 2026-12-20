@@ -26,7 +26,7 @@ end
 
 pcall(Rigs.init)
 World.build()
-local order = { Van = 1, Kiosk = 2, Shop = 3 }
+local order = { Van = 1, Kiosk = 2, Shop = 3, Pier = 4 }
 local function plotAt(i, stage)
 	local plot = Plot.new(i)
 	local state = Economy.newState()
@@ -38,7 +38,7 @@ local function plotAt(i, stage)
 	plot:refresh(state)
 	return plot
 end
-local plots = { Van = plotAt(1, "Van"), Kiosk = plotAt(2, "Kiosk"), Shop = plotAt(3, "Shop") }
+local plots = { Van = plotAt(1, "Van"), Kiosk = plotAt(2, "Kiosk"), Shop = plotAt(3, "Shop"), Pier = plotAt(4, "Pier") }
 
 local cooked = {}
 Cooking.start({

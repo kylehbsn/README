@@ -695,17 +695,16 @@ local builders: { [string]: Builder } = {
 		local P = Buildings.Pier
 		local y = P.y
 		local white = Color3.fromRGB(245, 245, 240)
-		local x0, x1, z0, z1, h = 9.5, 14.5, 93.5, 99.5, 6
+		local x0, x1, z0, z1, h = 9.5, 14.5, 93.5, 99.5, 6.8
 		local function wallPart(name: string, cx: number, cy: number, cz: number, sx: number, sy: number, sz: number)
-			local p = part(folder, { Name = name, Size = Vector3.new(sx, sy, sz), CFrame = ctx.at(cx, y + cy, cz), Color = white, Material = Enum.Material.WoodPlanks })
-			Build.texture(p, "planks", 4, 4, Build.SIDE_FACES, white)
+			part(folder, { Name = name, Size = Vector3.new(sx, sy, sz), CFrame = ctx.at(cx, y + cy, cz), Color = white, Material = Enum.Material.WoodPlanks })
 		end
 		wallPart("KioskBack", x1 - 0.2, h / 2, (z0 + z1) / 2, 0.4, h, z1 - z0)
 		wallPart("KioskSide", (x0 + x1) / 2, h / 2, z0 + 0.2, x1 - x0, h, 0.4)
 		wallPart("KioskSide", (x0 + x1) / 2, h / 2, z1 - 0.2, x1 - x0, h, 0.4)
 		-- front: solid below and above a wide serving hatch
 		wallPart("KioskFront", x0 + 0.2, 1.4, (z0 + z1) / 2, 0.4, 2.8, z1 - z0)
-		wallPart("KioskFront", x0 + 0.2, 5.4, (z0 + z1) / 2, 0.4, 1.2, z1 - z0)
+		wallPart("KioskFront", x0 + 0.2, (4.8 + h) / 2, (z0 + z1) / 2, 0.4, h - 4.8, z1 - z0)
 		part(folder, { Name = "KioskCounter", Size = Vector3.new(1.2, 0.3, z1 - z0), CFrame = ctx.at(x0 - 0.2, y + 2.9, (z0 + z1) / 2), Color = Color3.fromRGB(40, 150, 140) })
 		part(folder, { Name = "KioskRoof", Size = Vector3.new(x1 - x0 + 1, 0.5, z1 - z0 + 1), CFrame = ctx.at((x0 + x1) / 2, y + h + 0.25, (z0 + z1) / 2), Color = Color3.fromRGB(40, 150, 140) })
 		-- striped awning over the hatch
@@ -718,14 +717,14 @@ local builders: { [string]: Builder } = {
 				CanCollide = false,
 			})
 		end
-		local sign = part(folder, { Name = "KioskSign", Size = Vector3.new(0.2, 1.2, 4.6), CFrame = ctx.at(x0 - 0.05, y + 6.9, (z0 + z1) / 2), Color = Color3.fromRGB(30, 60, 120) })
+		local sign = part(folder, { Name = "KioskSign", Size = Vector3.new(0.2, 1.2, 4.6), CFrame = ctx.at(x0 - 0.05, y + h + 0.9, (z0 + z1) / 2), Color = Color3.fromRGB(30, 60, 120) })
 		Build.label(sign, Enum.NormalId.Left, "CHIPS", Color3.fromRGB(255, 220, 80))
 		local inside = { at = ctx.at, info = table.clone(ctx.info) }
 		inside.info.floorY = y
 		fryer(folder, inside, 12.6, 95.6, 0.6, Color3.fromRGB(70, 160, 200), false)
 	end,
 	sam = function(folder, ctx)
-		person(folder, ctx, 12.2, 98, Color3.fromRGB(70, 160, 200), "Seaside Sam", 1, nil, Buildings.Pier.y)
+		person(folder, ctx, 11.4, 98, Color3.fromRGB(70, 160, 200), "Seaside Sam", 1, nil, Buildings.Pier.y)
 	end,
 	candyfloss = function(folder, ctx)
 		local y = Buildings.Pier.y
@@ -837,7 +836,7 @@ local builders: { [string]: Builder } = {
 	end,
 	bigwheel = function(folder, ctx)
 		local y = Buildings.Pier.y
-		local cx, cz, r = 2, 121.5, 6
+		local cx, cz, r = 2.8, 121.5, 6
 		local cy = y + r + 2
 		local white = Color3.fromRGB(245, 245, 250)
 		-- A-frame legs either side of the wheel

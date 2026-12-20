@@ -255,7 +255,7 @@ function Economy.buy(state: State, id: string): (boolean, string?)
 	return true, nil
 end
 
--- Every Shop upgrade bought: a new branch can be opened.
+-- Every upgrade in the last stage (the Pier) bought: a new branch can be opened.
 function Economy.canOpenBranch(state: State): boolean
 	if not Config.Branch.Enabled then
 		return false

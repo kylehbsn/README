@@ -23,7 +23,7 @@ end
 
 pcall(Rigs.init)
 World.build()
-local order = { Van = 1, Kiosk = 2, Shop = 3 }
+local order = { Van = 1, Kiosk = 2, Shop = 3, Pier = 4 }
 local function plotAt(i, stage)
 	local plot = Plot.new(i)
 	local state = Economy.newState()
@@ -45,9 +45,11 @@ local function blockedAt(plot, x, floorY, z)
 	local hits = workspace:GetPartBoundsInBox(cf, Vector3.new(2.2, 4.4, 1.4), params)
 	local names = {}
 	for _, h in hits do
-		table.insert(names, h.Name)
+		if h.Name ~= "PierRamp" then -- a slope you walk up, not a wall
+			table.insert(names, h.Name)
+		end
 	end
-	return #hits > 0, table.concat(names, ",")
+	return #names > 0, table.concat(names, ",")
 end
 
 local function walk(plot, path)
@@ -68,7 +70,7 @@ local function walk(plot, path)
 	end
 end
 
-local van, kiosk, shop = plotAt(1, "Van"), plotAt(2, "Kiosk"), plotAt(3, "Shop")
+local van, kiosk, shop, pier = plotAt(1, "Van"), plotAt(2, "Kiosk"), plotAt(3, "Shop"), plotAt(4, "Pier")
 local vf, kf, sf = Buildings.Info.Van.floorY, Buildings.Info.Kiosk.floorY, Buildings.Info.Shop.floorY
 
 step("walk into the van", function()
@@ -83,8 +85,33 @@ end)
 step("sit-in side of the shop is reachable", function()
 	walk(shop, { { -9.1, sf, 5.5 }, { -9.1, sf, 1 } })
 end)
-step("hatches can't be climbed through", function()
+step("walk out along the pier", function()
+	local P = Buildings.Pier
+	local y, x = P.y, (P.x0 + P.x1) / 2
+	walk(pier, { { x, 0, 24 }, { x, 0, P.rampZ0 }, { x, y, P.walkZ0 }, { x, y, P.platZ0 }, { x, y, 118 } })
+	-- round the platform: to the kiosk hatch, the benches and the telescopes
+	walk(pier, { { x, y, 100 }, { 7.5, y, 96.5 } })
+	walk(pier, { { x, y, 100 }, { -8.5, y, 103.5 } })
+	walk(pier, { { x, y, 112 }, { 11.5, y, 119.6 } })
+end)
+step("the pier's sea gate is open only on a pier", function()
+	assert(pier.seaGate.CanCollide == false, "pier plot's sea gate is shut")
 	for _, p in { van, kiosk, shop } do
+		assert(p.seaGate.CanCollide == true, "sea gate open on plot " .. p.index)
+	end
+end)
+step("the pier has a fryer", function()
+	local n = 0
+	for _, d in pier.upgradesFolder:GetDescendants() do
+		if d.Name == "FryerBody" and game:GetService("CollectionService"):HasTag(d, "Fryer") then
+			n += 1
+		end
+	end
+	assert(n > 0, "no cooking fryer on the pier")
+	table.insert(out, "     Pier: " .. n .. " fryers")
+end)
+step("hatches can't be climbed through", function()
+	for _, p in { van, kiosk, shop, pier } do
 		local cf = p:at(0, 5, 7.4)
 		local hits = workspace:GetPartBoundsInBox(cf, Vector3.new(1, 1, 1), params)
 		assert(#hits > 0, "no pane in the hatch of plot " .. p.index)
