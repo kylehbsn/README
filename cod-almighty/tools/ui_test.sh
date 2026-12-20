@@ -14,6 +14,7 @@ SCREENS=(
   "ipad-portrait|820|1180|58|20|0|0|true"
   "phone-portrait|390|844|100|34|0|0|true"
   "phone-landscape|844|390|58|21|47|47|true"
+  "small-phone-landscape|740|340|58|21|40|40|true"
 )
 for s in "${SCREENS[@]}"; do
   IFS='|' read -r name w h top bottom left right touch <<< "$s"

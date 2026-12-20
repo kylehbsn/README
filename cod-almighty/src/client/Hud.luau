@@ -258,6 +258,7 @@ function Hud.create(root: Frame): Hud
 	Style.list(toasts, false, 8, Enum.HorizontalAlignment.Center)
 
 	local order = 0
+	local maxToasts = 3 -- fewer on short screens
 	local function toast(message: string, colour: Color3, icon: string?)
 		local live: { GuiObject } = {}
 		for _, c in toasts:GetChildren() do
@@ -268,7 +269,7 @@ function Hud.create(root: Frame): Hud
 		table.sort(live, function(a: GuiObject, b: GuiObject)
 			return a.LayoutOrder < b.LayoutOrder
 		end)
-		while #live >= 3 do
+		while #live >= maxToasts do
 			local oldest = table.remove(live, 1)
 			if oldest then
 				oldest:Destroy()
@@ -328,44 +329,68 @@ function Hud.create(root: Frame): Hud
 	end
 
 	------------------------------------------------------------------ layout
+	-- Cards keep their inside layout and just shrink on small screens.
+	local hudScales: { UIScale } = {}
+	for _, card in { cashCard, stageCard, rush } do
+		table.insert(hudScales, Style.make("UIScale", { Name = "HudScale" }, card))
+	end
+	local function setHudScale(k: number)
+		for _, sc in hudScales do
+			sc.Scale = k
+		end
+	end
 	Responsive.onChange(function(info)
 		local w = info.size.X
 		if info.layout == "short" then
+			-- landscape phones: one slim strip along the top: money, the menu
+			-- buttons, then the stage; the rush pill tucked under the stage
+			local k = 0.72
+			setHudScale(k)
+			local h = 84 * k
+			local cashW, stageW = 270 * k, 250 * k
 			cashCard.Size = UDim2.fromOffset(270, 84)
 			cashCard.Position = UDim2.fromOffset(M, M)
-			stageCard.Size = UDim2.fromOffset(240, 84)
+			stageCard.Size = UDim2.fromOffset(250, 84)
 			stageCard.AnchorPoint = Vector2.new(1, 0)
 			stageCard.Position = UDim2.new(1, -M, 0, M)
-			rush.Size = UDim2.fromOffset(240, 44)
+			rush.Size = UDim2.fromOffset(250, 44)
 			rush.AnchorPoint = Vector2.new(1, 0)
-			rush.Position = UDim2.new(1, -M, 0, M + 84 + 8)
-			maxTile = 60
-			rowSpace = w - 2 * M - 270 - 240 - 20
+			rush.Position = UDim2.new(1, -M, 0, M + h + 6)
+			maxTile = 56
+			rowSpace = w - 2 * M - cashW - stageW - 20
 			menuLayout.FillDirection = Enum.FillDirection.Horizontal
-			menu.Position = UDim2.fromOffset(M + 270 + 10, M)
-			toasts.Position = UDim2.new(0.5, 0, 0, M + 84 + 10)
-			toasts.Size = UDim2.fromOffset(math.min(440, w - 2 * (M + 270 + 8)), 0)
+			menu.Position = UDim2.fromOffset(M + cashW + 10, M + (h - 56) / 2)
+			toasts.Position = UDim2.new(0.5, 0, 0, M + h + 10)
+			-- narrow enough to stay clear of the thumbstick on the left
+			toasts.Size = UDim2.fromOffset(math.clamp(w - 560, 320, 380), 0)
+			maxToasts = 2
 		elseif info.layout == "narrow" then
-			-- money across the top; stage and rush share the next row
+			-- portrait phones: money and stage side by side in one slim row,
+			-- the menu in a row under them, then the rush pill
+			local k = 0.8
+			setHudScale(k)
+			local h = 84 * k
 			local full = w - M * 2
-			local rushW = 190
-			cashCard.Size = UDim2.fromOffset(full, 84)
+			local half = (full - 8) / 2
+			cashCard.Size = UDim2.fromOffset(half / k, 84)
 			cashCard.Position = UDim2.fromOffset(M, M)
-			stageCard.Size = UDim2.fromOffset(full - rushW - 10, 84)
-			stageCard.AnchorPoint = Vector2.new(0, 0)
-			stageCard.Position = UDim2.fromOffset(M, M + 84 + 10)
-			rush.AnchorPoint = Vector2.new(1, 0)
-			rush.Size = UDim2.fromOffset(rushW, 84)
-			rush.Position = UDim2.new(1, -M, 0, M + 84 + 10)
-			-- menu as a row; messages below it
-			local rowY = M + 84 + 10 + 84 + 12
-			maxTile = 76
+			stageCard.Size = UDim2.fromOffset(half / k, 84)
+			stageCard.AnchorPoint = Vector2.new(1, 0)
+			stageCard.Position = UDim2.new(1, -M, 0, M)
+			local rowY = M + h + 8
+			maxTile = 60
 			rowSpace = full
 			menuLayout.FillDirection = Enum.FillDirection.Horizontal
 			menu.Position = UDim2.fromOffset(M, rowY)
-			toasts.Position = UDim2.new(0.5, 0, 0, rowY + 76 + 12)
-			toasts.Size = UDim2.fromOffset(w - 2 * M, 0)
+			rush.AnchorPoint = Vector2.new(0.5, 0)
+			rush.Size = UDim2.fromOffset(220, 44)
+			rush.Position = UDim2.new(0.5, 0, 0, rowY + 60 + 8)
+			toasts.Position = UDim2.new(0.5, 0, 0, rowY + 60 + 8 + 44 * k + 8)
+			toasts.Size = UDim2.fromOffset(full, 0)
+			maxToasts = 3
 		else
+			setHudScale(1)
+			maxToasts = 3
 			cashCard.Size = UDim2.fromOffset(290, 84)
 			cashCard.Position = UDim2.fromOffset(M, M)
 			stageCard.Size = UDim2.fromOffset(260, 84)
