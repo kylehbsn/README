@@ -18,6 +18,10 @@ local Plot = require(S.Plot)
 
 Rigs.init()
 World.build()
+require(S.Leaderboard).start()
+require(S.Likes).startBoard(function()
+	return { { name = "Kyle", likes = 3 } }
+end)
 local plots = {}
 for i = 1, 6 do
 	plots[i] = Plot.new(i)

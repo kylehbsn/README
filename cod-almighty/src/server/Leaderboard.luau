@@ -35,10 +35,10 @@ local function buildBoard(): TextLabel
 	local board = Build.part(workspace, {
 		Name = "LeaderboardBoard",
 		Size = Vector3.new(12, 9, 0.5),
-		CFrame = CFrame.new(10, 6.5, 15.2),
+		CFrame = CFrame.new(34, 6.5, 15.2),
 		Color = Color3.fromRGB(30, 90, 170),
 	})
-	for _, x in { 5, 15 } do
+	for _, x in { 29, 39 } do
 		Build.part(workspace, {
 			Name = "LeaderboardLeg",
 			Size = Vector3.new(0.6, 2.2, 0.6),

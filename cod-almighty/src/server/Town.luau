@@ -267,8 +267,16 @@ function Town.welcome(parent: Instance)
 		CFrame = CFrame.new(0, 11, 8),
 		Color = Color3.fromRGB(30, 40, 60),
 	})
-	Build.label(board, Enum.NormalId.Front, "COD ALMIGHTY BAY", Color3.fromRGB(255, 210, 70))
-	Build.label(board, Enum.NormalId.Back, "COD ALMIGHTY BAY", Color3.fromRGB(255, 210, 70))
+	-- keep the words clear of the posts (they cover the board's ends)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local t = Build.label(board, face, "COD ALMIGHTY BAY", Color3.fromRGB(255, 210, 70))
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0.1, 0)
+		pad.PaddingRight = UDim.new(0.1, 0)
+		pad.PaddingTop = UDim.new(0.12, 0)
+		pad.PaddingBottom = UDim.new(0.12, 0)
+		pad.Parent = t
+	end
 	local strip = solid(folder, { Name = "ArchTrim", Size = Vector3.new(17.4, 0.4, 0.8), CFrame = CFrame.new(0, 12.9, 8), Color = Color3.fromRGB(255, 200, 50) })
 	strip.Material = Enum.Material.SmoothPlastic
 	-- arrows: free plots are along both sides
@@ -299,6 +307,16 @@ function Town.welcome(parent: Instance)
 		Size = Vector3.new(0.12, 12, 12),
 		CFrame = CFrame.new(0, 0.04, 8) * CFrame.Angles(0, 0, math.pi / 2),
 		Color = Color3.fromRGB(250, 246, 236),
+		Material = Enum.Material.SmoothPlastic,
+		CastShadow = false,
+	})
+	-- a gold centre where you appear (each layer a little higher: no flicker)
+	solid(folder, {
+		Name = "MosaicCentre",
+		shape = "Cylinder",
+		Size = Vector3.new(0.16, 5, 5),
+		CFrame = CFrame.new(0, 0.05, 8) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = Color3.fromRGB(255, 205, 60),
 		Material = Enum.Material.SmoothPlastic,
 		CastShadow = false,
 	})

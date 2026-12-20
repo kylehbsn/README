@@ -254,7 +254,8 @@ function World.build(): Folder
 	spawn.Name = "Spawn"
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(10, 1, 6)
-	spawn.CFrame = CFrame.new(0, -0.4, 8)
+	spawn.CFrame = CFrame.new(0, -0.45, 8) -- under the mosaic, which is what you see
+	spawn.Transparency = 1
 	spawn.Color = Color3.fromRGB(255, 220, 80)
 	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.Neutral = true
