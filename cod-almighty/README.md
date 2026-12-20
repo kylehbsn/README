@@ -12,7 +12,7 @@ The game is published (private) to your Roblox place. Open the **Roblox app**, g
 
 ## Owner test menu
 
-Only the game's owner sees the purple **TEST** button on the left edge, under SHOP and SETTINGS. The server checks every tap, so nobody else can use it.
+Only the game's owner sees the purple **TEST** button, the last tile in the menu. The server checks every tap, so nobody else can use it.
 
 - **Give £1,000 / £100,000 / £1,000,000**: adds cash to your bank
 - **Show recent errors**: the last 30 server errors and warnings, plus errors from your own device
@@ -21,6 +21,7 @@ Only the game's owner sees the purple **TEST** button on the left edge, under SH
 - **Start a rush**: double cash for the whole server for 3 minutes (adds 3 minutes if one is running)
 - **Day / night**: skips to nightfall (or back to the afternoon) to check lamps and glowing windows
 - **Start a drizzle**: a short shower with puddles, for checking the rain
+- **Coach party / Sunny spell / Boss gull**: starts that event now (the boss gull goes for your own chippy)
 - **Passes: REAL / ALL ON / ALL OFF**: each tap moves to the next. ALL OFF lets you play at normal free speed even though Roblox gives you, the creator, every pass. Resets when you rejoin
 
 ## How to play
@@ -38,6 +39,12 @@ Only the game's owner sees the purple **TEST** button on the left edge, under SH
 - **Goals**: tap **GOALS** for a list of targets. Each pays out by itself when done.
 - **Daily reward**: worth 2 minutes of your earnings, plus 20% for each day in a row (up to 7).
 - **Leaderboard**: lifetime earnings on the board by the promenade and in the Roblox player list.
+- **Cooking**: walk into your kitchen and tap a fryer to drop a basket. Lift it when the chips turn golden (4-7 seconds) for a bonus worth 5 seconds of earnings. Too early is soggy (a little), too late is burnt (nothing). One basket at a time.
+- **While you were away**: come back after 5+ minutes and get 25% of your normal earnings for the time away, up to 4 hours.
+- **STYLE**: pick colours for your kitchen tiles, floor and awning, and put out decorations (flower bed, fish flag, lobster pots, surfboard, delivery scooter). Some unlock as you grow.
+- **Likes**: tap **Like** at someone else's chippy sign, once a day per chippy. Totals show on their sign and on the pink **Best Chippies** board.
+- **Events**: every 6-10 minutes (never during a rush): a **coach party** (faster customers, +50% cash for 90s), a **sunny spell** (+25% for 2 min) or a **Boss Gull** that needs 6 shoos and pays 5x the bonus.
+- **Badges**: 8 milestone badges. They're listed in `Config.Badges`; each needs creating on Roblox and its ID pasting in (0 = not awarded yet).
 
 ## Paid items
 

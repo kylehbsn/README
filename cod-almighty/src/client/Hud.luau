@@ -171,6 +171,10 @@ function Hud.create(root: Frame): Hud
 	local menuLayout = Style.list(menu, false, 10, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Top)
 	local menuButtons: { TextButton } = {}
 	local tileSize = 76
+	local maxTile = 76
+	local rowSpace: number? = nil -- room for a row of tiles (nil = a column)
+
+	local fitMenu: () -> ()
 
 	local function styleTile(b: TextButton)
 		b.Size = UDim2.fromOffset(tileSize, tileSize)
@@ -183,6 +187,27 @@ function Hud.create(root: Frame): Hud
 		if icon then
 			icon.Size = UDim2.fromOffset(if compact then 30 else 34, if compact then 30 else 34)
 			icon.Position = UDim2.new(0.5, 0, if compact then 0.5 else 0.42, 0)
+		end
+	end
+
+	-- Shrink the tiles so a row of them always fits (phones have little room).
+	fitMenu = function()
+		local n = 0
+		for _, b in menuButtons do
+			if b.Visible then
+				n += 1
+			end
+		end
+		tileSize = maxTile
+		local gap = if maxTile < 70 then 8 else 10
+		if rowSpace and n > 0 then
+			tileSize = math.min(maxTile, math.floor((rowSpace - (n - 1) * gap) / n))
+			gap = if tileSize < 70 then 8 else 10
+			tileSize = math.min(maxTile, math.floor((rowSpace - (n - 1) * gap) / n))
+		end
+		menuLayout.Padding = UDim.new(0, gap)
+		for _, b in menuButtons do
+			styleTile(b)
 		end
 	end
 
@@ -214,8 +239,9 @@ function Hud.create(root: Frame): Hud
 		t.TextWrapped = false
 		Style.make("UITextSizeConstraint", { MaxTextSize = Style.Text.tiny, MinTextSize = 12 }, t)
 		Style.interact(b)
-		styleTile(b)
 		table.insert(menuButtons, b)
+		b:GetPropertyChangedSignal("Visible"):Connect(fitMenu)
+		fitMenu()
 		return b
 	end
 
@@ -313,7 +339,8 @@ function Hud.create(root: Frame): Hud
 			rush.Size = UDim2.fromOffset(240, 44)
 			rush.AnchorPoint = Vector2.new(1, 0)
 			rush.Position = UDim2.new(1, -M, 0, M + 84 + 8)
-			tileSize = 60
+			maxTile = 60
+			rowSpace = w - 2 * M - 270 - 240 - 20
 			menuLayout.FillDirection = Enum.FillDirection.Horizontal
 			menu.Position = UDim2.fromOffset(M + 270 + 10, M)
 			toasts.Position = UDim2.new(0.5, 0, 0, M + 84 + 10)
@@ -332,7 +359,8 @@ function Hud.create(root: Frame): Hud
 			rush.Position = UDim2.new(1, -M, 0, M + 84 + 10)
 			-- menu as a row; messages below it
 			local rowY = M + 84 + 10 + 84 + 12
-			tileSize = 76
+			maxTile = 76
+			rowSpace = full
 			menuLayout.FillDirection = Enum.FillDirection.Horizontal
 			menu.Position = UDim2.fromOffset(M, rowY)
 			toasts.Position = UDim2.new(0.5, 0, 0, rowY + 76 + 12)
@@ -346,16 +374,14 @@ function Hud.create(root: Frame): Hud
 			rush.Size = UDim2.fromOffset(250, 44)
 			rush.AnchorPoint = Vector2.new(0.5, 0)
 			rush.Position = UDim2.new(0.5, 0, 0, M)
-			tileSize = 76
+			maxTile = 76
+			rowSpace = nil
 			menuLayout.FillDirection = Enum.FillDirection.Vertical
 			menu.Position = UDim2.fromOffset(M, M + 84 + 24)
 			toasts.Position = UDim2.new(0.5, 0, 0, M + 44 + 12)
 			toasts.Size = UDim2.fromOffset(math.min(460, w - 2 * (M + 300)), 0)
 		end
-		menuLayout.Padding = UDim.new(0, if tileSize < 70 then 8 else 10)
-		for _, b in menuButtons do
-			styleTile(b)
-		end
+		fitMenu()
 	end)
 
 	------------------------------------------------------------------ values

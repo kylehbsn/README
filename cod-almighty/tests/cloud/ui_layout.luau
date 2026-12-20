@@ -68,8 +68,22 @@ Ctx.replies.GetGoals = function()
 	return list
 end
 Ctx.replies.GetStats = function()
-	return { totalEarned = 4825000, branches = 1, bonus = 25, upgradesBought = 58, gullsShooed = 143, vipsServed = 12, playSeconds = 15300, streak = 4 }
+	return { totalEarned = 4825000, branches = 1, bonus = 25, upgradesBought = 58, gullsShooed = 143, vipsServed = 12, playSeconds = 15300, streak = 4, perfectFries = 31, likes = 7 }
 end
+Ctx.replies.GetLook = function()
+	-- a Kiosk-stage player: some choices still locked
+	local Decor = require(ReplicatedStorage.Shared.Decor)
+	local Economy = require(ReplicatedStorage.Shared.Economy)
+	local state = Economy.newState()
+	for _, u in Config.Upgrades do
+		if u.kind == "stage" and u.unlocks == "Kiosk" then
+			state.owned[u.id] = true
+		end
+	end
+	state.look.items.planters = true
+	return Decor.view(state)
+end
+Ctx.replies.SetLook = Ctx.replies.GetLook
 
 -- Screen ---------------------------------------------------------------------
 local gui = Instance.new("ScreenGui")
@@ -342,7 +356,7 @@ ui.gulls.showShoo(false)
 workspace:SetAttribute("RushEndsAt", nil)
 ui.hud.setRush(now)
 
-for _, key in { "shop", "goals", "stats", "settings", "test" } do
+for _, key in { "shop", "goals", "stats", "style", "settings", "test" } do
 	ui.panels[key].open()
 	task.wait(0.6) -- shop asks Roblox for prices
 	capture(key)
@@ -354,6 +368,9 @@ ui.dialogs.daily.hide()
 Ctx.fire("BranchPrompt", 25)
 capture("branch")
 ui.dialogs.branch.hide()
+Ctx.fire("OfflineEarnings", 18250, 3 * 3600 + 20 * 60)
+capture("away")
+ui.dialogs.away.hide()
 task.wait(0.3)
 ui.celebrate.stage("Shop")
 Ctx.fire("SaveStatus", "Roblox couldn't load your save just now. Your old progress is safe, but this visit WON'T be saved. Please rejoin later.")
