@@ -24,7 +24,7 @@ Config.Economy = {
 -- Customers (all visual: money is worked out by the server economy) --------
 Config.Customers = {
 	MaxPerPlot = 4, -- cap so cheap phones stay smooth
-	SpawnInterval = { Van = 3.5, Kiosk = 2.5, Shop = 1.8 } :: { [string]: number },
+	SpawnInterval = { Van = 3.5, Kiosk = 2.5, Shop = 1.8, Pier = 1.5 } :: { [string]: number },
 	WalkSpeed = 10, -- studs per second
 	ServeSeconds = 1.2,
 }
@@ -37,7 +37,7 @@ Config.Touch = {
 }
 
 -- Stages, in order --------------------------------------------------------
-Config.Stages = { "Van", "Kiosk", "Shop" }
+Config.Stages = { "Van", "Kiosk", "Shop", "Pier" }
 
 -- Upgrades ---------------------------------------------------------------
 -- Bought in list order within each stage, a few at a time (VisibleButtons).
@@ -109,10 +109,33 @@ Config.Upgrades = {
 	{ id = "megafryer", name = "Mega Fryer", stage = "Shop", kind = "fryer", cost = 690000, income = 220 },
 	{ id = "display", name = "Window Display", stage = "Shop", kind = "decor", cost = 855600, income = 230 },
 	{ id = "goldsign", name = "Golden Fish Sign", stage = "Shop", kind = "sign", cost = 1076400, income = 260 },
+	{
+		id = "pier",
+		name = "Build a Pier",
+		stage = "Shop",
+		kind = "stage",
+		cost = 1250000,
+		income = 300,
+		unlocks = "Pier",
+	},
+
+	-- Pier: a walkway out over the sea with a platform at the end ----------
+	{ id = "pierlamps", name = "Pier Lamps", stage = "Pier", kind = "decor", cost = 750000, income = 320 },
+	{ id = "pierkiosk", name = "Pier-End Kiosk", stage = "Pier", kind = "fryer", cost = 850000, income = 340 },
+	{ id = "sam", name = "Staff: Seaside Sam", stage = "Pier", kind = "staff", cost = 950000, income = 360 },
+	{ id = "candyfloss", name = "Candy Floss Cart", stage = "Pier", kind = "menu", cost = 1080000, income = 390 },
+	{ id = "pierbenches", name = "Pier Benches", stage = "Pier", kind = "seating", cost = 1200000, income = 420 },
+	{ id = "telescopes", name = "Telescopes", stage = "Pier", kind = "decor", cost = 1350000, income = 450 },
+	{ id = "icecream", name = "Ice Cream Parlour", stage = "Pier", kind = "menu", cost = 1530000, income = 480 },
+	{ id = "fishing", name = "Fishing Spot", stage = "Pier", kind = "decor", cost = 1700000, income = 520 },
+	{ id = "arcade", name = "Penny Arcade", stage = "Pier", kind = "decor", cost = 1900000, income = 560 },
+	{ id = "helter", name = "Helter Skelter", stage = "Pier", kind = "decor", cost = 2150000, income = 600 },
+	{ id = "bigwheel", name = "Big Wheel", stage = "Pier", kind = "decor", cost = 2400000, income = 650 },
+	{ id = "piersign", name = "Pier Lights Sign", stage = "Pier", kind = "sign", cost = 2700000, income = 700 },
 } :: { Upgrade }
 
 -- Stages switched on in this build.
-Config.EnabledStages = { Van = true, Kiosk = true, Shop = true } :: { [string]: boolean }
+Config.EnabledStages = { Van = true, Kiosk = true, Shop = true, Pier = true } :: { [string]: boolean }
 
 -- New branches -------------------------------------------------------------
 -- Unlocks once every Shop upgrade is bought. Resets cash and upgrades and
@@ -128,7 +151,7 @@ Config.Gulls = {
 	MaxInterval = 120,
 	NewPlayerGraceSeconds = 120, -- no raids in a new player's first 2 minutes
 	WarningSeconds = 3, -- squawk and warning before they arrive
-	CountByStage = { Van = 2, Kiosk = 3, Shop = 3 } :: { [string]: number },
+	CountByStage = { Van = 2, Kiosk = 3, Shop = 3, Pier = 4 } :: { [string]: number },
 	CircleSeconds = 9, -- time to shoo a gull before it nicks something
 	StealFraction = 0.1, -- takes up to 10% of the uncollected till...
 	StealCapSeconds = 15, -- ...but never more than 15 seconds of earnings
@@ -260,6 +283,7 @@ Config.Badges = {
 	{ key = "welcome", id = 0, name = "Fresh Batter", description = "Opened your very first chippy." },
 	{ key = "kiosk", id = 0, name = "Moving Up", description = "Swapped the rusty van for a kiosk." },
 	{ key = "shop", id = 0, name = "Proper Chippy", description = "Opened a real fish and chip shop." },
+	{ key = "pier", id = 0, name = "End of the Pier", description = "Built your own pier out over the sea." },
 	{ key = "branch", id = 0, name = "Chain Reaction", description = "Opened a new branch." },
 	{ key = "millionaire", id = 0, name = "Chip Millionaire", description = "Earned a million pounds in total." },
 	{ key = "gulls", id = 0, name = "Gull Buster", description = "Shooed 100 seagulls." },

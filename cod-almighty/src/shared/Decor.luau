@@ -54,7 +54,7 @@ Decor.Items = {
 	{ key = "scooter", name = "Delivery Scooter", description = "Chips delivered, hot and fast.", unlock = { branches = 1 } },
 } :: { Item }
 
-local STAGE_INDEX = { Van = 1, Kiosk = 2, Shop = 3 }
+local STAGE_INDEX = { Van = 1, Kiosk = 2, Shop = 3, Pier = 4 }
 
 -- Stage unlocks stay unlocked after opening a branch (which resets you to
 -- the van); upgrade counts are lifetime totals, so they never go down.

@@ -44,6 +44,7 @@ export type Plot = typeof(setmetatable(
 		onLike: ((Player) -> ())?,
 		likePrompt: ProximityPrompt,
 		decorFolder: Folder?,
+		seaGate: BasePart,
 		look: Economy.Look?,
 	},
 	Plot
@@ -286,6 +287,15 @@ function Plot.new(index: number): Plot
 		end
 	end)
 
+	-- fills this plot's gap in the sea wall until the plot has a pier (the
+	-- low part stays, so nobody walks into the sea under the pier)
+	do
+		local P = Buildings.Pier
+		local cx, w = (P.x0 + P.x1) / 2, P.x1 - P.x0
+		Build.part(model, { Name = "SeaGateLow", Size = Vector3.new(w, 7.4, 1), CFrame = cf * CFrame.new(cx, -0.3, P.shoreZ), Transparency = 1, CanQuery = false })
+		self.seaGate = Build.part(model, { Name = "SeaGate", Size = Vector3.new(w, 14.6, 1), CFrame = cf * CFrame.new(cx, 10.7, P.shoreZ), Transparency = 1, CanQuery = false })
+	end
+
 	local upgrades = Instance.new("Folder")
 	upgrades.Name = "Upgrades"
 	upgrades.Parent = model
@@ -369,6 +379,7 @@ function Plot.setStage(self: Plot, stage: string)
 		return self:at(x, y, z)
 	end, stage)
 	self.builtStage = stage
+	self.seaGate.CanCollide = stage ~= "Pier"
 	self:buildTray()
 	self:buildExtras()
 	if self.look then

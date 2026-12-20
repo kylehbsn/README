@@ -189,7 +189,9 @@ local function buoy(parent: Instance, pos: Vector3, colour: Color3)
 end
 
 -- Boats on the horizon, buoys and a strip of foam that washes in and out.
-function Scenery.seaLife(parent: Instance, length: number)
+export type Clear = (x0: number, x1: number, part: string) -> boolean
+
+function Scenery.seaLife(parent: Instance, length: number, clear: Clear)
 	local folder = Instance.new("Folder")
 	folder.Name = "SeaLife"
 	folder.Parent = parent
@@ -200,7 +202,9 @@ function Scenery.seaLife(parent: Instance, length: number)
 	local i = 0
 	for x = -length / 2 + 40, length / 2 - 40, 80 do
 		i += 1
-		buoy(folder, Vector3.new(x, -2.4, 96 + (i % 2) * 14), colours[(i % 2) + 1])
+		if clear(x - 2, x + 2, "platform") then
+			buoy(folder, Vector3.new(x, -2.4, 96 + (i % 2) * 14), colours[(i % 2) + 1])
+		end
 	end
 	-- foam along the water's edge, washed in and out on each device
 	for x = -length / 2, length / 2 - 1, 63 do
@@ -399,7 +403,7 @@ end
 
 -- Promenade life: cycle lane, drains, benches, bins, a phone box and an ice
 -- cream van at the far end. `lamps` are the lamp x positions (for baskets).
-function Scenery.promenade(parent: Instance, length: number, lamps: { number })
+function Scenery.promenade(parent: Instance, length: number, lamps: { number }, clear: Clear)
 	local folder = Instance.new("Folder")
 	folder.Name = "PromenadeLife"
 	folder.Parent = parent
@@ -419,7 +423,7 @@ function Scenery.promenade(parent: Instance, length: number, lamps: { number })
 	local n = 0
 	for _, lx in lamps do
 		local x = lx + 12
-		if math.abs(x) > 14 and x < length / 2 - 40 and x > -length / 2 + 30 then
+		if math.abs(x) > 14 and x < length / 2 - 40 and x > -length / 2 + 30 and clear(x - 2.5, x + 5, "walk") then
 			n += 1
 			local seat = Instance.new("Model")
 			seat.Name = "Bench"
@@ -450,7 +454,7 @@ function Scenery.promenade(parent: Instance, length: number, lamps: { number })
 end
 
 -- Beach and promenade clutter. Nothing here can be stood in front of a plot.
-function Scenery.props(parent: Instance, length: number)
+function Scenery.props(parent: Instance, length: number, clear: Clear)
 	local folder = Instance.new("Folder")
 	folder.Name = "BeachProps"
 	folder.Parent = parent
@@ -458,7 +462,7 @@ function Scenery.props(parent: Instance, length: number)
 	local i = 0
 	for x = -length / 2 + 30, length / 2 - 30, 40 do
 		i += 1
-		if math.abs(x) > 14 then -- keep the steps clear
+		if math.abs(x) > 14 and clear(x - 4.5, x + 11, "walk") then -- keep the steps and piers clear
 			local z = 30 + r:NextNumber(-3, 6)
 			umbrella(folder, Vector3.new(x, -2, z), i)
 			deckchair(folder, CFrame.new(x - 3, -2, z + 1) * CFrame.Angles(0, math.rad(180 + r:NextNumber(-20, 20)), 0), STRIPES[((i + 1) % #STRIPES) + 1])

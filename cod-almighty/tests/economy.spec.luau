@@ -179,7 +179,7 @@ local function buyAll(s, stage: string)
 	end
 end
 
-it("all three stages can be bought through in order", function()
+it("every stage can be bought through in order", function()
 	local s = Economy.newState()
 	s.cash = 1e12
 	buyAll(s, "Van")
@@ -188,6 +188,9 @@ it("all three stages can be bought through in order", function()
 	eq(Economy.currentStage(s), "Shop")
 	eq(Economy.canOpenBranch(s), false, "not until the Shop is complete")
 	buyAll(s, "Shop")
+	eq(Economy.currentStage(s), "Pier")
+	eq(Economy.canOpenBranch(s), false, "not until the Pier is complete")
+	buyAll(s, "Pier")
 	eq(#Economy.available(s), 0)
 	eq(s.stats.upgradesBought, #Config.Upgrades)
 end)
@@ -201,6 +204,7 @@ it("a new branch resets cash and upgrades but keeps +25% and lifetime earnings",
 	buyAll(s, "Van")
 	buyAll(s, "Kiosk")
 	buyAll(s, "Shop")
+	buyAll(s, "Pier")
 	eq(Economy.canOpenBranch(s), true)
 	eq(Economy.openBranch(s), true)
 	eq(s.branches, 1)

@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
 local Scenery = require(script.Parent.Scenery)
 local Town = require(script.Parent.Town)
+local Buildings = require(script.Parent.Buildings)
 
 local World = {}
 
@@ -18,6 +19,20 @@ World.PlotSize = Vector3.new(48, 1, 40)
 function World.plotCFrame(i: number): CFrame
 	local x = (i - (Config.MaxPlayers + 1) / 2) * World.PlotSpacing
 	return CFrame.new(x, 0, -20)
+end
+
+-- Is the stretch x0..x1 (world) clear of every plot's pier? "walk" checks
+-- against the ramp and walkway, "platform" against the wide end.
+function World.clearOfPiers(x0: number, x1: number, part: string): boolean
+	local P = Buildings.Pier
+	local a, b = if part == "platform" then P.platX0 else P.x0, if part == "platform" then P.platX1 else P.x1
+	for i = 1, Config.MaxPlayers do
+		local px = World.plotCFrame(i).X
+		if x1 > px + a - 1.5 and x0 < px + b + 1.5 then
+			return false
+		end
+	end
+	return true
 end
 
 local HUT_COLOURS = {
@@ -162,13 +177,23 @@ function World.build(): Folder
 	-- Sea (terrain water with gentle waves) and the sunny-day look
 	Scenery.lighting()
 	Scenery.sea(length, 66)
-	-- Invisible wall so nobody wanders into the sea
-	Build.part(folder, {
-		Name = "SeaWall",
-		Size = Vector3.new(length, 20, 1),
-		CFrame = CFrame.new(0, 8, 66),
-		Transparency = 1,
-	})
+	-- Invisible wall so nobody wanders into the sea. It has a gap in front
+	-- of each plot where a pier can go; each plot fills its own gap (see
+	-- Plot) until it has a pier.
+	do
+		local P = Buildings.Pier
+		local cuts = {}
+		for i = 1, Config.MaxPlayers do
+			local px = World.plotCFrame(i).X
+			table.insert(cuts, { px + P.x0, px + P.x1 })
+		end
+		local x = -length / 2
+		for _, c in cuts do
+			Build.part(folder, { Name = "SeaWall", Size = Vector3.new(c[1] - x, 20, 1), CFrame = CFrame.new((x + c[1]) / 2, 8, 66), Transparency = 1 })
+			x = c[2]
+		end
+		Build.part(folder, { Name = "SeaWall", Size = Vector3.new(length / 2 - x, 20, 1), CFrame = CFrame.new((x + length / 2) / 2, 8, 66), Transparency = 1 })
+	end
 
 	-- Beach huts along the sand
 	local huts = Instance.new("Folder")
@@ -221,11 +246,11 @@ function World.build(): Folder
 		prev = top
 	end
 
-	Scenery.props(folder, length)
-	Scenery.promenade(folder, length, lampXs)
+	Scenery.props(folder, length, World.clearOfPiers)
+	Scenery.promenade(folder, length, lampXs, World.clearOfPiers)
 	Scenery.beachDetails(folder, length)
 	Scenery.landmarks(folder, length)
-	Scenery.seaLife(folder, length)
+	Scenery.seaLife(folder, length, World.clearOfPiers)
 	Town.build(folder, length)
 	Town.welcome(folder)
 

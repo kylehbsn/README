@@ -12,7 +12,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 
 local Badges = {}
 
-local STAGE_INDEX = { Van = 1, Kiosk = 2, Shop = 3 }
+local STAGE_INDEX = { Van = 1, Kiosk = 2, Shop = 3, Pier = 4 }
 
 -- Has this save earned the badge? (pure, so tests can check it)
 function Badges.earned(key: string, state: Economy.State): boolean
@@ -23,6 +23,8 @@ function Badges.earned(key: string, state: Economy.State): boolean
 		return stage >= 2 or state.branches >= 1
 	elseif key == "shop" then
 		return stage >= 3 or state.branches >= 1
+	elseif key == "pier" then
+		return stage >= 4
 	elseif key == "branch" then
 		return state.branches >= 1
 	elseif key == "millionaire" then

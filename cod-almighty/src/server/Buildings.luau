@@ -77,6 +77,24 @@ Buildings.Info = {
 		hide = { fryer1 = true, fryer2 = true, fryer3 = true },
 	},
 } :: { [string]: Info }
+-- The Pier stage keeps the Shop as it is and adds the pier out front.
+Buildings.Info.Pier = Buildings.Info.Shop
+
+-- The pier, in plot space. A ramp on the promenade climbs over the railing
+-- onto a walkway that runs between the beach huts and out over the sea to
+-- a wide platform. The beach and sea around it are kept clear (see World).
+Buildings.Pier = {
+	y = 3.8, -- top of the deck
+	x0 = -1, -- the walkway (and ramp) between these
+	x1 = 4,
+	rampZ0 = 30, -- ramp foot on the promenade
+	walkZ0 = 35.6, -- top of the ramp, just short of the railing
+	platZ0 = 92, -- the platform at the end
+	platZ1 = 124,
+	platX0 = -12,
+	platX1 = 15,
+	shoreZ = 86, -- where the sand meets the sea (the sea wall)
+}
 
 local WHITE = Color3.new(1, 1, 1)
 
@@ -733,10 +751,135 @@ local function shop(folder: Instance, at: At)
 	ceilingLight(folder, at, 9, 9.4, 0.5, 6)
 end
 
+local function pier(folder: Instance, at: At)
+	shop(folder, at)
+	local P = Buildings.Pier
+	local wood = Color3.fromRGB(165, 120, 80)
+	local dark = Color3.fromRGB(95, 70, 50)
+	local teal = Color3.fromRGB(40, 150, 140)
+	local cx, w = (P.x0 + P.x1) / 2, P.x1 - P.x0
+	local deckT = 0.4
+	local function deck(name: string, x0: number, x1: number, z0: number, z1: number): BasePart
+		local d = Build.part(folder, {
+			Name = name,
+			Size = Vector3.new(x1 - x0, deckT, z1 - z0),
+			CFrame = at((x0 + x1) / 2, P.y - deckT / 2, (z0 + z1) / 2),
+			Color = wood,
+			Material = Enum.Material.WoodPlanks,
+		})
+		Build.texture(d, "planks", 4, 4, { Enum.NormalId.Top }, wood)
+		return d
+	end
+	-- ramp up from the promenade (high end towards the sea)
+	local ramp = Build.part(folder, {
+		Name = "PierRamp",
+		shape = "Wedge",
+		Size = Vector3.new(w, P.y, P.walkZ0 - P.rampZ0),
+		CFrame = at(cx, P.y / 2, (P.rampZ0 + P.walkZ0) / 2),
+		Color = wood,
+		Material = Enum.Material.WoodPlanks,
+	})
+	ramp:SetAttribute("Walkable", true)
+	deck("PierWalk", P.x0, P.x1, P.walkZ0, P.platZ0)
+	deck("PierPlatform", P.platX0, P.platX1, P.platZ0, P.platZ1)
+	-- legs down into the sand and the sea
+	local function leg(x: number, z: number)
+		local bottom = if z < P.shoreZ then -2 else -10
+		local h = P.y - deckT - bottom
+		Build.part(folder, {
+			Name = "PierLeg",
+			Size = Vector3.new(0.8, h, 0.8),
+			CFrame = at(x, bottom + h / 2, z),
+			Color = dark,
+			Material = Enum.Material.Wood,
+		})
+	end
+	for z = 40, P.platZ0 - 4, 8 do
+		leg(P.x0 + 0.4, z)
+		leg(P.x1 - 0.4, z)
+	end
+	for x = P.platX0 + 1, P.platX1 - 1, 6.5 do
+		for z = P.platZ0 + 2, P.platZ1 - 1, 10 do
+			leg(x, z)
+		end
+	end
+	-- railings: posts and a top rail. The walkway's sides, and round the
+	-- platform except where the walkway joins it.
+	local railH = 2.6
+	local function rail(x0: number, z0: number, x1: number, z1: number)
+		local len = math.max(math.abs(x1 - x0), math.abs(z1 - z0))
+		local alongX = math.abs(x1 - x0) > math.abs(z1 - z0)
+		Build.part(folder, {
+			Name = "PierRail",
+			Size = if alongX then Vector3.new(len, 0.3, 0.3) else Vector3.new(0.3, 0.3, len),
+			CFrame = at((x0 + x1) / 2, P.y + railH, (z0 + z1) / 2),
+			Color = teal,
+			Material = Enum.Material.Metal,
+		})
+		local n = math.max(1, math.floor(len / 4))
+		for i = 0, n do
+			local t = i / n
+			Build.part(folder, {
+				Name = "PierPost",
+				Size = Vector3.new(0.3, railH, 0.3),
+				CFrame = at(x0 + (x1 - x0) * t, P.y + railH / 2, z0 + (z1 - z0) * t),
+				Color = teal,
+				Material = Enum.Material.Metal,
+			})
+		end
+	end
+	local ex0, ex1 = P.x0 + 0.15, P.x1 - 0.15
+	rail(ex0, 37.5, ex0, P.platZ0)
+	rail(ex1, 37.5, ex1, P.platZ0)
+	local px0, px1, pz0, pz1 = P.platX0 + 0.15, P.platX1 - 0.15, P.platZ0 + 0.15, P.platZ1 - 0.15
+	rail(px0, pz0, ex0, pz0)
+	rail(ex1, pz0, px1, pz0)
+	rail(px0, pz0, px0, pz1)
+	rail(px1, pz0, px1, pz1)
+	rail(px0, pz1, px1, pz1)
+	-- invisible walls over the sea, so nobody tumbles in (jumping included)
+	local function guard(x0: number, z0: number, x1: number, z1: number)
+		Build.part(folder, {
+			Name = "PierGuard",
+			Size = Vector3.new(math.max(0.5, math.abs(x1 - x0)), 14, math.max(0.5, math.abs(z1 - z0))),
+			CFrame = at((x0 + x1) / 2, P.y + 7, (z0 + z1) / 2),
+			Transparency = 1,
+			CanQuery = false,
+			CastShadow = false,
+		})
+	end
+	guard(P.x0, P.shoreZ - 8, P.x0, P.platZ0)
+	guard(P.x1, P.shoreZ - 8, P.x1, P.platZ0)
+	guard(P.platX0, P.platZ0, P.x0, P.platZ0)
+	guard(P.x1, P.platZ0, P.platX1, P.platZ0)
+	guard(P.platX0, P.platZ0, P.platX0, P.platZ1)
+	guard(P.platX1, P.platZ0, P.platX1, P.platZ1)
+	guard(P.platX0, P.platZ1, P.platX1, P.platZ1)
+	-- an archway at the top of the ramp
+	for _, x in { P.x0 - 0.2, P.x1 + 0.2 } do
+		Build.part(folder, {
+			Name = "PierArchPost",
+			Size = Vector3.new(0.6, 7, 0.6),
+			CFrame = at(x, P.y + 3.5, 37),
+			Color = WHITE,
+			Material = Enum.Material.Metal,
+		})
+	end
+	local sign = Build.part(folder, {
+		Name = "PierArchSign",
+		Size = Vector3.new(w + 1.6, 1.6, 0.3),
+		CFrame = at(cx, P.y + 7.6, 37),
+		Color = teal,
+	})
+	Build.label(sign, Enum.NormalId.Back, "PIER", WHITE)
+	Build.label(sign, Enum.NormalId.Front, "PIER", WHITE)
+end
+
 local builders: { [string]: (Instance, At) -> () } = {
 	Van = van,
 	Kiosk = kiosk,
 	Shop = shop,
+	Pier = pier,
 }
 
 function Buildings.build(parent: Instance, at: At, stage: string): Folder

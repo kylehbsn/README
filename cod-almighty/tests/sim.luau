@@ -99,7 +99,9 @@ local rows = {
 	{ "First upgrade", "under 20s", "fryer1" },
 	{ "Kiosk", "about 5 min", "kiosk" },
 	{ "Shop", "about 20 min", "shop" },
-	{ "Shop complete", "60-90 min", lastId },
+	{ "Shop complete", "60-90 min", "goldsign" },
+	{ "Pier", "about 65 min", "pier" },
+	{ "Pier complete", "100-130 min", lastId },
 }
 for _, r in rows do
 	print(string.format("%-20s %-13s %-12s %s", r[1], r[2], mins(free[r[3]]), mins(double[r[3]])))
@@ -112,5 +114,5 @@ print(string.format("%-20s %-13s %-12s %s", "2nd branch complete", "(+25%)", min
 withVips = true
 local v = simulate(1, 0)
 withVips = false
-print(string.format("Serving every VIP too: Kiosk %s, Shop %s, Shop complete %s", mins(v.kiosk), mins(v.shop), mins(v[lastId])))
-print(string.format("No rushes at all: Kiosk %s, Shop %s, Shop complete %s", mins(nr.kiosk), mins(nr.shop), mins(nr[lastId])))
+print(string.format("Serving every VIP too: Kiosk %s, Shop %s, Pier complete %s", mins(v.kiosk), mins(v.shop), mins(v[lastId])))
+print(string.format("No rushes at all: Kiosk %s, Shop %s, Pier complete %s", mins(nr.kiosk), mins(nr.shop), mins(nr[lastId])))

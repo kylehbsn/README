@@ -441,7 +441,7 @@ function Hud.create(root: Frame): Hud
 		end)
 	end
 
-	local STAGE_COLOURS = { Van = C.orange, Kiosk = C.blue, Shop = C.purple }
+	local STAGE_COLOURS = { Van = C.orange, Kiosk = C.blue, Shop = C.purple, Pier = Color3.fromRGB(30, 160, 150) }
 	local lastCash: number? = nil
 	local function refresh()
 		local value = Ctx.number("Cash")
