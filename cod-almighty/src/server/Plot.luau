@@ -13,6 +13,7 @@ local Build = require(script.Parent.Build)
 local World = require(script.Parent.World)
 local UpgradeVisuals = require(script.Parent.UpgradeVisuals)
 local Buildings = require(script.Parent.Buildings)
+local PlotDecor = require(script.Parent.PlotDecor)
 
 local Plot = {}
 Plot.__index = Plot
@@ -40,6 +41,10 @@ export type Plot = typeof(setmetatable(
 		menuLabel: TextLabel,
 		onButton: ((Player, string) -> ())?,
 		onTill: ((Player) -> ())?,
+		onLike: ((Player) -> ())?,
+		likePrompt: ProximityPrompt,
+		decorFolder: Folder?,
+		look: Economy.Look?,
 	},
 	Plot
 ))
@@ -260,6 +265,26 @@ function Plot.new(index: number): Plot
 		Color = Color3.fromRGB(40, 150, 140),
 	})
 	self.ownerLabel = Build.label(post, Enum.NormalId.Front, "Free plot", Color3.fromRGB(30, 90, 170))
+	-- other players like this chippy here (the client hides it from the owner)
+	local like = Instance.new("ProximityPrompt")
+	like.Name = "LikePrompt"
+	like.ActionText = "Like ♥"
+	like.ObjectText = "Chippy"
+	like.HoldDuration = 0
+	like.MaxActivationDistance = Config.Likes.PromptDistance
+	like.RequiresLineOfSight = false
+	like.KeyboardKeyCode = Enum.KeyCode.F
+	like.GamepadKeyCode = Enum.KeyCode.ButtonY
+	like.Enabled = false
+	like:SetAttribute("PromptKind", "like")
+	like.Parent = post
+	self.likePrompt = like
+	like.Triggered:Connect(function(player: Player)
+		local handler: ((Player) -> ())? = (self :: any).onLike
+		if self.owner and handler then
+			handler(player)
+		end
+	end)
 
 	local upgrades = Instance.new("Folder")
 	upgrades.Name = "Upgrades"
@@ -293,12 +318,22 @@ function Plot.assign(self: Plot, player: Player)
 	self.owner = player
 	self.ownerLabel.Text = player.DisplayName .. "'s Chippy"
 	self.model:SetAttribute("OwnerUserId", player.UserId)
+	self.likePrompt.ObjectText = player.DisplayName .. "'s Chippy"
+	self.likePrompt.Enabled = true
+end
+
+-- Show the owner's likes on their sign.
+function Plot.setLikes(self: Plot, likes: number)
+	if self.owner then
+		self.ownerLabel.Text = self.owner.DisplayName .. "'s Chippy" .. (if likes > 0 then "  ♥" .. likes else "")
+	end
 end
 
 -- Clear everything the last owner bought so the plot is fresh.
 function Plot.release(self: Plot)
 	self.owner = nil
 	self.ownerLabel.Text = "Free plot"
+	self.likePrompt.Enabled = false
 	self.model:SetAttribute("OwnerUserId", nil)
 	for id, folder in self.built do
 		folder:Destroy()
@@ -315,6 +350,7 @@ function Plot.release(self: Plot)
 	self.menuLabel.Text = "MENU\nChips"
 	self:setPasses(false, false)
 	self:setStage("Van")
+	self:applyLook(nil) -- back to the plain colours, no decorations
 end
 
 -- Swap the main building. All upgrade props are rebuilt to fit it.
@@ -335,6 +371,18 @@ function Plot.setStage(self: Plot, stage: string)
 	self.builtStage = stage
 	self:buildTray()
 	self:buildExtras()
+	if self.look then
+		self:applyLook(self.look)
+	end
+end
+
+-- Paint the chippy in the owner's chosen colours and put out decorations.
+function Plot.applyLook(self: Plot, look: Economy.Look?)
+	self.look = look
+	local shown: Economy.Look = look or { tiles = "white", floor = "classic", awning = "classic", items = {} }
+	self.decorFolder = PlotDecor.apply(self.model, self.building, function(x, y, z)
+		return self:at(x, y, z)
+	end, shown, self.decorFolder)
 end
 
 -- A tray of chips on the counter that piles up as the till fills.

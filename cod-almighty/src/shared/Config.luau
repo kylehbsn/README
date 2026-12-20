@@ -215,6 +215,58 @@ Config.Leaderboard = {
 	Rows = 6,
 }
 
+-- Hands-on cooking: walk up to any fryer in your kitchen and tap "Drop
+-- basket", then "Lift basket" when the chips turn golden.
+Config.Cooking = {
+	GoldenAfter = 4, -- seconds after dropping: golden from here...
+	BurntAfter = 7, -- ...until here; after this they're burnt
+	PerfectSeconds = 5, -- a perfect basket pays this many seconds of earnings
+	PerfectMin = 5,
+	SoggySeconds = 1, -- lifted too early: soggy chips, small pay
+	-- one basket at a time per player, so cooking adds roughly +90% while
+	-- you're actively at it (like a mini rush), never more
+	CooldownSeconds = 1.5, -- per fryer, after lifting
+	PromptDistance = 8,
+}
+
+-- While you were away: your staff keep frying at a slower rate.
+Config.Offline = {
+	MinAwaySeconds = 5 * 60, -- shorter breaks don't count
+	MaxSeconds = 4 * 60 * 60, -- paid for at most 4 hours away
+	Rate = 0.25, -- a quarter of your normal earnings
+}
+
+-- Likes: walk up to someone else's chippy sign and like it (once a day each).
+Config.Likes = {
+	PromptDistance = 10,
+	BoardRows = 5,
+}
+
+-- Random events every few minutes (never during a Friday Night Rush).
+Config.Events = {
+	Enabled = true,
+	FirstAfter = 5 * 60,
+	MinGap = 6 * 60,
+	MaxGap = 10 * 60,
+	Coach = { Seconds = 90, Multiplier = 1.5, CustomerSpeedUp = 1.8 },
+	Sunny = { Seconds = 120, Multiplier = 1.25 },
+	BossGull = { Hits = 6, StealFactor = 3, BonusFactor = 5, GraceSeconds = 180 },
+}
+
+-- Badges: create them in the Creator Hub and paste the IDs. 0 = not made
+-- yet (that badge just isn't awarded).
+export type BadgeDef = { key: string, id: number, name: string, description: string }
+Config.Badges = {
+	{ key = "welcome", id = 0, name = "Fresh Batter", description = "Opened your very first chippy." },
+	{ key = "kiosk", id = 0, name = "Moving Up", description = "Swapped the rusty van for a kiosk." },
+	{ key = "shop", id = 0, name = "Proper Chippy", description = "Opened a real fish and chip shop." },
+	{ key = "branch", id = 0, name = "Chain Reaction", description = "Opened a new branch." },
+	{ key = "millionaire", id = 0, name = "Chip Millionaire", description = "Earned a million pounds in total." },
+	{ key = "gulls", id = 0, name = "Gull Buster", description = "Shooed 100 seagulls." },
+	{ key = "perfect", id = 0, name = "Golden Touch", description = "Fried 25 perfect baskets of chips." },
+	{ key = "liked", id = 0, name = "Local Favourite", description = "Got 10 likes from other players." },
+} :: { BadgeDef }
+
 -- Paid items ------------------------------------------------------------------
 -- Paste the IDs from the Creator Dashboard here. 0 = not made yet: the shop
 -- shows "Coming soon" and nothing breaks. Prices shown in the game always come
@@ -318,7 +370,7 @@ Config.Purchases = {
 -- Saving --------------------------------------------------------------------
 Config.Save = {
 	StoreName = "CodAlmighty_PlayerData_v1", -- changing this starts everyone afresh
-	DataVersion = 4, -- bump when the save layout changes, and add a migration
+	DataVersion = 5, -- bump when the save layout changes, and add a migration
 	AutosaveSeconds = 60,
 	LockExpirySeconds = 240, -- a crashed server's lock is ignored after this
 	LoadAttempts = 7, -- tries while another server still holds the lock

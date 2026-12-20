@@ -16,6 +16,21 @@ export type State = {
 	daily: Daily,
 	receipts: { string }, -- recent developer product PurchaseIds (newest last)
 	goals: { [string]: boolean }, -- goals already claimed
+	lastSeen: number, -- os.time() of the last tick (0 = never), for offline earnings
+	look: Look, -- how the chippy is decorated
+	likesGiven: LikesGiven, -- who this player liked today
+}
+
+export type Look = {
+	tiles: string,
+	floor: string,
+	awning: string,
+	items: { [string]: boolean },
+}
+
+export type LikesGiven = {
+	day: number, -- day number those likes were given on
+	ids: { number }, -- owners' UserIds liked that day
 }
 
 export type Daily = {
@@ -30,6 +45,8 @@ export type Stats = {
 	gullsShooed: number,
 	vipsServed: number,
 	tutorialDone: boolean,
+	perfectFries: number,
+	likes: number, -- likes received from other players
 }
 
 export type Settings = {
@@ -64,12 +81,74 @@ function Economy.newState(): State
 			gullsShooed = 0,
 			vipsServed = 0,
 			tutorialDone = false,
+			perfectFries = 0,
+			likes = 0,
 		},
 		settings = { music = true, sound = true },
 		daily = { lastDay = -1, streak = 0 },
 		receipts = {},
 		goals = {},
+		lastSeen = 0,
+		look = { tiles = "white", floor = "classic", awning = "classic", items = {} },
+		likesGiven = { day = -1, ids = {} },
 	}
+end
+
+-- Earnings for time away: a share of normal income, capped. Returns the
+-- amount and the seconds it covers (0, 0 if the break was too short).
+function Economy.offlineEarnings(state: State, now: number): (number, number)
+	local o = Config.Offline
+	if state.lastSeen <= 0 then
+		return 0, 0
+	end
+	local away = now - state.lastSeen
+	if away < o.MinAwaySeconds then
+		return 0, 0
+	end
+	local seconds = math.min(away, o.MaxSeconds)
+	return math.floor(Economy.incomePerSecond(state) * seconds * o.Rate), seconds
+end
+
+-- A like from one player for another's chippy: once a day per chippy.
+-- Returns "ok" | "self" | "already".
+function Economy.giveLike(likerState: State, likerId: number, ownerState: State, ownerId: number, day: number): string
+	if likerId == ownerId then
+		return "self"
+	end
+	local given = likerState.likesGiven
+	if given.day ~= day then
+		given.day = day
+		given.ids = {}
+	end
+	if table.find(given.ids, ownerId) or #given.ids >= 50 then
+		return "already"
+	end
+	table.insert(given.ids, ownerId)
+	ownerState.stats.likes += 1
+	return "ok"
+end
+
+-- Pay for a basket of chips. quality: "perfect" | "soggy" | "burnt".
+function Economy.cookReward(state: State, quality: string): number
+	local c = Config.Cooking
+	local ips = Economy.incomePerSecond(state)
+	if quality == "perfect" then
+		return math.floor(math.max(c.PerfectMin, ips * c.PerfectSeconds))
+	elseif quality == "soggy" then
+		return math.floor(ips * c.SoggySeconds)
+	end
+	return 0
+end
+
+-- How a basket turned out after `seconds` in the oil.
+function Economy.cookQuality(seconds: number): string
+	local c = Config.Cooking
+	if seconds < c.GoldenAfter then
+		return "soggy"
+	elseif seconds <= c.BurntAfter then
+		return "perfect"
+	end
+	return "burnt"
 end
 
 -- The stage you are on: the last stage whose unlocking upgrade you own.

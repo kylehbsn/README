@@ -24,7 +24,7 @@ local function event(name: string): RemoteEvent
 end
 
 -- Notify:FireClient(player, kind, text)
---   kind: "buy" | "cash" | "info" | "warn"
+--   kind: "buy" | "cash" | "info" | "warn" | "rush" | "cook" | "like" | "event"
 Remotes.Notify = event("Notify")
 
 -- Client -> server: TestAction(action, arg). Owner only, checked in TestMenu.
@@ -73,6 +73,17 @@ Remotes.SetSetting = event("SetSetting")
 -- Server -> client: Fx(kind, position, amount?) for little effects:
 --   "coins" (banked the till), "feathers" (gull shooed), "dust" (gull dived)
 Remotes.Fx = event("Fx")
+
+-- Server -> client: OfflineEarnings(amount, seconds) "while you were away".
+Remotes.OfflineEarnings = event("OfflineEarnings")
+
+-- Client -> server: GetLook() returns the Style panel data (Decor.view).
+Remotes.GetLook = func("GetLook")
+
+-- Client -> server: SetLook(kind, key, value) where kind is "slot" (key =
+-- slot name, value = option key) or "item" (key = item, value = on/off).
+-- Checked on the server; returns the new Style panel data.
+Remotes.SetLook = func("SetLook")
 
 folder.Parent = ReplicatedStorage
 

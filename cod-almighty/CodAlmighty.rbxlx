@@ -397,6 +397,58 @@ Config.Leaderboard = {
 	Rows = 6,
 }
 
+-- Hands-on cooking: walk up to any fryer in your kitchen and tap "Drop
+-- basket", then "Lift basket" when the chips turn golden.
+Config.Cooking = {
+	GoldenAfter = 4, -- seconds after dropping: golden from here...
+	BurntAfter = 7, -- ...until here; after this they're burnt
+	PerfectSeconds = 5, -- a perfect basket pays this many seconds of earnings
+	PerfectMin = 5,
+	SoggySeconds = 1, -- lifted too early: soggy chips, small pay
+	-- one basket at a time per player, so cooking adds roughly +90% while
+	-- you're actively at it (like a mini rush), never more
+	CooldownSeconds = 1.5, -- per fryer, after lifting
+	PromptDistance = 8,
+}
+
+-- While you were away: your staff keep frying at a slower rate.
+Config.Offline = {
+	MinAwaySeconds = 5 * 60, -- shorter breaks don't count
+	MaxSeconds = 4 * 60 * 60, -- paid for at most 4 hours away
+	Rate = 0.25, -- a quarter of your normal earnings
+}
+
+-- Likes: walk up to someone else's chippy sign and like it (once a day each).
+Config.Likes = {
+	PromptDistance = 10,
+	BoardRows = 5,
+}
+
+-- Random events every few minutes (never during a Friday Night Rush).
+Config.Events = {
+	Enabled = true,
+	FirstAfter = 5 * 60,
+	MinGap = 6 * 60,
+	MaxGap = 10 * 60,
+	Coach = { Seconds = 90, Multiplier = 1.5, CustomerSpeedUp = 1.8 },
+	Sunny = { Seconds = 120, Multiplier = 1.25 },
+	BossGull = { Hits = 6, StealFactor = 3, BonusFactor = 5, GraceSeconds = 180 },
+}
+
+-- Badges: create them in the Creator Hub and paste the IDs. 0 = not made
+-- yet (that badge just isn't awarded).
+export type BadgeDef = { key: string, id: number, name: string, description: string }
+Config.Badges = {
+	{ key = "welcome", id = 0, name = "Fresh Batter", description = "Opened your very first chippy." },
+	{ key = "kiosk", id = 0, name = "Moving Up", description = "Swapped the rusty van for a kiosk." },
+	{ key = "shop", id = 0, name = "Proper Chippy", description = "Opened a real fish and chip shop." },
+	{ key = "branch", id = 0, name = "Chain Reaction", description = "Opened a new branch." },
+	{ key = "millionaire", id = 0, name = "Chip Millionaire", description = "Earned a million pounds in total." },
+	{ key = "gulls", id = 0, name = "Gull Buster", description = "Shooed 100 seagulls." },
+	{ key = "perfect", id = 0, name = "Golden Touch", description = "Fried 25 perfect baskets of chips." },
+	{ key = "liked", id = 0, name = "Local Favourite", description = "Got 10 likes from other players." },
+} :: { BadgeDef }
+
 -- Paid items ------------------------------------------------------------------
 -- Paste the IDs from the Creator Dashboard here. 0 = not made yet: the shop
 -- shows "Coming soon" and nothing breaks. Prices shown in the game always come
@@ -500,7 +552,7 @@ Config.Purchases = {
 -- Saving --------------------------------------------------------------------
 Config.Save = {
 	StoreName = "CodAlmighty_PlayerData_v1", -- changing this starts everyone afresh
-	DataVersion = 4, -- bump when the save layout changes, and add a migration
+	DataVersion = 5, -- bump when the save layout changes, and add a migration
 	AutosaveSeconds = 60,
 	LockExpirySeconds = 240, -- a crashed server's lock is ignored after this
 	LoadAttempts = 7, -- tries while another server still holds the lock
@@ -563,6 +615,205 @@ return Config
       </Item>
       <Item class="ModuleScript" referent="8">
         <Properties>
+          <string name="Name">Decor</string>
+          <string name="Source"><![CDATA[--!strict
+-- Decorating your chippy: colours for the kitchen tiles, the floor and the
+-- awning, and a few decorations around the plot. Some unlock as you grow.
+-- "classic" keeps the building's own colours (each stage has its own).
+-- Pure rules (no Roblox services), so the offline tests can check them.
+
+local Economy = require("./Economy")
+
+export type Unlock = { stage: number?, upgrades: number?, branches: number? }
+export type Option = { key: string, name: string, colour: { number }, unlock: Unlock? }
+export type Item = { key: string, name: string, description: string, unlock: Unlock? }
+
+local Decor = {}
+
+Decor.Slots = { "tiles", "floor", "awning" }
+Decor.SlotNames = { tiles = "Kitchen tiles", floor = "Floor", awning = "Awning" } :: { [string]: string }
+
+local KIOSK: Unlock = { stage = 2 }
+local SHOP: Unlock = { stage = 3 }
+
+Decor.Options = {
+	tiles = {
+		{ key = "white", name = "Classic white", colour = { 245, 248, 250 } },
+		{ key = "sky", name = "Sky blue", colour = { 190, 225, 250 } },
+		{ key = "mint", name = "Mint", colour = { 195, 240, 215 } },
+		{ key = "lemon", name = "Lemon", colour = { 255, 243, 175 }, unlock = KIOSK },
+		{ key = "pink", name = "Candy pink", colour = { 255, 205, 225 }, unlock = KIOSK },
+		{ key = "lilac", name = "Lilac", colour = { 222, 208, 250 }, unlock = SHOP },
+	},
+	floor = {
+		{ key = "classic", name = "Classic", colour = { 205, 208, 212 } },
+		{ key = "grey", name = "Lino grey", colour = { 215, 210, 200 } },
+		{ key = "cream", name = "Cream", colour = { 245, 235, 210 } },
+		{ key = "terracotta", name = "Terracotta", colour = { 205, 120, 90 }, unlock = KIOSK },
+		{ key = "mint", name = "Mint", colour = { 170, 220, 190 }, unlock = KIOSK },
+		{ key = "charcoal", name = "Charcoal", colour = { 70, 72, 80 }, unlock = SHOP },
+	},
+	awning = {
+		{ key = "classic", name = "Classic", colour = { 230, 70, 70 } },
+		{ key = "red", name = "Pillar-box red", colour = { 230, 70, 70 } },
+		{ key = "blue", name = "Navy blue", colour = { 50, 90, 180 } },
+		{ key = "green", name = "Seaweed green", colour = { 60, 170, 100 } },
+		{ key = "orange", name = "Sunset orange", colour = { 245, 150, 40 }, unlock = KIOSK },
+		{ key = "purple", name = "Purple", colour = { 150, 90, 220 }, unlock = KIOSK },
+		{ key = "pink", name = "Rock pink", colour = { 240, 110, 170 }, unlock = SHOP },
+	},
+} :: { [string]: { Option } }
+
+Decor.Items = {
+	{ key = "planters", name = "Flower Bed", description = "Bright flowers along the fence." },
+	{ key = "flag", name = "Fish Flag", description = "A tall flag with a fish on it.", unlock = KIOSK },
+	{ key = "lobsterpots", name = "Lobster Pots", description = "A stack of old lobster pots.", unlock = { upgrades = 20 } },
+	{ key = "surfboard", name = "Surfboard", description = "Leaning on the fence, ready for a wave.", unlock = SHOP },
+	{ key = "scooter", name = "Delivery Scooter", description = "Chips delivered, hot and fast.", unlock = { branches = 1 } },
+} :: { Item }
+
+local STAGE_INDEX = { Van = 1, Kiosk = 2, Shop = 3 }
+
+-- Stage unlocks stay unlocked after opening a branch (which resets you to
+-- the van); upgrade counts are lifetime totals, so they never go down.
+function Decor.isUnlocked(state: Economy.State, unlock: Unlock?): boolean
+	if not unlock then
+		return true
+	end
+	if unlock.stage then
+		local stage = STAGE_INDEX[Economy.currentStage(state)] or 1
+		if stage < unlock.stage and state.branches < 1 then
+			return false
+		end
+	end
+	if unlock.upgrades and state.stats.upgradesBought < unlock.upgrades then
+		return false
+	end
+	if unlock.branches and state.branches < unlock.branches then
+		return false
+	end
+	return true
+end
+
+function Decor.lockText(unlock: Unlock?): string
+	if not unlock then
+		return ""
+	elseif unlock.stage == 2 then
+		return "Open your Kiosk"
+	elseif unlock.stage == 3 then
+		return "Open your Shop"
+	elseif unlock.upgrades then
+		return "Buy " .. unlock.upgrades .. " upgrades"
+	elseif unlock.branches then
+		return "Open a new branch"
+	end
+	return "Locked"
+end
+
+function Decor.option(slot: string, key: string): Option?
+	for _, o in Decor.Options[slot] or {} do
+		if o.key == key then
+			return o
+		end
+	end
+	return nil
+end
+
+function Decor.item(key: string): Item?
+	for _, it in Decor.Items do
+		if it.key == key then
+			return it
+		end
+	end
+	return nil
+end
+
+-- The look to actually show: anything unknown or locked falls back to the
+-- first (free) choice, and locked items are left out.
+function Decor.effective(state: Economy.State): Economy.Look
+	local look: Economy.Look = { tiles = "", floor = "", awning = "", items = {} }
+	for _, slot in Decor.Slots do
+		local key = (state.look :: any)[slot]
+		local o = Decor.option(slot, key)
+		if not o or not Decor.isUnlocked(state, o.unlock) then
+			o = Decor.Options[slot][1]
+		end
+		(look :: any)[slot] = (o :: Option).key
+	end
+	for key, on in state.look.items do
+		local it = Decor.item(key)
+		if on and it and Decor.isUnlocked(state, it.unlock) then
+			look.items[key] = true
+		end
+	end
+	return look
+end
+
+-- Pick a colour. Returns false and a reason if it isn't allowed.
+function Decor.choose(state: Economy.State, slot: string, key: string): (boolean, string?)
+	local o = Decor.option(slot, key)
+	if not o then
+		return false, "unknown"
+	end
+	if not Decor.isUnlocked(state, o.unlock) then
+		return false, "locked"
+	end
+	(state.look :: any)[slot] = key
+	return true, nil
+end
+
+-- Put out or put away a decoration.
+function Decor.toggle(state: Economy.State, key: string, on: boolean): (boolean, string?)
+	local it = Decor.item(key)
+	if not it then
+		return false, "unknown"
+	end
+	if on and not Decor.isUnlocked(state, it.unlock) then
+		return false, "locked"
+	end
+	state.look.items[key] = if on then true else nil
+	return true, nil
+end
+
+-- Everything the Style panel needs, as plain data.
+function Decor.view(state: Economy.State): { [string]: any }
+	local look = Decor.effective(state)
+	local slots = {}
+	for i, slot in Decor.Slots do
+		local options = {}
+		for _, o in Decor.Options[slot] do
+			local unlocked = Decor.isUnlocked(state, o.unlock)
+			table.insert(options, {
+				key = o.key,
+				name = o.name,
+				colour = o.colour,
+				locked = not unlocked,
+				lockText = if unlocked then "" else Decor.lockText(o.unlock),
+			})
+		end
+		slots[i] = { slot = slot, name = Decor.SlotNames[slot], selected = (look :: any)[slot], options = options }
+	end
+	local items = {}
+	for _, it in Decor.Items do
+		local unlocked = Decor.isUnlocked(state, it.unlock)
+		table.insert(items, {
+			key = it.key,
+			name = it.name,
+			description = it.description,
+			on = look.items[it.key] == true,
+			locked = not unlocked,
+			lockText = if unlocked then "" else Decor.lockText(it.unlock),
+		})
+	end
+	return { slots = slots, items = items }
+end
+
+return Decor
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="9">
+        <Properties>
           <string name="Name">Economy</string>
           <string name="Source"><![CDATA[--!strict
 -- Pure economy rules. No Roblox services here, so the same code runs in
@@ -582,6 +833,21 @@ export type State = {
 	daily: Daily,
 	receipts: { string }, -- recent developer product PurchaseIds (newest last)
 	goals: { [string]: boolean }, -- goals already claimed
+	lastSeen: number, -- os.time() of the last tick (0 = never), for offline earnings
+	look: Look, -- how the chippy is decorated
+	likesGiven: LikesGiven, -- who this player liked today
+}
+
+export type Look = {
+	tiles: string,
+	floor: string,
+	awning: string,
+	items: { [string]: boolean },
+}
+
+export type LikesGiven = {
+	day: number, -- day number those likes were given on
+	ids: { number }, -- owners' UserIds liked that day
 }
 
 export type Daily = {
@@ -596,6 +862,8 @@ export type Stats = {
 	gullsShooed: number,
 	vipsServed: number,
 	tutorialDone: boolean,
+	perfectFries: number,
+	likes: number, -- likes received from other players
 }
 
 export type Settings = {
@@ -630,12 +898,74 @@ function Economy.newState(): State
 			gullsShooed = 0,
 			vipsServed = 0,
 			tutorialDone = false,
+			perfectFries = 0,
+			likes = 0,
 		},
 		settings = { music = true, sound = true },
 		daily = { lastDay = -1, streak = 0 },
 		receipts = {},
 		goals = {},
+		lastSeen = 0,
+		look = { tiles = "white", floor = "classic", awning = "classic", items = {} },
+		likesGiven = { day = -1, ids = {} },
 	}
+end
+
+-- Earnings for time away: a share of normal income, capped. Returns the
+-- amount and the seconds it covers (0, 0 if the break was too short).
+function Economy.offlineEarnings(state: State, now: number): (number, number)
+	local o = Config.Offline
+	if state.lastSeen <= 0 then
+		return 0, 0
+	end
+	local away = now - state.lastSeen
+	if away < o.MinAwaySeconds then
+		return 0, 0
+	end
+	local seconds = math.min(away, o.MaxSeconds)
+	return math.floor(Economy.incomePerSecond(state) * seconds * o.Rate), seconds
+end
+
+-- A like from one player for another's chippy: once a day per chippy.
+-- Returns "ok" | "self" | "already".
+function Economy.giveLike(likerState: State, likerId: number, ownerState: State, ownerId: number, day: number): string
+	if likerId == ownerId then
+		return "self"
+	end
+	local given = likerState.likesGiven
+	if given.day ~= day then
+		given.day = day
+		given.ids = {}
+	end
+	if table.find(given.ids, ownerId) or #given.ids >= 50 then
+		return "already"
+	end
+	table.insert(given.ids, ownerId)
+	ownerState.stats.likes += 1
+	return "ok"
+end
+
+-- Pay for a basket of chips. quality: "perfect" | "soggy" | "burnt".
+function Economy.cookReward(state: State, quality: string): number
+	local c = Config.Cooking
+	local ips = Economy.incomePerSecond(state)
+	if quality == "perfect" then
+		return math.floor(math.max(c.PerfectMin, ips * c.PerfectSeconds))
+	elseif quality == "soggy" then
+		return math.floor(ips * c.SoggySeconds)
+	end
+	return 0
+end
+
+-- How a basket turned out after `seconds` in the oil.
+function Economy.cookQuality(seconds: number): string
+	local c = Config.Cooking
+	if seconds < c.GoldenAfter then
+		return "soggy"
+	elseif seconds <= c.BurntAfter then
+		return "perfect"
+	end
+	return "burnt"
 end
 
 -- The stage you are on: the last stage whose unlocking upgrade you own.
@@ -904,7 +1234,7 @@ return Economy
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="9">
+      <Item class="ModuleScript" referent="10">
         <Properties>
           <string name="Name">Images</string>
           <string name="Source"><![CDATA[--!strict
@@ -944,6 +1274,7 @@ Images.textures = {
 
 Images.ui = {
 	bolt = 81775262864241,
+	brush = 102377278281157,
 	cart = 106667084785462,
 	chart = 135461144599140,
 	check = 75867005985074,
@@ -956,7 +1287,9 @@ Images.ui = {
 	gear = 89580069386842,
 	gift = 71896277100812,
 	gull = 94354283404146,
+	heart = 105430798458614,
 	home = 103087605941337,
+	lock = 110036880459997,
 	music = 139057724002865,
 	shield = 107350211294634,
 	shop = 133844568756936,
@@ -1014,7 +1347,7 @@ return Images
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="10">
+      <Item class="ModuleScript" referent="11">
         <Properties>
           <string name="Name">Purchases</string>
           <string name="Source"><![CDATA[--!strict
@@ -1149,7 +1482,7 @@ return Purchases
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="12">
         <Properties>
           <string name="Name">SaveLogic</string>
           <string name="Source"><![CDATA[--!strict
@@ -1210,6 +1543,13 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			table.insert(goals, g.id)
 		end
 	end
+	local items = {}
+	for key, on in state.look.items do
+		if on then
+			table.insert(items, key)
+		end
+	end
+	table.sort(items)
 	return {
 		cash = math.floor(state.cash),
 		till = math.floor(state.till),
@@ -1223,11 +1563,21 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			gullsShooed = state.stats.gullsShooed,
 			vipsServed = state.stats.vipsServed,
 			tutorialDone = state.stats.tutorialDone,
+			perfectFries = state.stats.perfectFries,
+			likes = state.stats.likes,
 		},
 		settings = { music = state.settings.music, sound = state.settings.sound },
 		daily = { lastDay = state.daily.lastDay, streak = state.daily.streak },
 		receipts = table.clone(state.receipts),
 		goals = goals,
+		lastSeen = math.floor(state.lastSeen),
+		look = {
+			tiles = state.look.tiles,
+			floor = state.look.floor,
+			awning = state.look.awning,
+			items = items,
+		},
+		likesGiven = { day = state.likesGiven.day, ids = table.clone(state.likesGiven.ids) },
 	}
 end
 
@@ -1266,6 +1616,31 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 	state.stats.gullsShooed = math.floor(num(stats.gullsShooed, 0))
 	state.stats.vipsServed = math.floor(num(stats.vipsServed, 0))
 	state.stats.tutorialDone = bool(stats.tutorialDone, false)
+	state.stats.perfectFries = math.floor(num(stats.perfectFries, 0))
+	state.stats.likes = math.floor(num(stats.likes, 0))
+	state.lastSeen = num(data.lastSeen, 0)
+	local look: { [string]: any } = if type(data.look) == "table" then data.look :: any else {}
+	for _, slot in { "tiles", "floor", "awning" } do
+		if type(look[slot]) == "string" and #look[slot] <= 30 then
+			(state.look :: any)[slot] = look[slot]
+		end
+	end
+	if type(look.items) == "table" then
+		for _, key in look.items do
+			if type(key) == "string" and #key <= 30 then
+				state.look.items[key] = true
+			end
+		end
+	end
+	local given: { [string]: any } = if type(data.likesGiven) == "table" then data.likesGiven :: any else {}
+	if type(given.day) == "number" and given.day == given.day and type(given.ids) == "table" then
+		state.likesGiven.day = math.floor(given.day)
+		for _, id in given.ids do
+			if type(id) == "number" and #state.likesGiven.ids < 50 then
+				table.insert(state.likesGiven.ids, id)
+			end
+		end
+	end
 	local daily: { [string]: any } = if type(data.daily) == "table" then data.daily :: any else {}
 	state.daily.lastDay = if type(daily.lastDay) == "number" and daily.lastDay == daily.lastDay
 		then math.floor(daily.lastDay)
@@ -1315,6 +1690,11 @@ function SaveLogic.migrate(record: { [string]: any }): { [string]: any }
 		data.stats.vipsServed = 0
 		data.goals = {}
 		record.version = 4
+	end
+	if record.version < 5 then
+		-- v5 adds cooking, likes, decorating and offline earnings: all start
+		-- empty (deserialize fills in the defaults), so nothing to change
+		record.version = 5
 	end
 	record.version = Config.Save.DataVersion
 	return record
@@ -1440,11 +1820,11 @@ return SaveLogic
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="12">
+  <Item class="ServerScriptService" referent="13">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="13">
+    <Item class="Script" referent="14">
       <Properties>
         <string name="Name">Server</string>
         <token name="RunContext">0</token>
@@ -1454,7 +1834,78 @@ local Tycoon = require(script.Tycoon)
 Tycoon.start()
 ]]></string>
       </Properties>
-      <Item class="ModuleScript" referent="14">
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">Badges</string>
+          <string name="Source"><![CDATA[--!strict
+-- Roblox badges for milestones. Badge IDs live in Config.Badges (0 = not
+-- made yet, so it's skipped). Checked on join and every few seconds; each
+-- badge is only asked about once per visit, and every call is wrapped so a
+-- Roblox hiccup never breaks the game.
+
+local BadgeService = game:GetService("BadgeService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+
+local Badges = {}
+
+local STAGE_INDEX = { Van = 1, Kiosk = 2, Shop = 3 }
+
+-- Has this save earned the badge? (pure, so tests can check it)
+function Badges.earned(key: string, state: Economy.State): boolean
+	local stage = STAGE_INDEX[Economy.currentStage(state)] or 1
+	if key == "welcome" then
+		return true
+	elseif key == "kiosk" then
+		return stage >= 2 or state.branches >= 1
+	elseif key == "shop" then
+		return stage >= 3 or state.branches >= 1
+	elseif key == "branch" then
+		return state.branches >= 1
+	elseif key == "millionaire" then
+		return state.totalEarned >= 1e6
+	elseif key == "gulls" then
+		return state.stats.gullsShooed >= 100
+	elseif key == "perfect" then
+		return state.stats.perfectFries >= 25
+	elseif key == "liked" then
+		return state.stats.likes >= 10
+	end
+	return false
+end
+
+local done: { [Player]: { [number]: boolean } } = {}
+
+function Badges.check(player: Player, state: Economy.State)
+	local mine = done[player]
+	if not mine then
+		mine = {}
+		done[player] = mine
+	end
+	for _, b in Config.Badges do
+		if b.id ~= 0 and not mine[b.id] and Badges.earned(b.key, state) then
+			mine[b.id] = true -- don't ask again this visit, even if it fails
+			task.spawn(function()
+				local okHas, has = pcall(BadgeService.UserHasBadgeAsync, BadgeService, player.UserId, b.id)
+				if okHas and not has and player.Parent then
+					pcall(BadgeService.AwardBadgeAsync, BadgeService, player.UserId, b.id)
+				end
+			end)
+		end
+	end
+end
+
+function Badges.forget(player: Player)
+	done[player] = nil
+end
+
+return Badges
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
         <Properties>
           <string name="Name">Build</string>
           <string name="Source"><![CDATA[--!strict
@@ -1636,7 +2087,7 @@ return Build
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">Buildings</string>
           <string name="Source"><![CDATA[--!strict
@@ -1731,13 +2182,14 @@ local function stripes(folder: Instance, at: At, width: number, y: number, z: nu
 	local n = math.floor(width / 2)
 	local w = width / n
 	for i = 0, n - 1 do
-		Build.part(folder, {
+		local stripe = Build.part(folder, {
 			Name = "Awning",
 			Size = Vector3.new(w, 0.3, 2.6),
 			CFrame = at(-width / 2 + w * (i + 0.5), y, z) * CFrame.Angles(math.rad(-18), 0, 0),
 			Color = if i % 2 == 0 then a else b,
 			CanCollide = false,
 		})
+		stripe:SetAttribute("Stripe", i % 2) -- 0 = the colour you pick, 1 = white
 	end
 end
 
@@ -1823,9 +2275,13 @@ local function wall(folder: Instance, at: At, axis: string, c: number, a: number
 	return parts
 end
 
-local function skin(parts: { BasePart }, face: Enum.NormalId, texture: string, studs: number, colour: Color3?)
+local function skin(parts: { BasePart }, face: Enum.NormalId, texture: string, studs: number, colour: Color3?, name: string?)
 	for _, p in parts do
-		Build.texture(p, texture, studs, studs, { face }, colour)
+		for _, t in Build.texture(p, texture, studs, studs, { face }, colour) do
+			if name then
+				t.Name = name
+			end
+		end
 	end
 end
 
@@ -1866,7 +2322,7 @@ local function room(folder: Instance, at: At, r: RoomSpec)
 			skin(w.parts, w.outer, r.outside, r.outsideStuds or 8)
 		end
 		if r.tiled then
-			skin(w.parts, w.inner, "tiles", 2, Color3.fromRGB(245, 248, 250))
+			skin(w.parts, w.inner, "tiles", 2, Color3.fromRGB(245, 248, 250), "InnerTiles") -- recoloured by Plot.applyLook
 		end
 	end
 end
@@ -2062,7 +2518,7 @@ local function van(folder: Instance, at: At)
 		CFrame = at(0, 7.2, 8.6) * CFrame.Angles(math.rad(-15), 0, 0),
 		Color = Color3.fromRGB(230, 70, 70),
 		CanCollide = false,
-	})
+	}):SetAttribute("Stripe", 0)
 	counter(folder, at, 8)
 	kitchen(folder, at, {
 		x0 = -6.7,
@@ -2388,7 +2844,250 @@ return Buildings
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="18">
+        <Properties>
+          <string name="Name">Cooking</string>
+          <string name="Source"><![CDATA[--!strict
+-- Hands-on cooking. Every fryer (and the range) in your kitchen has a
+-- prompt: "Drop basket", then "Lift basket" when the chips turn golden.
+-- Golden = a perfect basket and a cash bonus; too early = soggy (a little);
+-- too late = burnt (nothing). One basket at a time per player. Only the
+-- plot's owner can cook (the client also hides other people's prompts).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+
+export type Hooks = {
+	canCook: (player: Player, fryer: BasePart) -> boolean,
+	cooked: (player: Player, quality: string, where: Vector3) -> (),
+}
+
+local Cooking = {}
+
+Cooking.TAG = "Fryer"
+
+local PALE = Color3.fromRGB(250, 238, 190)
+local GOLDEN = Color3.fromRGB(255, 190, 50)
+local BURNT = Color3.fromRGB(90, 55, 30)
+
+type Fryer = {
+	body: BasePart,
+	basket: BasePart,
+	chips: BasePart,
+	prompt: ProximityPrompt,
+	up: CFrame,
+	down: CFrame,
+	cook: Player?, -- who dropped the basket
+	droppedAt: number?,
+	cooldownUntil: number,
+	token: number,
+}
+
+local hooks: Hooks? = nil
+local fryers: { [BasePart]: Fryer } = {}
+local busy: { [Player]: Fryer } = {} -- the basket each player has in the oil
+
+local function move(f: Fryer, to: CFrame)
+	local info = TweenInfo.new(0.35, Enum.EasingStyle.Quad)
+	TweenService:Create(f.basket, info, { CFrame = to }):Play()
+	TweenService:Create(f.chips, info, { CFrame = to * CFrame.new(0, 0.05, 0) }):Play()
+end
+
+local function reset(f: Fryer)
+	f.cook = nil
+	f.droppedAt = nil
+	f.token += 1
+	f.prompt.ActionText = "Drop basket"
+	f.prompt.ObjectText = "Fryer"
+	move(f, f.up)
+end
+
+local function lift(f: Fryer, player: Player)
+	local started = f.droppedAt
+	if not started then
+		return
+	end
+	local quality = Economy.cookQuality(os.clock() - started)
+	if busy[player] == f then
+		busy[player] = nil
+	end
+	f.cooldownUntil = os.clock() + Config.Cooking.CooldownSeconds
+	reset(f)
+	local token = f.token
+	task.delay(1.2, function()
+		if f.token == token then
+			f.chips.Color = PALE
+		end
+	end)
+	if hooks then
+		hooks.cooked(player, quality, f.body.Position)
+	end
+end
+
+local function drop(f: Fryer, player: Player)
+	if os.clock() < f.cooldownUntil then
+		return
+	end
+	if busy[player] and busy[player] ~= f then
+		Cooking.say(player, "One basket at a time! Lift your other one first.")
+		return
+	end
+	busy[player] = f
+	f.cook = player
+	f.droppedAt = os.clock()
+	f.token += 1
+	local token = f.token
+	f.chips.Color = PALE
+	f.prompt.ActionText = "Lift basket"
+	f.prompt.ObjectText = "Frying..."
+	move(f, f.down)
+	local c = Config.Cooking
+	task.delay(c.GoldenAfter, function()
+		if f.token == token then
+			f.chips.Color = GOLDEN
+			f.prompt.ObjectText = "GOLDEN! Lift now!"
+		end
+	end)
+	task.delay(c.BurntAfter, function()
+		if f.token == token then
+			f.chips.Color = BURNT
+			f.prompt.ObjectText = "Burnt!"
+		end
+	end)
+	task.delay(c.BurntAfter + 6, function()
+		-- forgotten: lift it out for them (burnt, no pay)
+		if f.token == token and f.cook then
+			lift(f, f.cook)
+		end
+	end)
+end
+
+Cooking.say = function(_player: Player, _text: string) end
+
+local function setup(body: BasePart)
+	if fryers[body] or not body:IsDescendantOf(workspace) then
+		return
+	end
+	local size = body.Size
+	local top = body.CFrame * CFrame.new(0, size.Y / 2, 0)
+	local w, d = math.min(2.4, size.X - 1), math.min(1.8, size.Z - 1)
+	local basket = Instance.new("Part")
+	basket.Name = "Basket"
+	basket.Size = Vector3.new(w, 0.7, d)
+	basket.Color = Color3.fromRGB(200, 205, 212)
+	basket.Material = Enum.Material.Metal
+	basket.Transparency = 0.45
+	basket.Anchored = true
+	basket.CanCollide = false
+	basket.CanQuery = false
+	basket.CanTouch = false
+	basket.CastShadow = false
+	local chips = basket:Clone()
+	chips.Name = "BasketChips"
+	chips.Size = Vector3.new(w - 0.3, 0.45, d - 0.3)
+	chips.Color = PALE
+	chips.Material = Enum.Material.SmoothPlastic
+	chips.Transparency = 0
+	local up = top * CFrame.new(0, 1.1, 0)
+	local down = top * CFrame.new(0, 0.15, 0)
+	basket.CFrame = up
+	chips.CFrame = up * CFrame.new(0, 0.05, 0)
+	basket.Parent = body
+	chips.Parent = body
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "CookPrompt"
+	prompt.ActionText = "Drop basket"
+	prompt.ObjectText = "Fryer"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = Config.Cooking.PromptDistance
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	prompt:SetAttribute("PromptKind", "cook")
+	prompt.Parent = body
+	local f: Fryer = {
+		body = body,
+		basket = basket,
+		chips = chips,
+		prompt = prompt,
+		up = up,
+		down = down,
+		cook = nil,
+		droppedAt = nil,
+		cooldownUntil = 0,
+		token = 0,
+	}
+	fryers[body] = f
+	prompt.Triggered:Connect(function(player: Player)
+		local h = hooks
+		if not h or not h.canCook(player, body) then
+			return
+		end
+		if f.droppedAt then
+			if f.cook == player then
+				lift(f, player)
+			end
+		else
+			drop(f, player)
+		end
+	end)
+	body.AncestryChanged:Connect(function()
+		if not body:IsDescendantOf(workspace) then
+			fryers[body] = nil
+			f.token += 1
+			if f.cook and busy[f.cook] == f then
+				busy[f.cook] = nil
+			end
+		end
+	end)
+end
+
+function Cooking.start(h: Hooks, say: (Player, string) -> ())
+	hooks = h
+	Cooking.say = say
+	CollectionService:GetInstanceAddedSignal(Cooking.TAG):Connect(function(inst)
+		if inst:IsA("BasePart") then
+			-- wait a moment: the fryer is tagged before it's put in the world
+			task.defer(setup, inst)
+		end
+	end)
+	for _, inst in CollectionService:GetTagged(Cooking.TAG) do
+		if inst:IsA("BasePart") then
+			task.defer(setup, inst)
+		end
+	end
+	Players.PlayerRemoving:Connect(function(p)
+		local f = busy[p]
+		busy[p] = nil
+		if f then
+			reset(f)
+		end
+	end)
+end
+
+-- For tests: run one fryer as if `player` tapped it.
+Cooking._fryers = fryers
+Cooking._tap = function(body: BasePart, player: Player)
+	local f = fryers[body]
+	if f and hooks and hooks.canCook(player, body) then
+		if f.droppedAt then
+			lift(f, player)
+		else
+			drop(f, player)
+		end
+	end
+end
+
+return Cooking
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">Customers</string>
           <string name="Source"><![CDATA[--!strict
@@ -2950,7 +3649,7 @@ return Customers
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">ErrorLog</string>
           <string name="Source"><![CDATA[--!strict
@@ -3003,7 +3702,202 @@ return ErrorLog
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="21">
+        <Properties>
+          <string name="Name">Events</string>
+          <string name="Source"><![CDATA[--!strict
+-- Seaside events that pop up now and then for the whole server:
+--   coach  - a coach party pulls up: customers come faster and pay more
+--   sunny  - a sunny spell: everyone earns a bit more
+--   boss   - a huge Boss Gull goes for one chippy; shoo it lots for a big bonus
+-- Never during a Friday Night Rush. Clients read workspace attributes
+-- EventName / EventEndsAt (server clock) for the HUD pill.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Build = require(script.Parent.Build)
+local Remotes = require(script.Parent.Remotes)
+
+export type Hooks = {
+	isRushActive: () -> boolean,
+	bossRaid: () -> string?, -- start a boss gull somewhere; returns the owner's name
+	length: number, -- street length (for the coach)
+}
+
+local Events = {}
+
+Events.KINDS = { "coach", "sunny", "boss" }
+
+local current: string? = nil
+local endsAt = 0
+local hooks: Hooks? = nil
+local coach: Model? = nil
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function publish()
+	workspace:SetAttribute("EventName", current or "")
+	workspace:SetAttribute("EventEndsAt", endsAt)
+end
+
+local function tell(text: string)
+	for _, p in Players:GetPlayers() do
+		Remotes.Notify:FireClient(p, "event", text)
+	end
+end
+
+function Events.active(): string?
+	if current and now() < endsAt then
+		return current
+	end
+	return nil
+end
+
+-- Earnings multiplier from the current event.
+function Events.multiplier(): number
+	local e = Events.active()
+	if e == "coach" then
+		return Config.Events.Coach.Multiplier
+	elseif e == "sunny" then
+		return Config.Events.Sunny.Multiplier
+	end
+	return 1
+end
+
+-- How much faster customers arrive.
+function Events.customerSpeedUp(): number
+	return if Events.active() == "coach" then Config.Events.Coach.CustomerSpeedUp else 1
+end
+
+local function makeCoach(): Model
+	local m = Instance.new("Model")
+	m.Name = "Coach"
+	local function bit(props: Build.PartProps): BasePart
+		props.CanCollide = false
+		props.CanQuery = false
+		return Build.part(m, props)
+	end
+	local body = bit({ Name = "Body", Size = Vector3.new(30, 8, 7), CFrame = CFrame.new(0, 5, 0), Color = Color3.fromRGB(70, 160, 220) })
+	local parts = {
+		bit({ Name = "Stripe", Size = Vector3.new(30.1, 1.2, 7.1), CFrame = CFrame.new(0, 3.2, 0), Color = Color3.fromRGB(255, 205, 60) }),
+		bit({ Name = "Roof", Size = Vector3.new(29, 0.6, 6.6), CFrame = CFrame.new(0, 9.3, 0), Color = Color3.fromRGB(240, 240, 245) }),
+		bit({ Name = "Windows", Size = Vector3.new(26, 2.6, 7.15), CFrame = CFrame.new(1, 6.6, 0), Color = Color3.fromRGB(40, 60, 80), Material = Enum.Material.Glass, Transparency = 0.2 }),
+		bit({ Name = "Windscreen", Size = Vector3.new(0.3, 4, 6), CFrame = CFrame.new(-15.1, 6, 0), Color = Color3.fromRGB(40, 60, 80), Material = Enum.Material.Glass }),
+	}
+	for _, x in { -10, 10 } do
+		for _, z in { -3.4, 3.4 } do
+			table.insert(parts, bit({ Name = "Wheel", shape = "Cylinder", Size = Vector3.new(2.8, 2.8, 1), CFrame = CFrame.new(x, 1.4, z) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(30, 30, 30), Material = Enum.Material.Rubber }))
+		end
+	end
+	local sign = bit({ Name = "Sign", Size = Vector3.new(12, 1.6, 0.1), CFrame = CFrame.new(2, 6.6, 3.62), Transparency = 1 })
+	Build.label(sign, Enum.NormalId.Front, "SEASIDE TOURS", Color3.fromRGB(255, 255, 255))
+	table.insert(parts, sign)
+	Build.weldTo(body, parts)
+	for _, p in parts do
+		p.Anchored = false
+	end
+	m.PrimaryPart = body
+	return m
+end
+
+local function driveCoach(arrive: boolean)
+	local h = hooks
+	if not h then
+		return
+	end
+	local half = h.length / 2 - 10
+	local parked = CFrame.new(0, 0, -66) -- the far lane of the back street
+	if arrive then
+		if coach then
+			coach:Destroy()
+		end
+		local m = makeCoach()
+		m:PivotTo(CFrame.new(-half, 0, -66))
+		m.Parent = workspace
+		coach = m
+		local root = m.PrimaryPart :: BasePart
+		TweenService:Create(root, TweenInfo.new(6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = parked * CFrame.new(0, 5, 0) }):Play()
+	elseif coach then
+		local m = coach
+		coach = nil
+		local root = m.PrimaryPart :: BasePart
+		local t = TweenService:Create(root, TweenInfo.new(6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = CFrame.new(half, 5, -66) })
+		t:Play()
+		t.Completed:Once(function()
+			m:Destroy()
+		end)
+	end
+end
+
+-- Start an event now. Returns false if it can't start (rush or another event).
+function Events.start(kind: string): boolean
+	local h = hooks
+	if not h or not table.find(Events.KINDS, kind) or Events.active() or h.isRushActive() then
+		return false
+	end
+	if kind == "boss" then
+		local name = h.bossRaid()
+		if not name then
+			return false
+		end
+		tell("🦅 A BOSS GULL is heading for " .. name .. "'s chippy! Everyone help shoo it!")
+		return true
+	end
+	local seconds = if kind == "coach" then Config.Events.Coach.Seconds else Config.Events.Sunny.Seconds
+	current = kind
+	endsAt = now() + seconds
+	publish()
+	if kind == "coach" then
+		driveCoach(true)
+		tell("🚌 A coach party has arrived! Busy queues and +50% cash for " .. seconds .. "s!")
+	else
+		tell("☀️ Sunny spell! Everyone earns +25% for " .. math.floor(seconds / 60) .. " minutes!")
+	end
+	local myEnd = endsAt
+	task.delay(seconds, function()
+		if endsAt == myEnd then
+			if current == "coach" then
+				driveCoach(false)
+			end
+			current = nil
+			endsAt = 0
+			publish()
+		end
+	end)
+	return true
+end
+
+function Events.startSchedule(h: Hooks)
+	hooks = h
+	publish()
+	if not Config.Events.Enabled then
+		return
+	end
+	task.spawn(function()
+		local r = Random.new()
+		task.wait(Config.Events.FirstAfter)
+		while true do
+			if #Players:GetPlayers() > 0 then
+				local kind = Events.KINDS[r:NextInteger(1, #Events.KINDS)]
+				if not Events.start(kind) and kind == "boss" then
+					Events.start("sunny") -- nobody eligible for a boss: have some sun
+				end
+			end
+			task.wait(r:NextNumber(Config.Events.MinGap, Config.Events.MaxGap))
+		end
+	end)
+end
+
+return Events
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">Gulls</string>
           <string name="Source"><![CDATA[--!strict
@@ -3028,8 +3922,8 @@ export type PlotLike = {
 }
 
 export type Hooks = {
-	steal: (owner: Player) -> number, -- takes from the till, returns amount
-	shooed: (shooer: Player, owner: Player) -> (),
+	steal: (owner: Player, factor: number) -> number, -- takes from the till, returns amount
+	shooed: (shooer: Player, owner: Player, factor: number) -> (),
 	isProtected: (owner: Player) -> boolean, -- Seagull Bodyguard pass
 }
 
@@ -3041,6 +3935,8 @@ type Gull = {
 	chip: BasePart,
 	owner: Player?,
 	state: string, -- "idle" | "incoming" | "circling" | "leaving"
+	boss: boolean,
+	hits: number, -- taps still needed to shoo it (boss only)
 }
 
 local Gulls = {}
@@ -3117,6 +4013,8 @@ local function makeGull(): Gull
 		chip = parts[7],
 		owner = nil,
 		state = "idle",
+		boss = false,
+		hits = 1,
 	}
 end
 
@@ -3138,6 +4036,11 @@ local function release(g: Gull)
 	end
 	g.state = "idle"
 	g.owner = nil
+	if g.boss then
+		g.boss = false
+		g.model:ScaleTo(1)
+		g.model:SetAttribute("Boss", nil)
+	end
 	g.model.Parent = storage
 end
 
@@ -3173,14 +4076,19 @@ local function runGull(g: Gull, plot: PlotLike, index: number, count: number, gu
 	g.model.Parent = folder
 	g.state = "incoming"
 	local angle = (index / count) * math.pi * 2
+	local radius = if g.boss then 9 else 5
 	local function circlePoint(a: number): Vector3
-		return centre + Vector3.new(math.cos(a) * 5, math.sin(a * 2) * 0.8, math.sin(a) * 5)
+		return centre + Vector3.new(math.cos(a) * radius, math.sin(a * 2) * 0.8 + (if g.boss then 3 else 0), math.sin(a) * radius)
 	end
 	flyTo(g, circlePoint(angle), 2.5)
 	if g.state == "incoming" then
 		g.state = "circling"
 	end
 	local wait = if guarded then Config.PassEffects.BodyguardShooSeconds else Config.Gulls.CircleSeconds
+	if g.boss then
+		wait *= 2 -- a boss hangs about longer: there's time to rally help
+		say(g, "BOSS GULL  " .. g.hits .. " shoos left", Color3.fromRGB(255, 200, 80))
+	end
 	local deadline = os.clock() + wait
 	while g.state == "circling" and os.clock() < deadline do
 		angle += 0.9
@@ -3200,7 +4108,7 @@ local function runGull(g: Gull, plot: PlotLike, index: number, count: number, gu
 		local owner = g.owner
 		local took = 0
 		if owner and owner.Parent and hooks then
-			took = hooks.steal(owner)
+			took = hooks.steal(owner, if g.boss then Config.Events.BossGull.StealFactor else 1)
 		end
 		if took > 0 then
 			g.chip.Transparency = 0
@@ -3217,14 +4125,15 @@ local function runGull(g: Gull, plot: PlotLike, index: number, count: number, gu
 	release(g)
 end
 
--- Start a raid on this player's plot (after a warning).
-function Gulls.raid(owner: Player, plot: PlotLike, stage: string)
+-- Start a raid on this player's plot (after a warning). A boss raid is one
+-- huge gull that takes several shoos (and isn't stopped by Big Ron).
+function Gulls.raid(owner: Player, plot: PlotLike, stage: string, boss: boolean?)
 	local h = hooks
 	if not h then
 		return
 	end
-	local guarded = h.isProtected(owner)
-	local count = Config.Gulls.CountByStage[stage] or 2
+	local guarded = h.isProtected(owner) and not boss
+	local count = if boss then 1 else Config.Gulls.CountByStage[stage] or 2
 	count = math.min(count, Config.Gulls.MaxActive - activeCount)
 	if count <= 0 then
 		return
@@ -3244,6 +4153,14 @@ function Gulls.raid(owner: Player, plot: PlotLike, stage: string)
 			g.owner = owner
 			g.model:SetAttribute("GullId", g.id)
 			g.model:SetAttribute("OwnerUserId", owner.UserId)
+			if boss then
+				g.boss = true
+				g.hits = Config.Events.BossGull.Hits
+				g.model:ScaleTo(2.5)
+				g.model:SetAttribute("Boss", true)
+			else
+				g.hits = 1
+			end
 			active[g.id] = g
 			activeCount += 1
 			task.spawn(runGull, g, plot, i, count, guarded)
@@ -3277,10 +4194,15 @@ function Gulls.start(h: Hooks)
 			return
 		end
 		local owner = g.owner
-		g.state = "leaving"
 		Remotes.Fx:FireAllClients("feathers", g.root.Position)
+		g.hits -= 1
+		if g.hits > 0 then
+			say(g, "BOSS GULL  " .. g.hits .. " shoos left", Color3.fromRGB(255, 200, 80))
+			return
+		end
+		g.state = "leaving"
 		if owner and owner.Parent and hooks then
-			hooks.shooed(player, owner)
+			hooks.shooed(player, owner, if g.boss then Config.Events.BossGull.BonusFactor else 1)
 		end
 	end)
 	Players.PlayerRemoving:Connect(Gulls.clear)
@@ -3290,7 +4212,7 @@ return Gulls
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">Leaderboard</string>
           <string name="Source"><![CDATA[--!strict
@@ -3386,7 +4308,73 @@ return Leaderboard
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="24">
+        <Properties>
+          <string name="Name">Likes</string>
+          <string name="Source"><![CDATA[--!strict
+-- Likes: walk up to someone else's chippy sign and tap "Like". Each player
+-- can like each chippy once a day (remembered in the liker's save). The
+-- owner's total is saved too, shown on their sign and on the Best Chippies
+-- board on the promenade.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Build = require(script.Parent.Build)
+
+local Likes = {}
+
+-- The board: a list of { name, likes } sorted by likes, refreshed on a loop.
+export type Row = { name: string, likes: number }
+
+function Likes.startBoard(rows: () -> { Row })
+	local board = Build.part(workspace, {
+		Name = "LikesBoard",
+		Size = Vector3.new(12, 9, 0.5),
+		CFrame = CFrame.new(-10, 6.5, 15.2),
+		Color = Color3.fromRGB(220, 70, 120),
+	})
+	for _, x in { -15, -5 } do
+		Build.part(workspace, {
+			Name = "LikesBoardLeg",
+			Size = Vector3.new(0.6, 2.2, 0.6),
+			CFrame = CFrame.new(x, 1.1, 15.2),
+			Color = Color3.fromRGB(40, 150, 140),
+		})
+	end
+	local label = Build.label(board, Enum.NormalId.Front, "", Color3.new(1, 1, 1))
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextYAlignment = Enum.TextYAlignment.Top
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.05, 0)
+	pad.PaddingTop = UDim.new(0.04, 0)
+	pad.PaddingRight = UDim.new(0.05, 0)
+	pad.Parent = label
+	task.spawn(function()
+		while board.Parent do
+			local list = rows()
+			table.sort(list, function(a: Row, b: Row): boolean
+				return a.likes > b.likes
+			end)
+			local lines = { "BEST CHIPPIES (likes)" }
+			for i = 1, math.min(#list, Config.Likes.BoardRows) do
+				table.insert(lines, i .. ". " .. list[i].name .. "  ♥ " .. list[i].likes)
+			end
+			if #list == 0 then
+				table.insert(lines, "Visit a chippy and like it!")
+			end
+			table.insert(lines, "Like a chippy at its sign")
+			label.Text = table.concat(lines, "\n")
+			task.wait(Config.Leaderboard.RefreshSeconds)
+		end
+	end)
+end
+
+return Likes
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">Plot</string>
           <string name="Source"><![CDATA[--!strict
@@ -3404,6 +4392,7 @@ local Build = require(script.Parent.Build)
 local World = require(script.Parent.World)
 local UpgradeVisuals = require(script.Parent.UpgradeVisuals)
 local Buildings = require(script.Parent.Buildings)
+local PlotDecor = require(script.Parent.PlotDecor)
 
 local Plot = {}
 Plot.__index = Plot
@@ -3431,6 +4420,10 @@ export type Plot = typeof(setmetatable(
 		menuLabel: TextLabel,
 		onButton: ((Player, string) -> ())?,
 		onTill: ((Player) -> ())?,
+		onLike: ((Player) -> ())?,
+		likePrompt: ProximityPrompt,
+		decorFolder: Folder?,
+		look: Economy.Look?,
 	},
 	Plot
 ))
@@ -3651,6 +4644,26 @@ function Plot.new(index: number): Plot
 		Color = Color3.fromRGB(40, 150, 140),
 	})
 	self.ownerLabel = Build.label(post, Enum.NormalId.Front, "Free plot", Color3.fromRGB(30, 90, 170))
+	-- other players like this chippy here (the client hides it from the owner)
+	local like = Instance.new("ProximityPrompt")
+	like.Name = "LikePrompt"
+	like.ActionText = "Like ♥"
+	like.ObjectText = "Chippy"
+	like.HoldDuration = 0
+	like.MaxActivationDistance = Config.Likes.PromptDistance
+	like.RequiresLineOfSight = false
+	like.KeyboardKeyCode = Enum.KeyCode.F
+	like.GamepadKeyCode = Enum.KeyCode.ButtonY
+	like.Enabled = false
+	like:SetAttribute("PromptKind", "like")
+	like.Parent = post
+	self.likePrompt = like
+	like.Triggered:Connect(function(player: Player)
+		local handler: ((Player) -> ())? = (self :: any).onLike
+		if self.owner and handler then
+			handler(player)
+		end
+	end)
 
 	local upgrades = Instance.new("Folder")
 	upgrades.Name = "Upgrades"
@@ -3684,12 +4697,22 @@ function Plot.assign(self: Plot, player: Player)
 	self.owner = player
 	self.ownerLabel.Text = player.DisplayName .. "'s Chippy"
 	self.model:SetAttribute("OwnerUserId", player.UserId)
+	self.likePrompt.ObjectText = player.DisplayName .. "'s Chippy"
+	self.likePrompt.Enabled = true
+end
+
+-- Show the owner's likes on their sign.
+function Plot.setLikes(self: Plot, likes: number)
+	if self.owner then
+		self.ownerLabel.Text = self.owner.DisplayName .. "'s Chippy" .. (if likes > 0 then "  ♥" .. likes else "")
+	end
 end
 
 -- Clear everything the last owner bought so the plot is fresh.
 function Plot.release(self: Plot)
 	self.owner = nil
 	self.ownerLabel.Text = "Free plot"
+	self.likePrompt.Enabled = false
 	self.model:SetAttribute("OwnerUserId", nil)
 	for id, folder in self.built do
 		folder:Destroy()
@@ -3706,6 +4729,7 @@ function Plot.release(self: Plot)
 	self.menuLabel.Text = "MENU\nChips"
 	self:setPasses(false, false)
 	self:setStage("Van")
+	self:applyLook(nil) -- back to the plain colours, no decorations
 end
 
 -- Swap the main building. All upgrade props are rebuilt to fit it.
@@ -3726,6 +4750,18 @@ function Plot.setStage(self: Plot, stage: string)
 	self.builtStage = stage
 	self:buildTray()
 	self:buildExtras()
+	if self.look then
+		self:applyLook(self.look)
+	end
+end
+
+-- Paint the chippy in the owner's chosen colours and put out decorations.
+function Plot.applyLook(self: Plot, look: Economy.Look?)
+	self.look = look
+	local shown: Economy.Look = look or { tiles = "white", floor = "classic", awning = "classic", items = {} }
+	self.decorFolder = PlotDecor.apply(self.model, self.building, function(x, y, z)
+		return self:at(x, y, z)
+	end, shown, self.decorFolder)
 end
 
 -- A tray of chips on the counter that piles up as the till fills.
@@ -3912,7 +4948,142 @@ return Plot
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="26">
+        <Properties>
+          <string name="Name">PlotDecor</string>
+          <string name="Source"><![CDATA[--!strict
+-- Shows a plot's chosen look: recolours the kitchen tiles, the inside floor
+-- and the awning, and puts out the decorations the owner switched on.
+-- Decorations sit in free corners of the plot that no stage or upgrade uses
+-- (clear of the queue, till, buttons, benches and statue).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Decor = require(ReplicatedStorage.Shared.Decor)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Build = require(script.Parent.Build)
+
+local PlotDecor = {}
+
+type At = (x: number, y: number, z: number) -> CFrame
+
+local WHITE = Color3.new(1, 1, 1)
+
+local function colourOf(slot: string, key: string): Color3?
+	if key == "classic" then
+		return nil -- keep the building's own colour
+	end
+	local o = Decor.option(slot, key)
+	return if o then Build.rgb(o.colour) else nil
+end
+
+local function bit(folder: Instance, props: Build.PartProps): BasePart
+	if props.CanCollide == nil then
+		props.CanCollide = false
+	end
+	return Build.part(folder, props)
+end
+
+local builders: { [string]: (Folder, At) -> () } = {
+	planters = function(f, at)
+		-- a long flower bed along the left fence
+		bit(f, { Name = "Bed", Size = Vector3.new(2.4, 1.2, 10), CFrame = at(-22, 0.6, -1), Color = Color3.fromRGB(150, 100, 60), Material = Enum.Material.WoodPlanks, CanCollide = true })
+		bit(f, { Name = "Soil", Size = Vector3.new(2, 0.2, 9.6), CFrame = at(-22, 1.25, -1), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Ground })
+		local colours = { Color3.fromRGB(255, 90, 120), Color3.fromRGB(255, 210, 60), Color3.fromRGB(150, 110, 255), Color3.fromRGB(255, 255, 255) }
+		for i = 0, 8 do
+			local z = -5.2 + i * 1.05
+			bit(f, { Name = "Stem", Size = Vector3.new(0.15, 1, 0.15), CFrame = at(-22 + (i % 2) * 0.5 - 0.25, 1.8, z), Color = Color3.fromRGB(70, 150, 60) })
+			bit(f, { Name = "Flower", shape = "Ball", Size = Vector3.new(0.8, 0.8, 0.8), CFrame = at(-22 + (i % 2) * 0.5 - 0.25, 2.4, z), Color = colours[i % #colours + 1] })
+		end
+	end,
+	flag = function(f, at)
+		bit(f, { Name = "FlagPole", Size = Vector3.new(0.4, 14, 0.4), CFrame = at(-21.5, 7, 9.5), Color = WHITE, Material = Enum.Material.Metal, CanCollide = true })
+		bit(f, { Name = "PoleTop", shape = "Ball", Size = Vector3.new(0.8, 0.8, 0.8), CFrame = at(-21.5, 14.2, 9.5), Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Metal })
+		local flag = bit(f, { Name = "Flag", Size = Vector3.new(4, 2.6, 0.1), CFrame = at(-19.3, 12.4, 9.5), Color = Color3.fromRGB(40, 120, 200) })
+		local label = Build.label(flag, Enum.NormalId.Back, "><>", Color3.fromRGB(255, 220, 80))
+		label.Font = Enum.Font.FredokaOne
+	end,
+	lobsterpots = function(f, at)
+		local wood = Color3.fromRGB(160, 110, 65)
+		for i, p in { { -20, 0, -16 }, { -17.6, 0, -16.5 }, { -18.8, 1, -16.2 } } do
+			local cf = at(p[1], 0.9 + p[2] * 1.8, p[3]) * CFrame.Angles(0, math.rad(i * 25), 0)
+			bit(f, { Name = "PotBase", Size = Vector3.new(2.2, 0.2, 1.6), CFrame = cf * CFrame.new(0, -0.8, 0), Color = wood, Material = Enum.Material.Wood, CanCollide = true })
+			bit(f, { Name = "PotNet", shape = "Cylinder", Size = Vector3.new(2.2, 1.6, 1.6), CFrame = cf, Color = Color3.fromRGB(60, 90, 120), Transparency = 0.35, Material = Enum.Material.Fabric })
+		end
+		bit(f, { Name = "Buoy", shape = "Ball", Size = Vector3.new(1.2, 1.2, 1.2), CFrame = at(-16.5, 0.6, -14.8), Color = Color3.fromRGB(255, 120, 40) })
+		bit(f, { Name = "Rope", shape = "Cylinder", Size = Vector3.new(0.3, 1.6, 1.6), CFrame = at(-21.5, 0.15, -14.5) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(220, 200, 150) })
+	end,
+	surfboard = function(f, at)
+		local board = bit(f, {
+			Name = "Surfboard",
+			Size = Vector3.new(0.3, 7, 2),
+			CFrame = at(22.9, 3.3, -9) * CFrame.Angles(0, 0, math.rad(-10)),
+			Color = Color3.fromRGB(80, 200, 230),
+			Material = Enum.Material.SmoothPlastic,
+		})
+		bit(f, { Name = "BoardStripe", Size = Vector3.new(0.32, 7.02, 0.4), CFrame = board.CFrame, Color = Color3.fromRGB(255, 120, 60) })
+		bit(f, { Name = "Fin", Size = Vector3.new(0.6, 0.6, 0.1), CFrame = board.CFrame * CFrame.new(-0.4, -3, 0), Color = Color3.fromRGB(40, 40, 50) })
+	end,
+	scooter = function(f, at)
+		local red = Color3.fromRGB(220, 50, 50)
+		local base = at(-20, 0, -9)
+		bit(f, { Name = "Deck", Size = Vector3.new(1.4, 0.5, 4), CFrame = base * CFrame.new(0, 1, 0), Color = red, CanCollide = true })
+		for _, z in { -1.6, 1.6 } do
+			bit(f, { Name = "Wheel", shape = "Cylinder", Size = Vector3.new(0.5, 1.4, 1.4), CFrame = base * CFrame.new(0, 0.7, z), Color = Color3.fromRGB(30, 30, 30), Material = Enum.Material.Rubber })
+		end
+		bit(f, { Name = "Seat", Size = Vector3.new(1.2, 0.4, 1.8), CFrame = base * CFrame.new(0, 1.9, 0.6), Color = Color3.fromRGB(40, 40, 45) })
+		bit(f, { Name = "Stem", Size = Vector3.new(0.3, 2.4, 0.3), CFrame = base * CFrame.new(0, 2.2, -1.6), Color = Color3.fromRGB(190, 195, 200), Material = Enum.Material.Metal })
+		bit(f, { Name = "Bars", Size = Vector3.new(2, 0.25, 0.25), CFrame = base * CFrame.new(0, 3.4, -1.6), Color = Color3.fromRGB(40, 40, 45) })
+		local box = bit(f, { Name = "ChipBox", Size = Vector3.new(1.6, 1.4, 1.4), CFrame = base * CFrame.new(0, 2.6, 1.9), Color = Color3.fromRGB(255, 200, 40) })
+		Build.label(box, Enum.NormalId.Back, "CHIPS", Color3.fromRGB(200, 40, 40))
+	end,
+}
+
+-- Recolour the building and rebuild the decorations folder.
+function PlotDecor.apply(model: Model, building: Instance?, at: At, look: Economy.Look, existing: Folder?): Folder
+	if building then
+		local tiles = colourOf("tiles", look.tiles) or Color3.fromRGB(245, 248, 250)
+		local floor = colourOf("floor", look.floor)
+		local awning = colourOf("awning", look.awning)
+		for _, d in building:GetDescendants() do
+			if d:IsA("Texture") and d.Name == "InnerTiles" then
+				d.Color3 = tiles
+			elseif d:IsA("BasePart") and (d.Name == "InsideFloor" or d:GetAttribute("Stripe") ~= nil) then
+				-- remember the building's own colour the first time we touch it
+				if d:GetAttribute("ClassicColour") == nil then
+					d:SetAttribute("ClassicColour", d.Color)
+				end
+				local classic = d:GetAttribute("ClassicColour") :: Color3
+				if d.Name == "InsideFloor" then
+					d.Color = floor or classic
+				elseif awning then
+					d.Color = if d:GetAttribute("Stripe") == 0 then awning else WHITE
+				else
+					d.Color = classic
+				end
+			end
+		end
+	end
+	if existing then
+		existing:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Decor"
+	for _, it in Decor.Items do
+		local build = builders[it.key]
+		if look.items[it.key] and build then
+			build(folder, at)
+		end
+	end
+	folder.Parent = model
+	return folder
+end
+
+return PlotDecor
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">RateLimit</string>
           <string name="Source"><![CDATA[--!strict
@@ -3948,7 +5119,7 @@ return RateLimit
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
@@ -3977,7 +5148,7 @@ local function event(name: string): RemoteEvent
 end
 
 -- Notify:FireClient(player, kind, text)
---   kind: "buy" | "cash" | "info" | "warn"
+--   kind: "buy" | "cash" | "info" | "warn" | "rush" | "cook" | "like" | "event"
 Remotes.Notify = event("Notify")
 
 -- Client -> server: TestAction(action, arg). Owner only, checked in TestMenu.
@@ -4027,13 +5198,24 @@ Remotes.SetSetting = event("SetSetting")
 --   "coins" (banked the till), "feathers" (gull shooed), "dust" (gull dived)
 Remotes.Fx = event("Fx")
 
+-- Server -> client: OfflineEarnings(amount, seconds) "while you were away".
+Remotes.OfflineEarnings = event("OfflineEarnings")
+
+-- Client -> server: GetLook() returns the Style panel data (Decor.view).
+Remotes.GetLook = func("GetLook")
+
+-- Client -> server: SetLook(kind, key, value) where kind is "slot" (key =
+-- slot name, value = option key) or "item" (key = item, value = on/off).
+-- Checked on the server; returns the new Style panel data.
+Remotes.SetLook = func("SetLook")
+
 folder.Parent = ReplicatedStorage
 
 return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">Rigs</string>
           <string name="Source"><![CDATA[--!strict
@@ -4246,7 +5428,7 @@ return Rigs
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">Rush</string>
           <string name="Source"><![CDATA[--!strict
@@ -4325,7 +5507,7 @@ return Rush
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">Saves</string>
           <string name="Source"><![CDATA[--!strict
@@ -4518,7 +5700,7 @@ return Saves
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">Scenery</string>
           <string name="Source"><![CDATA[--!strict
@@ -5005,7 +6187,7 @@ return Scenery
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">Shop</string>
           <string name="Source"><![CDATA[--!strict
@@ -5258,7 +6440,7 @@ return Shop
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">TestMenu</string>
           <string name="Source"><![CDATA[--!strict
@@ -5283,6 +6465,7 @@ export type Hooks = {
 	cyclePasses: (player: Player) -> string, -- returns the new mode
 	toggleNight: () -> boolean, -- returns true if it's now night
 	drizzle: () -> (),
+	startEvent: (player: Player, kind: string) -> boolean, -- "coach" | "sunny" | "boss"
 }
 
 function TestMenu.isTester(player: Player): boolean
@@ -5349,6 +6532,13 @@ function TestMenu.start(hooks: Hooks)
 			Remotes.Notify:FireClient(player, "info", if isNight then "TEST: skipping to nightfall..." else "TEST: back to a sunny afternoon.")
 		elseif action == "drizzle" then
 			hooks.drizzle()
+		elseif action == "event" then
+			if arg ~= "coach" and arg ~= "sunny" and arg ~= "boss" then
+				return
+			end
+			if not hooks.startEvent(player, arg :: string) then
+				Remotes.Notify:FireClient(player, "warn", "TEST: can't start that now (rush or another event on).")
+			end
 		elseif action == "errors" then
 			Remotes.TestErrors:FireClient(player, ErrorLog.recent())
 		end
@@ -5359,7 +6549,7 @@ return TestMenu
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="35">
         <Properties>
           <string name="Name">Town</string>
           <string name="Source"><![CDATA[--!strict
@@ -5673,7 +6863,7 @@ return Town
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
@@ -5699,6 +6889,11 @@ local Leaderboard = require(script.Parent.Leaderboard)
 local Shop = require(script.Parent.Shop)
 local Rigs = require(script.Parent.Rigs)
 local Weather = require(script.Parent.Weather)
+local Cooking = require(script.Parent.Cooking)
+local Likes = require(script.Parent.Likes)
+local Events = require(script.Parent.Events)
+local Badges = require(script.Parent.Badges)
+local Decor = require(ReplicatedStorage.Shared.Decor)
 
 type Session = {
 	player: Player,
@@ -5734,7 +6929,7 @@ end
 
 -- Everything that multiplies this player's cooking right now.
 local function boostFor(player: Player): number
-	local b = Rush.multiplier()
+	local b = Rush.multiplier() * Events.multiplier()
 	if Shop.has(player, "DoubleCash") then
 		b *= Config.PassEffects.DoubleCashMultiplier
 	end
@@ -6003,6 +7198,7 @@ local function onPlayerAdded(player: Player)
 	end, function()
 		local interval = Config.Customers.SpawnInterval[Economy.currentStage(s.state)]
 			or Config.Customers.SpawnInterval.Van
+		interval /= Events.customerSpeedUp()
 		return if Rush.isActive() then interval / Config.Rush.CustomerSpeedUp else interval
 	end)
 
@@ -6024,6 +7220,8 @@ local function onPlayerAdded(player: Player)
 	end
 
 	plot:refresh(state)
+	plot:applyLook(Decor.effective(state))
+	plot:setLikes(state.stats.likes)
 	applyPasses(player)
 	player:SetAttribute("Setting_music", state.settings.music)
 	player:SetAttribute("Setting_sound", state.settings.sound)
@@ -6034,6 +7232,19 @@ local function onPlayerAdded(player: Player)
 		notify(player, "info", "Welcome back! Your chippy missed you.")
 	end
 	offerDaily(s)
+	-- "While you were away": only for a real save (never a stand-in state)
+	if loaded then
+		local amount, seconds = Economy.offlineEarnings(state, os.time())
+		if amount > 0 then
+			state.cash += amount
+			state.totalEarned += amount
+			plot:refreshButtons(state)
+			publish(s)
+			Remotes.OfflineEarnings:FireClient(player, amount, seconds)
+		end
+	end
+	state.lastSeen = os.time()
+	Badges.check(player, state)
 end
 
 local function onPlayerRemoving(player: Player)
@@ -6042,6 +7253,7 @@ local function onPlayerRemoving(player: Player)
 		return
 	end
 	sessions[player] = nil
+	Badges.forget(player)
 	if s.queue then
 		s.queue:stop()
 	end
@@ -6071,6 +7283,8 @@ local function tick(dt: number)
 			end
 		end
 		s.state.stats.playSeconds += dt
+		s.state.lastSeen = os.time()
+		Badges.check(s.player, s.state)
 		checkGoals(s)
 		if now - s.lastPay > Config.Economy.MaxUnpaidSeconds then
 			Economy.customerPays(s.state)
@@ -6095,12 +7309,15 @@ local function tick(dt: number)
 end
 
 -- A gull got through: it takes a capped bit of the till, never banked cash.
-local function gullSteal(owner: Player): number
+local function gullSteal(owner: Player, factor: number): number
 	local s = sessions[owner]
 	if not s then
 		return 0
 	end
-	local took = Economy.gullSteal(s.state)
+	local took = 0
+	for _ = 1, factor do -- a boss gull takes several bites (still only from the till)
+		took += Economy.gullSteal(s.state)
+	end
 	if took > 0 then
 		s.plot:refreshTill(s.state)
 		publish(s)
@@ -6110,12 +7327,12 @@ local function gullSteal(owner: Player): number
 end
 
 -- Someone shooed a gull. Helping on someone else's plot splits the bonus.
-local function gullShooed(shooer: Player, owner: Player)
+local function gullShooed(shooer: Player, owner: Player, factor: number)
 	local os_ = sessions[owner]
 	if not os_ then
 		return
 	end
-	local bonus = Economy.shooBonus(os_.state)
+	local bonus = Economy.shooBonus(os_.state) * factor
 	local helper = if shooer ~= owner then sessions[shooer] else nil
 	if helper then
 		local helperShare = math.floor(bonus * Config.Gulls.HelperShare)
@@ -6214,12 +7431,102 @@ local function resetSave(player: Player): boolean
 	fresh.receipts = s.state.receipts -- so a paid pack is never granted twice
 	s.state = fresh
 	s.plot:refresh(fresh)
+	s.plot:applyLook(Decor.effective(fresh))
+	s.plot:setLikes(0)
 	publish(s)
 	offerDaily(s)
 	if Saves.isSaving(player) then
 		return Saves.replaceState(player, fresh)
 	end
 	return true
+end
+
+-- A basket of chips came out of the fryer.
+local function cooked(player: Player, quality: string, where: Vector3)
+	local s = sessions[player]
+	if not s then
+		return
+	end
+	local reward = Economy.cookReward(s.state, quality)
+	if quality == "perfect" then
+		s.state.stats.perfectFries += 1
+	end
+	if reward > 0 then
+		s.state.cash += reward
+		s.state.totalEarned += reward
+		s.plot:refreshButtons(s.state)
+		publish(s)
+		Remotes.Fx:FireClient(player, "coins", where, reward)
+	end
+	if quality == "perfect" then
+		notify(player, "cook", "Perfect golden chips! +" .. Economy.formatCash(reward))
+	elseif quality == "soggy" then
+		notify(player, "warn", "A bit soggy... lift when they're golden. +" .. Economy.formatCash(reward))
+	else
+		notify(player, "warn", "Burnt to a crisp! Lift them sooner next time.")
+	end
+end
+
+-- `liker` tapped Like on `plot`'s sign.
+local likeLimit = RateLimit.new(5, 10)
+local function onLike(plot: Plot.Plot, liker: Player)
+	local owner = plot.owner
+	local l = sessions[liker]
+	local o = owner and sessions[owner]
+	if not owner or not l or not o or not likeLimit(liker) then
+		return
+	end
+	local result = Economy.giveLike(l.state, liker.UserId, o.state, owner.UserId, today())
+	if result == "ok" then
+		plot:setLikes(o.state.stats.likes)
+		notify(liker, "like", "You liked " .. owner.DisplayName .. "'s chippy ♥")
+		notify(owner, "like", liker.DisplayName .. " liked your chippy! ♥ " .. o.state.stats.likes)
+	elseif result == "already" then
+		notify(liker, "info", "You've already liked this chippy today. Come back tomorrow!")
+	end
+end
+
+-- Style panel: look at or change this player's decorations.
+local lookLimit = RateLimit.new(20, 10)
+local function onGetLook(player: Player): { [string]: any }?
+	local s = sessions[player]
+	if not s or not lookLimit(player) then
+		return nil
+	end
+	return Decor.view(s.state)
+end
+
+local function onSetLook(player: Player, kind: unknown, key: unknown, value: unknown): { [string]: any }?
+	local s = sessions[player]
+	if not s or not lookLimit(player) or type(key) ~= "string" or #key > 20 then
+		return nil
+	end
+	local ok = false
+	if kind == "slot" and type(value) == "string" and #value <= 20 and table.find(Decor.Slots, key) then
+		ok = Decor.choose(s.state, key, value)
+	elseif kind == "item" and type(value) == "boolean" then
+		ok = Decor.toggle(s.state, key, value)
+	end
+	if ok then
+		s.plot:applyLook(Decor.effective(s.state))
+	end
+	return Decor.view(s.state)
+end
+
+-- A Boss Gull picks a chippy whose owner has played a little while.
+local function bossRaid(): string?
+	local choices = {}
+	for _, s in sessions do
+		if s.state.stats.playSeconds >= Config.Events.BossGull.GraceSeconds then
+			table.insert(choices, s)
+		end
+	end
+	if #choices == 0 then
+		return nil
+	end
+	local s = choices[Random.new():NextInteger(1, #choices)]
+	Gulls.raid(s.player, s.plot, Economy.currentStage(s.state), true)
+	return s.player.DisplayName
 end
 
 function Tycoon.start()
@@ -6246,6 +7553,17 @@ function Tycoon.start()
 		startRush = function(player: Player): boolean
 			Rush.start(Config.Rush.DurationSeconds, player.DisplayName .. " (test)")
 			return true
+		end,
+		startEvent = function(player: Player, kind: string): boolean
+			if kind == "boss" then
+				-- for testing: straight at the tester's own chippy
+				local s = sessions[player]
+				if s then
+					Gulls.raid(player, s.plot, Economy.currentStage(s.state), true)
+				end
+				return s ~= nil
+			end
+			return Events.start(kind)
 		end,
 		cyclePasses = function(player: Player): string
 			-- real -> all on -> all off -> real
@@ -6281,13 +7599,39 @@ function Tycoon.start()
 		local plot = Plot.new(i)
 		plot.onButton = onButton
 		plot.onTill = onTill
+		plot.onLike = function(player: Player)
+			onLike(plot, player)
+		end
 		plots[i] = plot
 	end
+	Cooking.start({
+		canCook = function(player: Player, fryer: BasePart): boolean
+			local s = sessions[player]
+			return s ~= nil and s.plot.model:IsAncestorOf(fryer)
+		end,
+		cooked = cooked,
+	}, function(player: Player, text: string)
+		notify(player, "info", text)
+	end)
+	Likes.startBoard(function()
+		local rows = {}
+		for _, s in sessions do
+			table.insert(rows, { name = s.player.DisplayName, likes = s.state.stats.likes })
+		end
+		return rows
+	end)
+	Events.startSchedule({
+		isRushActive = Rush.isActive,
+		bossRaid = bossRaid,
+		length = Config.MaxPlayers * World.PlotSpacing + 120,
+	})
 
 	Remotes.OpenBranch.OnServerEvent:Connect(onOpenBranch)
 	Remotes.ClaimDaily.OnServerEvent:Connect(onClaimDaily)
 	Remotes.TutorialDone.OnServerEvent:Connect(onTutorialDone)
 	Remotes.SetSetting.OnServerEvent:Connect(onSetSetting)
+	Remotes.GetLook.OnServerInvoke = onGetLook
+	Remotes.SetLook.OnServerInvoke = onSetLook
 	local goalsLimit = RateLimit.new(10, 10)
 	Remotes.GetGoals.OnServerInvoke = function(player: Player)
 		local s = sessions[player]
@@ -6322,6 +7666,8 @@ function Tycoon.start()
 			vipsServed = st.stats.vipsServed,
 			playSeconds = math.floor(st.stats.playSeconds),
 			streak = st.daily.streak,
+			perfectFries = st.stats.perfectFries,
+			likes = st.stats.likes,
 		}
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)
@@ -6345,7 +7691,7 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
@@ -6358,6 +7704,7 @@ return Tycoon
 -- Kept clear outside: the queue (x = 0, z 9..23), the till (x 12..18,
 -- z 6..13), the buttons (z -13..-7) and the menu board (-5.5, 13).
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Images = require(ReplicatedStorage.Shared.Images)
 local Build = require(script.Parent.Build)
@@ -6398,6 +7745,7 @@ local function fryer(folder: Instance, ctx: Ctx, x: number, z: number, size: num
 	end
 	local w, h, d = 4 * size, 3.5 * size, 3 * size
 	local body = part(folder, { Name = "FryerBody", Size = Vector3.new(w, h, d), CFrame = at(x, h / 2, z), Color = colour, Material = Enum.Material.Metal })
+	CollectionService:AddTag(body, "Fryer") -- hands-on cooking (see Cooking)
 	Build.texture(body, "steel", 4, 4, Build.SIDE_FACES, colour:Lerp(Color3.new(1, 1, 1), 0.25))
 	local oil = part(folder, {
 		Name = "Oil",
@@ -6818,6 +8166,7 @@ local builders: { [string]: Builder } = {
 			local cz = spot.z + 3.5
 			local range = part(folder, { Name = "Range", Size = Vector3.new(4, 4, 7), CFrame = ctx.at(spot.x, floorY + 2, cz), Color = STEEL, Material = Enum.Material.Metal })
 			Build.texture(range, "steel", 4, 4)
+			CollectionService:AddTag(range, "Fryer")
 			for _, dz in { -2, 0, 2 } do
 				local oil = part(folder, {
 					Name = "Oil",
@@ -7040,7 +8389,7 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">Weather</string>
           <string name="Source"><![CDATA[--!strict
@@ -7190,7 +8539,7 @@ return Weather
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -7466,15 +8815,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="34">
+  <Item class="StarterPlayer" referent="40">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="35">
+    <Item class="StarterPlayerScripts" referent="41">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="36">
+      <Item class="LocalScript" referent="42">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -7499,9 +8848,10 @@ require(script.Sounds).start()
 require(script.ChatTag).start()
 require(script.NpcAnimator).start()
 require(script.Ambience).start()
+require(script.PromptFilter).start()
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="37">
+        <Item class="ModuleScript" referent="43">
           <Properties>
             <string name="Name">Ambience</string>
             <string name="Source"><![CDATA[--!strict
@@ -7866,7 +9216,7 @@ return Ambience
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="38">
+        <Item class="ModuleScript" referent="44">
           <Properties>
             <string name="Name">Celebrate</string>
             <string name="Source"><![CDATA[--!strict
@@ -8001,7 +9351,7 @@ return Celebrate
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="39">
+        <Item class="ModuleScript" referent="45">
           <Properties>
             <string name="Name">ChatTag</string>
             <string name="Source"><![CDATA[--!strict
@@ -8033,7 +9383,7 @@ return ChatTag
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="40">
+        <Item class="ModuleScript" referent="46">
           <Properties>
             <string name="Name">Ctx</string>
             <string name="Source"><![CDATA[--!strict
@@ -8132,7 +9482,7 @@ return Ctx
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="41">
+        <Item class="ModuleScript" referent="47">
           <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
@@ -8153,6 +9503,7 @@ local C = Style.Colour
 export type Dialogs = {
 	branch: Modal.Dialog,
 	daily: Modal.Dialog,
+	away: Modal.Dialog,
 	banner: Frame,
 }
 
@@ -8207,6 +9558,23 @@ function Dialogs.start(root: Frame, toastArea: Frame): Dialogs
 		)
 	end)
 
+	-- While you were away ---------------------------------------------------------
+	local away = Modal.dialog(root, "AwayEarnings", "clock", C.blue, {
+		{ text = "Lovely!", colour = C.green, onTap = function() end },
+	})
+	Ctx.on("OfflineEarnings", function(amount: unknown, seconds: unknown)
+		if type(amount) ~= "number" or type(seconds) ~= "number" then
+			return
+		end
+		local h = seconds // 3600
+		local m = (seconds % 3600) // 60
+		local time = if h > 0 then string.format("%dh %dm", h, m) else string.format("%d minutes", m)
+		away.show(
+			"While you were away...",
+			"Your staff kept frying for " .. time .. " and took " .. Economy.formatCash(amount) .. ".\nIt's in your bank!"
+		)
+	end)
+
 	-- Save problem banner (stays until they leave) -------------------------------
 	-- It sits at the top of the message column, above any toasts.
 	local banner = Style.make("Frame", {
@@ -8236,14 +9604,14 @@ function Dialogs.start(root: Frame, toastArea: Frame): Dialogs
 		end
 	end)
 
-	return { branch = branch, daily = daily, banner = banner }
+	return { branch = branch, daily = daily, away = away, banner = banner }
 end
 
 return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="42">
+        <Item class="ModuleScript" referent="48">
           <Properties>
             <string name="Name">Goals</string>
             <string name="Source"><![CDATA[--!strict
@@ -8392,7 +9760,7 @@ return Goals
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="43">
+        <Item class="ModuleScript" referent="49">
           <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
@@ -8637,7 +10005,7 @@ return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="44">
+        <Item class="ModuleScript" referent="50">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -9072,13 +10440,18 @@ function Hud.create(root: Frame): Hud
 	Ctx.watch({ "Cash", "Till", "Income", "Stage", "StageOwned", "StageTotal", "NextStage", "Branches" }, refresh)
 	refresh()
 
+	local EVENT_NAMES: { [string]: string } = { coach = "COACH PARTY", sunny = "SUNNY +25%" }
 	local rushOn: boolean? = nil
 	local function setRush(now: number)
 		local endsAt = workspace:GetAttribute("RushEndsAt")
 		local nextAt = workspace:GetAttribute("NextRushAt")
 		local active = type(endsAt) == "number" and now < endsAt
+		local event = workspace:GetAttribute("EventName")
+		local eventEnds = workspace:GetAttribute("EventEndsAt")
 		if active then
 			rushText.Text = "2× RUSH!  " .. clock((endsAt :: number) - now)
+		elseif type(event) == "string" and EVENT_NAMES[event] and type(eventEnds) == "number" and now < eventEnds then
+			rushText.Text = EVENT_NAMES[event] .. "  " .. clock(eventEnds - now)
 		elseif type(nextAt) == "number" then
 			rushText.Text = "Rush in " .. clock(nextAt - now)
 		else
@@ -9117,7 +10490,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="45">
+        <Item class="ModuleScript" referent="51">
           <Properties>
             <string name="Name">Interface</string>
             <string name="Source"><![CDATA[--!strict
@@ -9141,6 +10514,9 @@ local TOAST_STYLE: { [string]: { colour: Color3, icon: string } } = {
 	cash = { colour = C.gold, icon = "coin" },
 	info = { colour = C.blue, icon = "star" },
 	warn = { colour = C.red, icon = "gull" },
+	cook = { colour = C.goldDeep, icon = "flame" },
+	like = { colour = Color3.fromRGB(230, 80, 140), icon = "heart" },
+	event = { colour = C.purple, icon = "bolt" },
 }
 
 export type Handles = {
@@ -9159,13 +10535,15 @@ function Interface.build(container: GuiBase2d): Handles
 	local shopButton = hud.addMenu("ShopButton", "cart", "SHOP", C.orange, 1)
 	local goalsButton = hud.addMenu("GoalsButton", "target", "GOALS", C.green, 2)
 	local statsButton = hud.addMenu("StatsButton", "chart", "STATS", C.blue, 3)
-	local settingsButton = hud.addMenu("SettingsButton", "gear", "SETTINGS", C.slate, 4)
-	local testButton = hud.addMenu("TestButton", "flask", "TEST", C.purple, 5)
+	local styleButton = hud.addMenu("StyleButton", "brush", "STYLE", C.purple, 4)
+	local settingsButton = hud.addMenu("SettingsButton", "gear", "SETTINGS", C.slate, 5)
+	local testButton = hud.addMenu("TestButton", "flask", "TEST", C.purple, 6)
 
 	local panels = {
 		shop = require(script.Parent.Shop).start(root, shopButton),
 		goals = require(script.Parent.Goals).start(root, goalsButton),
 		stats = require(script.Parent.Stats).start(root, statsButton),
+		style = require(script.Parent.StylePanel).start(root, styleButton, hud.toast),
 		settings = require(script.Parent.Settings).start(root, settingsButton),
 		test = require(script.Parent.TestMenu).start(root, testButton),
 	}
@@ -9198,7 +10576,7 @@ return Interface
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="46">
+        <Item class="ModuleScript" referent="52">
           <Properties>
             <string name="Name">Modal</string>
             <string name="Source"><![CDATA[--!strict
@@ -9548,7 +10926,7 @@ return Modal
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="47">
+        <Item class="ModuleScript" referent="53">
           <Properties>
             <string name="Name">NpcAnimator</string>
             <string name="Source"><![CDATA[--!strict
@@ -9733,7 +11111,103 @@ return NpcAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="48">
+        <Item class="ModuleScript" referent="54">
+          <Properties>
+            <string name="Name">PromptFilter</string>
+            <string name="Source"><![CDATA[--!strict
+-- Shows only the prompts that make sense for you: "Drop basket" on your own
+-- fryers, "Like" on other people's chippies. (The server checks too; this
+-- just keeps other plots' buttons off your screen.)
+
+local Players = game:GetService("Players")
+
+local PromptFilter = {}
+
+local player = Players.LocalPlayer
+
+local function plotOf(inst: Instance): Instance?
+	local node: Instance? = inst
+	while node and node ~= workspace do
+		if node:GetAttribute("OwnerUserId") ~= nil or (node:IsA("Model") and string.sub(node.Name, 1, 4) == "Plot") then
+			return node
+		end
+		node = node.Parent
+	end
+	return nil
+end
+
+local function update(prompt: ProximityPrompt)
+	local kind = prompt:GetAttribute("PromptKind")
+	if kind ~= "cook" and kind ~= "like" then
+		return
+	end
+	local plot = plotOf(prompt)
+	local mine = plot ~= nil and plot:GetAttribute("OwnerUserId") == player.UserId
+	local want = if kind == "cook" then mine else not mine
+	-- the server turns a like prompt off on free plots; keep that
+	if prompt:GetAttribute("ServerEnabled") == nil then
+		prompt:SetAttribute("ServerEnabled", prompt.Enabled)
+	end
+	prompt.Enabled = want and prompt:GetAttribute("ServerEnabled") == true
+end
+
+local tracked: { [ProximityPrompt]: boolean } = {}
+
+local function track(inst: Instance)
+	if not inst:IsA("ProximityPrompt") or tracked[inst] then
+		return
+	end
+	local prompt = inst :: ProximityPrompt
+	tracked[prompt] = true
+	prompt:GetPropertyChangedSignal("Enabled"):Connect(function()
+		-- a change we didn't make came from the server
+		if prompt:GetAttribute("Filtering") then
+			return
+		end
+		prompt:SetAttribute("ServerEnabled", prompt.Enabled)
+		prompt:SetAttribute("Filtering", true)
+		update(prompt)
+		prompt:SetAttribute("Filtering", nil)
+	end)
+	prompt.Destroying:Connect(function()
+		tracked[prompt] = nil
+	end)
+	prompt:SetAttribute("Filtering", true)
+	update(prompt)
+	prompt:SetAttribute("Filtering", nil)
+end
+
+local function refreshAll()
+	for prompt in tracked do
+		prompt:SetAttribute("Filtering", true)
+		update(prompt)
+		prompt:SetAttribute("Filtering", nil)
+	end
+end
+
+function PromptFilter.start()
+	workspace.DescendantAdded:Connect(track)
+	for _, d in workspace:GetDescendants() do
+		track(d)
+	end
+	-- plots change hands as people come and go
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("Model") and string.sub(d.Name, 1, 4) == "Plot" then
+			d:GetAttributeChangedSignal("OwnerUserId"):Connect(refreshAll)
+		end
+	end
+	workspace.DescendantAdded:Connect(function(d)
+		if d:IsA("Model") and string.sub(d.Name, 1, 4) == "Plot" then
+			d:GetAttributeChangedSignal("OwnerUserId"):Connect(refreshAll)
+		end
+	end)
+end
+
+return PromptFilter
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="55">
           <Properties>
             <string name="Name">Responsive</string>
             <string name="Source"><![CDATA[--!strict
@@ -9847,7 +11321,7 @@ return Responsive
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="49">
+        <Item class="ModuleScript" referent="56">
           <Properties>
             <string name="Name">Settings</string>
             <string name="Source"><![CDATA[--!strict
@@ -9941,7 +11415,7 @@ return Settings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="50">
+        <Item class="ModuleScript" referent="57">
           <Properties>
             <string name="Name">Shop</string>
             <string name="Source"><![CDATA[--!strict
@@ -10248,7 +11722,7 @@ return Shop
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="51">
+        <Item class="ModuleScript" referent="58">
           <Properties>
             <string name="Name">Sounds</string>
             <string name="Source"><![CDATA[--!strict
@@ -10335,7 +11809,7 @@ return Sounds
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="52">
+        <Item class="ModuleScript" referent="59">
           <Properties>
             <string name="Name">Stats</string>
             <string name="Source"><![CDATA[--!strict
@@ -10463,7 +11937,7 @@ return Stats
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="53">
+        <Item class="ModuleScript" referent="60">
           <Properties>
             <string name="Name">Style</string>
             <string name="Source"><![CDATA[--!strict
@@ -10874,7 +12348,223 @@ return Style
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="54">
+        <Item class="ModuleScript" referent="61">
+          <Properties>
+            <string name="Name">StylePanel</string>
+            <string name="Source"><![CDATA[--!strict
+-- Style panel: pick colours for your kitchen tiles, floor and awning, and
+-- put out decorations. Everything is checked on the server, which sends
+-- back the new list; locked choices say how to unlock them.
+
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Modal = require(script.Parent.Modal)
+local Responsive = require(script.Parent.Responsive)
+
+local StylePanel = {}
+
+local C = Style.Colour
+
+local function rgb(c: any): Color3
+	if type(c) == "table" and type(c[1]) == "number" then
+		return Color3.fromRGB(c[1], c[2] or 0, c[3] or 0)
+	end
+	return C.grey
+end
+
+function StylePanel.start(root: Frame, menuButton: GuiButton, toast: (string, Color3, string?) -> ())
+	local panel = Modal.create(root, {
+		name = "StylePanel",
+		title = "Style your chippy",
+		icon = "brush",
+		accent = C.purple,
+		max = Vector2.new(640, 600),
+	})
+	local body = panel.body
+	local grids: { UIGridLayout } = {}
+
+	local function sizeGrids()
+		local width = body.AbsoluteSize.X / Responsive.info().scale
+		local cols = math.clamp(math.floor((width + 10) / 96), 3, 7)
+		for _, g in grids do
+			g.CellSize = UDim2.new(1 / cols, -10 + 10 / cols, 0, 96)
+		end
+	end
+	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeGrids)
+
+	local render: (view: any) -> ()
+
+	local function send(kind: string, key: string, value: any)
+		local ok, view = Ctx.invoke("SetLook", kind, key, value)
+		if ok and type(view) == "table" then
+			render(view)
+		end
+	end
+
+	local function heading(text: string, order: number)
+		Style.text(body, {
+			name = "Heading",
+			text = text,
+			size = Style.Text.label,
+			font = Style.Font.heavy,
+			order = order,
+		})
+	end
+
+	local function swatches(slot: any, order: number)
+		local holder = Style.make("Frame", {
+			Name = "Slot_" .. tostring(slot.slot),
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = order,
+		}, body)
+		table.insert(grids, Style.make("UIGridLayout", { CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }, holder))
+		for i, o in slot.options or {} do
+			local selected = o.key == slot.selected
+			local b = Style.make("TextButton", {
+				Name = "Option_" .. tostring(o.key),
+				BackgroundColor3 = C.card,
+				AutoButtonColor = false,
+				Text = "",
+				LayoutOrder = i,
+			}, holder)
+			Style.corner(b, Style.Radius.md)
+			Style.stroke(b, if selected then C.purple else C.line, if selected then 3 else 1.5)
+			Style.interact(b)
+			local chip = Style.make("Frame", {
+				Name = "Colour",
+				Size = UDim2.fromOffset(48, 48),
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(0.5, 0, 0, 8),
+				BackgroundColor3 = rgb(o.colour),
+				BackgroundTransparency = if o.locked then 0.6 else 0,
+			}, b)
+			Style.corner(chip, 24)
+			Style.stroke(chip, Style.darken(rgb(o.colour), 0.3), 1.5)
+			if selected then
+				local tick = Style.icon(chip, "check", 26, C.white)
+				tick.AnchorPoint = Vector2.new(0.5, 0.5)
+				tick.Position = UDim2.fromScale(0.5, 0.5)
+			elseif o.locked then
+				local lock = Style.icon(chip, "lock", 24, C.ink)
+				lock.AnchorPoint = Vector2.new(0.5, 0.5)
+				lock.Position = UDim2.fromScale(0.5, 0.5)
+			end
+			local name = Style.text(b, {
+				name = "Name",
+				text = tostring(o.name),
+				size = Style.Text.tiny,
+				font = Style.Font.bold,
+				colour = if o.locked then C.muted else C.ink,
+				align = Enum.TextXAlignment.Center,
+				box = UDim2.new(1, -6, 0, 32),
+				wrap = true,
+			})
+			name.AnchorPoint = Vector2.new(0.5, 1)
+			name.Position = UDim2.new(0.5, 0, 1, -4)
+			b.Activated:Connect(function()
+				if o.locked then
+					toast("Locked: " .. tostring(o.lockText), C.slate, "lock")
+				elseif not selected then
+					send("slot", slot.slot, o.key)
+				end
+			end)
+		end
+	end
+
+	local function itemRow(it: any, order: number)
+		local f = Style.make("TextButton", {
+			Name = "Item_" .. tostring(it.key),
+			BackgroundColor3 = C.card,
+			AutoButtonColor = false,
+			Text = "",
+			LayoutOrder = order,
+			Size = UDim2.new(1, 0, 0, 76),
+		}, body)
+		Style.corner(f, Style.Radius.md)
+		Style.stroke(f, C.line, 1.5)
+		Style.interact(f)
+		local t = Style.text(f, {
+			name = "Label",
+			text = tostring(it.name),
+			size = Style.Text.label,
+			font = Style.Font.heavy,
+			colour = if it.locked then C.muted else C.ink,
+			box = UDim2.new(1, -120, 0, 24),
+		})
+		t.Position = UDim2.fromOffset(16, 12)
+		local h = Style.text(f, {
+			name = "Hint",
+			text = if it.locked then "Locked: " .. tostring(it.lockText) else tostring(it.description),
+			size = Style.Text.small,
+			font = Style.Font.medium,
+			colour = C.muted,
+			box = UDim2.new(1, -120, 0, 20),
+		})
+		h.Position = UDim2.fromOffset(16, 40)
+		h.TextTruncate = Enum.TextTruncate.AtEnd
+		local sw, set = Style.switch(f)
+		sw.AnchorPoint = Vector2.new(1, 0.5)
+		sw.Position = UDim2.new(1, -14, 0.5, 0)
+		sw.BackgroundTransparency = if it.locked then 0.6 else 0
+		set(it.on == true)
+		f.Activated:Connect(function()
+			if it.locked then
+				toast("Locked: " .. tostring(it.lockText), C.slate, "lock")
+			else
+				set(not it.on)
+				send("item", it.key, not it.on)
+			end
+		end)
+	end
+
+	render = function(view: any)
+		Modal.clear(body)
+		table.clear(grids)
+		local order = 0
+		for _, slot in view.slots or {} do
+			order += 1
+			heading(tostring(slot.name), order)
+			order += 1
+			swatches(slot, order)
+		end
+		order += 1
+		heading("Decorations", order)
+		for _, it in view.items or {} do
+			order += 1
+			itemRow(it, order)
+		end
+		sizeGrids()
+	end
+
+	local function fill()
+		local ok, view = Ctx.invoke("GetLook")
+		if not ok or type(view) ~= "table" or view.slots == nil then
+			Modal.clear(body)
+			Style.text(body, {
+				text = "Fetching the paint pots... try again in a moment.",
+				size = Style.Text.label,
+				colour = C.muted,
+				align = Enum.TextXAlignment.Center,
+				autoY = true,
+			})
+			return
+		end
+		render(view)
+	end
+	panel.onOpen(fill)
+	menuButton.Activated:Connect(function()
+		panel.toggle()
+	end)
+	return panel
+end
+
+return StylePanel
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="62">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
@@ -10995,6 +12685,16 @@ function TestMenu.start(root: Frame, menuButton: GuiButton)
 	add("Start a drizzle", "sound", Color3.fromRGB(90, 130, 170)).Activated:Connect(function()
 		Ctx.send("TestAction", "drizzle")
 	end)
+	add("Coach party", "bolt", C.blue).Activated:Connect(function()
+		Ctx.send("TestAction", "event", "coach")
+	end)
+	add("Sunny spell", "star", C.goldDeep).Activated:Connect(function()
+		Ctx.send("TestAction", "event", "sunny")
+	end)
+	add("Boss gull", "gull", C.red).Activated:Connect(function()
+		panel.close()
+		Ctx.send("TestAction", "event", "boss")
+	end)
 	local errorsButton = add("Show recent errors", "flask", C.red)
 
 	local log = Style.make("TextLabel", {
@@ -11052,7 +12752,7 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="55">
+        <Item class="ModuleScript" referent="63">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -11256,7 +12956,7 @@ return Tutorial
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="56">
+  <Item class="Workspace" referent="64">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

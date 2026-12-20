@@ -19,6 +19,9 @@ local TOAST_STYLE: { [string]: { colour: Color3, icon: string } } = {
 	cash = { colour = C.gold, icon = "coin" },
 	info = { colour = C.blue, icon = "star" },
 	warn = { colour = C.red, icon = "gull" },
+	cook = { colour = C.goldDeep, icon = "flame" },
+	like = { colour = Color3.fromRGB(230, 80, 140), icon = "heart" },
+	event = { colour = C.purple, icon = "bolt" },
 }
 
 export type Handles = {
@@ -37,13 +40,15 @@ function Interface.build(container: GuiBase2d): Handles
 	local shopButton = hud.addMenu("ShopButton", "cart", "SHOP", C.orange, 1)
 	local goalsButton = hud.addMenu("GoalsButton", "target", "GOALS", C.green, 2)
 	local statsButton = hud.addMenu("StatsButton", "chart", "STATS", C.blue, 3)
-	local settingsButton = hud.addMenu("SettingsButton", "gear", "SETTINGS", C.slate, 4)
-	local testButton = hud.addMenu("TestButton", "flask", "TEST", C.purple, 5)
+	local styleButton = hud.addMenu("StyleButton", "brush", "STYLE", C.purple, 4)
+	local settingsButton = hud.addMenu("SettingsButton", "gear", "SETTINGS", C.slate, 5)
+	local testButton = hud.addMenu("TestButton", "flask", "TEST", C.purple, 6)
 
 	local panels = {
 		shop = require(script.Parent.Shop).start(root, shopButton),
 		goals = require(script.Parent.Goals).start(root, goalsButton),
 		stats = require(script.Parent.Stats).start(root, statsButton),
+		style = require(script.Parent.StylePanel).start(root, styleButton, hud.toast),
 		settings = require(script.Parent.Settings).start(root, settingsButton),
 		test = require(script.Parent.TestMenu).start(root, testButton),
 	}

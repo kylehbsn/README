@@ -90,13 +90,14 @@ local function stripes(folder: Instance, at: At, width: number, y: number, z: nu
 	local n = math.floor(width / 2)
 	local w = width / n
 	for i = 0, n - 1 do
-		Build.part(folder, {
+		local stripe = Build.part(folder, {
 			Name = "Awning",
 			Size = Vector3.new(w, 0.3, 2.6),
 			CFrame = at(-width / 2 + w * (i + 0.5), y, z) * CFrame.Angles(math.rad(-18), 0, 0),
 			Color = if i % 2 == 0 then a else b,
 			CanCollide = false,
 		})
+		stripe:SetAttribute("Stripe", i % 2) -- 0 = the colour you pick, 1 = white
 	end
 end
 
@@ -182,9 +183,13 @@ local function wall(folder: Instance, at: At, axis: string, c: number, a: number
 	return parts
 end
 
-local function skin(parts: { BasePart }, face: Enum.NormalId, texture: string, studs: number, colour: Color3?)
+local function skin(parts: { BasePart }, face: Enum.NormalId, texture: string, studs: number, colour: Color3?, name: string?)
 	for _, p in parts do
-		Build.texture(p, texture, studs, studs, { face }, colour)
+		for _, t in Build.texture(p, texture, studs, studs, { face }, colour) do
+			if name then
+				t.Name = name
+			end
+		end
 	end
 end
 
@@ -225,7 +230,7 @@ local function room(folder: Instance, at: At, r: RoomSpec)
 			skin(w.parts, w.outer, r.outside, r.outsideStuds or 8)
 		end
 		if r.tiled then
-			skin(w.parts, w.inner, "tiles", 2, Color3.fromRGB(245, 248, 250))
+			skin(w.parts, w.inner, "tiles", 2, Color3.fromRGB(245, 248, 250), "InnerTiles") -- recoloured by Plot.applyLook
 		end
 	end
 end
@@ -421,7 +426,7 @@ local function van(folder: Instance, at: At)
 		CFrame = at(0, 7.2, 8.6) * CFrame.Angles(math.rad(-15), 0, 0),
 		Color = Color3.fromRGB(230, 70, 70),
 		CanCollide = false,
-	})
+	}):SetAttribute("Stripe", 0)
 	counter(folder, at, 8)
 	kitchen(folder, at, {
 		x0 = -6.7,

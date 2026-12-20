@@ -261,6 +261,35 @@ def home():
     return img
 
 
+def brush():
+    img, d = canvas()
+    # a chunky paintbrush on a slant: handle, metal band, wide bristles
+    d.line((420, 70, 290, 220), fill=W, width=80)
+    d.ellipse((380, 30, 460, 110), fill=W)
+    d.polygon([(230, 180), (330, 280), (280, 330), (180, 230)], fill=W)
+    d.polygon([(170, 220), (290, 340), (200, 450), (60, 480), (90, 330)], fill=W)
+    return img
+
+
+def heart():
+    img, d = canvas()
+    d.ellipse((60, 90, 270, 300), fill=W)
+    d.ellipse((242, 90, 452, 300), fill=W)
+    d.polygon([(70, 240), (442, 240), (256, 450)], fill=W)
+    return img
+
+
+def lock():
+    img, d = canvas()
+    d.rounded_rectangle((96, 220, 416, 460), radius=36, fill=W)
+    d.arc((146, 60, 366, 300), start=180, end=360, fill=W, width=48)
+    d.line((170, 180, 170, 230), fill=W, width=48)
+    d.line((342, 180, 342, 230), fill=W, width=48)
+    d.ellipse((226, 300, 286, 360), fill=CLEAR)
+    d.rectangle((244, 340, 268, 400), fill=CLEAR)
+    return img
+
+
 ICONS = {
     "cart": cart,
     "target": target,
@@ -284,6 +313,9 @@ ICONS = {
     "crown": crown,
     "flame": flame,
     "home": home,
+    "brush": brush,
+    "heart": heart,
+    "lock": lock,
 }
 
 

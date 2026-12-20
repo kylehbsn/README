@@ -21,6 +21,11 @@ local Leaderboard = require(script.Parent.Leaderboard)
 local Shop = require(script.Parent.Shop)
 local Rigs = require(script.Parent.Rigs)
 local Weather = require(script.Parent.Weather)
+local Cooking = require(script.Parent.Cooking)
+local Likes = require(script.Parent.Likes)
+local Events = require(script.Parent.Events)
+local Badges = require(script.Parent.Badges)
+local Decor = require(ReplicatedStorage.Shared.Decor)
 
 type Session = {
 	player: Player,
@@ -56,7 +61,7 @@ end
 
 -- Everything that multiplies this player's cooking right now.
 local function boostFor(player: Player): number
-	local b = Rush.multiplier()
+	local b = Rush.multiplier() * Events.multiplier()
 	if Shop.has(player, "DoubleCash") then
 		b *= Config.PassEffects.DoubleCashMultiplier
 	end
@@ -325,6 +330,7 @@ local function onPlayerAdded(player: Player)
 	end, function()
 		local interval = Config.Customers.SpawnInterval[Economy.currentStage(s.state)]
 			or Config.Customers.SpawnInterval.Van
+		interval /= Events.customerSpeedUp()
 		return if Rush.isActive() then interval / Config.Rush.CustomerSpeedUp else interval
 	end)
 
@@ -346,6 +352,8 @@ local function onPlayerAdded(player: Player)
 	end
 
 	plot:refresh(state)
+	plot:applyLook(Decor.effective(state))
+	plot:setLikes(state.stats.likes)
 	applyPasses(player)
 	player:SetAttribute("Setting_music", state.settings.music)
 	player:SetAttribute("Setting_sound", state.settings.sound)
@@ -356,6 +364,19 @@ local function onPlayerAdded(player: Player)
 		notify(player, "info", "Welcome back! Your chippy missed you.")
 	end
 	offerDaily(s)
+	-- "While you were away": only for a real save (never a stand-in state)
+	if loaded then
+		local amount, seconds = Economy.offlineEarnings(state, os.time())
+		if amount > 0 then
+			state.cash += amount
+			state.totalEarned += amount
+			plot:refreshButtons(state)
+			publish(s)
+			Remotes.OfflineEarnings:FireClient(player, amount, seconds)
+		end
+	end
+	state.lastSeen = os.time()
+	Badges.check(player, state)
 end
 
 local function onPlayerRemoving(player: Player)
@@ -364,6 +385,7 @@ local function onPlayerRemoving(player: Player)
 		return
 	end
 	sessions[player] = nil
+	Badges.forget(player)
 	if s.queue then
 		s.queue:stop()
 	end
@@ -393,6 +415,8 @@ local function tick(dt: number)
 			end
 		end
 		s.state.stats.playSeconds += dt
+		s.state.lastSeen = os.time()
+		Badges.check(s.player, s.state)
 		checkGoals(s)
 		if now - s.lastPay > Config.Economy.MaxUnpaidSeconds then
 			Economy.customerPays(s.state)
@@ -417,12 +441,15 @@ local function tick(dt: number)
 end
 
 -- A gull got through: it takes a capped bit of the till, never banked cash.
-local function gullSteal(owner: Player): number
+local function gullSteal(owner: Player, factor: number): number
 	local s = sessions[owner]
 	if not s then
 		return 0
 	end
-	local took = Economy.gullSteal(s.state)
+	local took = 0
+	for _ = 1, factor do -- a boss gull takes several bites (still only from the till)
+		took += Economy.gullSteal(s.state)
+	end
 	if took > 0 then
 		s.plot:refreshTill(s.state)
 		publish(s)
@@ -432,12 +459,12 @@ local function gullSteal(owner: Player): number
 end
 
 -- Someone shooed a gull. Helping on someone else's plot splits the bonus.
-local function gullShooed(shooer: Player, owner: Player)
+local function gullShooed(shooer: Player, owner: Player, factor: number)
 	local os_ = sessions[owner]
 	if not os_ then
 		return
 	end
-	local bonus = Economy.shooBonus(os_.state)
+	local bonus = Economy.shooBonus(os_.state) * factor
 	local helper = if shooer ~= owner then sessions[shooer] else nil
 	if helper then
 		local helperShare = math.floor(bonus * Config.Gulls.HelperShare)
@@ -536,12 +563,102 @@ local function resetSave(player: Player): boolean
 	fresh.receipts = s.state.receipts -- so a paid pack is never granted twice
 	s.state = fresh
 	s.plot:refresh(fresh)
+	s.plot:applyLook(Decor.effective(fresh))
+	s.plot:setLikes(0)
 	publish(s)
 	offerDaily(s)
 	if Saves.isSaving(player) then
 		return Saves.replaceState(player, fresh)
 	end
 	return true
+end
+
+-- A basket of chips came out of the fryer.
+local function cooked(player: Player, quality: string, where: Vector3)
+	local s = sessions[player]
+	if not s then
+		return
+	end
+	local reward = Economy.cookReward(s.state, quality)
+	if quality == "perfect" then
+		s.state.stats.perfectFries += 1
+	end
+	if reward > 0 then
+		s.state.cash += reward
+		s.state.totalEarned += reward
+		s.plot:refreshButtons(s.state)
+		publish(s)
+		Remotes.Fx:FireClient(player, "coins", where, reward)
+	end
+	if quality == "perfect" then
+		notify(player, "cook", "Perfect golden chips! +" .. Economy.formatCash(reward))
+	elseif quality == "soggy" then
+		notify(player, "warn", "A bit soggy... lift when they're golden. +" .. Economy.formatCash(reward))
+	else
+		notify(player, "warn", "Burnt to a crisp! Lift them sooner next time.")
+	end
+end
+
+-- `liker` tapped Like on `plot`'s sign.
+local likeLimit = RateLimit.new(5, 10)
+local function onLike(plot: Plot.Plot, liker: Player)
+	local owner = plot.owner
+	local l = sessions[liker]
+	local o = owner and sessions[owner]
+	if not owner or not l or not o or not likeLimit(liker) then
+		return
+	end
+	local result = Economy.giveLike(l.state, liker.UserId, o.state, owner.UserId, today())
+	if result == "ok" then
+		plot:setLikes(o.state.stats.likes)
+		notify(liker, "like", "You liked " .. owner.DisplayName .. "'s chippy ♥")
+		notify(owner, "like", liker.DisplayName .. " liked your chippy! ♥ " .. o.state.stats.likes)
+	elseif result == "already" then
+		notify(liker, "info", "You've already liked this chippy today. Come back tomorrow!")
+	end
+end
+
+-- Style panel: look at or change this player's decorations.
+local lookLimit = RateLimit.new(20, 10)
+local function onGetLook(player: Player): { [string]: any }?
+	local s = sessions[player]
+	if not s or not lookLimit(player) then
+		return nil
+	end
+	return Decor.view(s.state)
+end
+
+local function onSetLook(player: Player, kind: unknown, key: unknown, value: unknown): { [string]: any }?
+	local s = sessions[player]
+	if not s or not lookLimit(player) or type(key) ~= "string" or #key > 20 then
+		return nil
+	end
+	local ok = false
+	if kind == "slot" and type(value) == "string" and #value <= 20 and table.find(Decor.Slots, key) then
+		ok = Decor.choose(s.state, key, value)
+	elseif kind == "item" and type(value) == "boolean" then
+		ok = Decor.toggle(s.state, key, value)
+	end
+	if ok then
+		s.plot:applyLook(Decor.effective(s.state))
+	end
+	return Decor.view(s.state)
+end
+
+-- A Boss Gull picks a chippy whose owner has played a little while.
+local function bossRaid(): string?
+	local choices = {}
+	for _, s in sessions do
+		if s.state.stats.playSeconds >= Config.Events.BossGull.GraceSeconds then
+			table.insert(choices, s)
+		end
+	end
+	if #choices == 0 then
+		return nil
+	end
+	local s = choices[Random.new():NextInteger(1, #choices)]
+	Gulls.raid(s.player, s.plot, Economy.currentStage(s.state), true)
+	return s.player.DisplayName
 end
 
 function Tycoon.start()
@@ -568,6 +685,17 @@ function Tycoon.start()
 		startRush = function(player: Player): boolean
 			Rush.start(Config.Rush.DurationSeconds, player.DisplayName .. " (test)")
 			return true
+		end,
+		startEvent = function(player: Player, kind: string): boolean
+			if kind == "boss" then
+				-- for testing: straight at the tester's own chippy
+				local s = sessions[player]
+				if s then
+					Gulls.raid(player, s.plot, Economy.currentStage(s.state), true)
+				end
+				return s ~= nil
+			end
+			return Events.start(kind)
 		end,
 		cyclePasses = function(player: Player): string
 			-- real -> all on -> all off -> real
@@ -603,13 +731,39 @@ function Tycoon.start()
 		local plot = Plot.new(i)
 		plot.onButton = onButton
 		plot.onTill = onTill
+		plot.onLike = function(player: Player)
+			onLike(plot, player)
+		end
 		plots[i] = plot
 	end
+	Cooking.start({
+		canCook = function(player: Player, fryer: BasePart): boolean
+			local s = sessions[player]
+			return s ~= nil and s.plot.model:IsAncestorOf(fryer)
+		end,
+		cooked = cooked,
+	}, function(player: Player, text: string)
+		notify(player, "info", text)
+	end)
+	Likes.startBoard(function()
+		local rows = {}
+		for _, s in sessions do
+			table.insert(rows, { name = s.player.DisplayName, likes = s.state.stats.likes })
+		end
+		return rows
+	end)
+	Events.startSchedule({
+		isRushActive = Rush.isActive,
+		bossRaid = bossRaid,
+		length = Config.MaxPlayers * World.PlotSpacing + 120,
+	})
 
 	Remotes.OpenBranch.OnServerEvent:Connect(onOpenBranch)
 	Remotes.ClaimDaily.OnServerEvent:Connect(onClaimDaily)
 	Remotes.TutorialDone.OnServerEvent:Connect(onTutorialDone)
 	Remotes.SetSetting.OnServerEvent:Connect(onSetSetting)
+	Remotes.GetLook.OnServerInvoke = onGetLook
+	Remotes.SetLook.OnServerInvoke = onSetLook
 	local goalsLimit = RateLimit.new(10, 10)
 	Remotes.GetGoals.OnServerInvoke = function(player: Player)
 		local s = sessions[player]
@@ -644,6 +798,8 @@ function Tycoon.start()
 			vipsServed = st.stats.vipsServed,
 			playSeconds = math.floor(st.stats.playSeconds),
 			streak = st.daily.streak,
+			perfectFries = st.stats.perfectFries,
+			likes = st.stats.likes,
 		}
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)

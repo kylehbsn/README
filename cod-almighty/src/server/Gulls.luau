@@ -20,8 +20,8 @@ export type PlotLike = {
 }
 
 export type Hooks = {
-	steal: (owner: Player) -> number, -- takes from the till, returns amount
-	shooed: (shooer: Player, owner: Player) -> (),
+	steal: (owner: Player, factor: number) -> number, -- takes from the till, returns amount
+	shooed: (shooer: Player, owner: Player, factor: number) -> (),
 	isProtected: (owner: Player) -> boolean, -- Seagull Bodyguard pass
 }
 
@@ -33,6 +33,8 @@ type Gull = {
 	chip: BasePart,
 	owner: Player?,
 	state: string, -- "idle" | "incoming" | "circling" | "leaving"
+	boss: boolean,
+	hits: number, -- taps still needed to shoo it (boss only)
 }
 
 local Gulls = {}
@@ -109,6 +111,8 @@ local function makeGull(): Gull
 		chip = parts[7],
 		owner = nil,
 		state = "idle",
+		boss = false,
+		hits = 1,
 	}
 end
 
@@ -130,6 +134,11 @@ local function release(g: Gull)
 	end
 	g.state = "idle"
 	g.owner = nil
+	if g.boss then
+		g.boss = false
+		g.model:ScaleTo(1)
+		g.model:SetAttribute("Boss", nil)
+	end
 	g.model.Parent = storage
 end
 
@@ -165,14 +174,19 @@ local function runGull(g: Gull, plot: PlotLike, index: number, count: number, gu
 	g.model.Parent = folder
 	g.state = "incoming"
 	local angle = (index / count) * math.pi * 2
+	local radius = if g.boss then 9 else 5
 	local function circlePoint(a: number): Vector3
-		return centre + Vector3.new(math.cos(a) * 5, math.sin(a * 2) * 0.8, math.sin(a) * 5)
+		return centre + Vector3.new(math.cos(a) * radius, math.sin(a * 2) * 0.8 + (if g.boss then 3 else 0), math.sin(a) * radius)
 	end
 	flyTo(g, circlePoint(angle), 2.5)
 	if g.state == "incoming" then
 		g.state = "circling"
 	end
 	local wait = if guarded then Config.PassEffects.BodyguardShooSeconds else Config.Gulls.CircleSeconds
+	if g.boss then
+		wait *= 2 -- a boss hangs about longer: there's time to rally help
+		say(g, "BOSS GULL  " .. g.hits .. " shoos left", Color3.fromRGB(255, 200, 80))
+	end
 	local deadline = os.clock() + wait
 	while g.state == "circling" and os.clock() < deadline do
 		angle += 0.9
@@ -192,7 +206,7 @@ local function runGull(g: Gull, plot: PlotLike, index: number, count: number, gu
 		local owner = g.owner
 		local took = 0
 		if owner and owner.Parent and hooks then
-			took = hooks.steal(owner)
+			took = hooks.steal(owner, if g.boss then Config.Events.BossGull.StealFactor else 1)
 		end
 		if took > 0 then
 			g.chip.Transparency = 0
@@ -209,14 +223,15 @@ local function runGull(g: Gull, plot: PlotLike, index: number, count: number, gu
 	release(g)
 end
 
--- Start a raid on this player's plot (after a warning).
-function Gulls.raid(owner: Player, plot: PlotLike, stage: string)
+-- Start a raid on this player's plot (after a warning). A boss raid is one
+-- huge gull that takes several shoos (and isn't stopped by Big Ron).
+function Gulls.raid(owner: Player, plot: PlotLike, stage: string, boss: boolean?)
 	local h = hooks
 	if not h then
 		return
 	end
-	local guarded = h.isProtected(owner)
-	local count = Config.Gulls.CountByStage[stage] or 2
+	local guarded = h.isProtected(owner) and not boss
+	local count = if boss then 1 else Config.Gulls.CountByStage[stage] or 2
 	count = math.min(count, Config.Gulls.MaxActive - activeCount)
 	if count <= 0 then
 		return
@@ -236,6 +251,14 @@ function Gulls.raid(owner: Player, plot: PlotLike, stage: string)
 			g.owner = owner
 			g.model:SetAttribute("GullId", g.id)
 			g.model:SetAttribute("OwnerUserId", owner.UserId)
+			if boss then
+				g.boss = true
+				g.hits = Config.Events.BossGull.Hits
+				g.model:ScaleTo(2.5)
+				g.model:SetAttribute("Boss", true)
+			else
+				g.hits = 1
+			end
 			active[g.id] = g
 			activeCount += 1
 			task.spawn(runGull, g, plot, i, count, guarded)
@@ -269,10 +292,15 @@ function Gulls.start(h: Hooks)
 			return
 		end
 		local owner = g.owner
-		g.state = "leaving"
 		Remotes.Fx:FireAllClients("feathers", g.root.Position)
+		g.hits -= 1
+		if g.hits > 0 then
+			say(g, "BOSS GULL  " .. g.hits .. " shoos left", Color3.fromRGB(255, 200, 80))
+			return
+		end
+		g.state = "leaving"
 		if owner and owner.Parent and hooks then
-			hooks.shooed(player, owner)
+			hooks.shooed(player, owner, if g.boss then Config.Events.BossGull.BonusFactor else 1)
 		end
 	end)
 	Players.PlayerRemoving:Connect(Gulls.clear)

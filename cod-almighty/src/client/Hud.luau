@@ -430,13 +430,18 @@ function Hud.create(root: Frame): Hud
 	Ctx.watch({ "Cash", "Till", "Income", "Stage", "StageOwned", "StageTotal", "NextStage", "Branches" }, refresh)
 	refresh()
 
+	local EVENT_NAMES: { [string]: string } = { coach = "COACH PARTY", sunny = "SUNNY +25%" }
 	local rushOn: boolean? = nil
 	local function setRush(now: number)
 		local endsAt = workspace:GetAttribute("RushEndsAt")
 		local nextAt = workspace:GetAttribute("NextRushAt")
 		local active = type(endsAt) == "number" and now < endsAt
+		local event = workspace:GetAttribute("EventName")
+		local eventEnds = workspace:GetAttribute("EventEndsAt")
 		if active then
 			rushText.Text = "2× RUSH!  " .. clock((endsAt :: number) - now)
+		elseif type(event) == "string" and EVENT_NAMES[event] and type(eventEnds) == "number" and now < eventEnds then
+			rushText.Text = EVENT_NAMES[event] .. "  " .. clock(eventEnds - now)
 		elseif type(nextAt) == "number" then
 			rushText.Text = "Rush in " .. clock(nextAt - now)
 		else

@@ -253,7 +253,7 @@ it("upgrades a version 3 save: adds VIPs served and goals, keeps everything else
 	eq(st.stats.vipsServed, 0)
 	eq(st.receipts[1], "r1")
 	eq(next(st.goals), nil, "no goals claimed yet")
-	eq(store.data.p1.version, 4)
+	eq(store.data.p1.version, Config.Save.DataVersion)
 end)
 
 it("VIPs served and claimed goals survive a save and load", function()

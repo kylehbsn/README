@@ -56,6 +56,13 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			table.insert(goals, g.id)
 		end
 	end
+	local items = {}
+	for key, on in state.look.items do
+		if on then
+			table.insert(items, key)
+		end
+	end
+	table.sort(items)
 	return {
 		cash = math.floor(state.cash),
 		till = math.floor(state.till),
@@ -69,11 +76,21 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			gullsShooed = state.stats.gullsShooed,
 			vipsServed = state.stats.vipsServed,
 			tutorialDone = state.stats.tutorialDone,
+			perfectFries = state.stats.perfectFries,
+			likes = state.stats.likes,
 		},
 		settings = { music = state.settings.music, sound = state.settings.sound },
 		daily = { lastDay = state.daily.lastDay, streak = state.daily.streak },
 		receipts = table.clone(state.receipts),
 		goals = goals,
+		lastSeen = math.floor(state.lastSeen),
+		look = {
+			tiles = state.look.tiles,
+			floor = state.look.floor,
+			awning = state.look.awning,
+			items = items,
+		},
+		likesGiven = { day = state.likesGiven.day, ids = table.clone(state.likesGiven.ids) },
 	}
 end
 
@@ -112,6 +129,31 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 	state.stats.gullsShooed = math.floor(num(stats.gullsShooed, 0))
 	state.stats.vipsServed = math.floor(num(stats.vipsServed, 0))
 	state.stats.tutorialDone = bool(stats.tutorialDone, false)
+	state.stats.perfectFries = math.floor(num(stats.perfectFries, 0))
+	state.stats.likes = math.floor(num(stats.likes, 0))
+	state.lastSeen = num(data.lastSeen, 0)
+	local look: { [string]: any } = if type(data.look) == "table" then data.look :: any else {}
+	for _, slot in { "tiles", "floor", "awning" } do
+		if type(look[slot]) == "string" and #look[slot] <= 30 then
+			(state.look :: any)[slot] = look[slot]
+		end
+	end
+	if type(look.items) == "table" then
+		for _, key in look.items do
+			if type(key) == "string" and #key <= 30 then
+				state.look.items[key] = true
+			end
+		end
+	end
+	local given: { [string]: any } = if type(data.likesGiven) == "table" then data.likesGiven :: any else {}
+	if type(given.day) == "number" and given.day == given.day and type(given.ids) == "table" then
+		state.likesGiven.day = math.floor(given.day)
+		for _, id in given.ids do
+			if type(id) == "number" and #state.likesGiven.ids < 50 then
+				table.insert(state.likesGiven.ids, id)
+			end
+		end
+	end
 	local daily: { [string]: any } = if type(data.daily) == "table" then data.daily :: any else {}
 	state.daily.lastDay = if type(daily.lastDay) == "number" and daily.lastDay == daily.lastDay
 		then math.floor(daily.lastDay)
@@ -161,6 +203,11 @@ function SaveLogic.migrate(record: { [string]: any }): { [string]: any }
 		data.stats.vipsServed = 0
 		data.goals = {}
 		record.version = 4
+	end
+	if record.version < 5 then
+		-- v5 adds cooking, likes, decorating and offline earnings: all start
+		-- empty (deserialize fills in the defaults), so nothing to change
+		record.version = 5
 	end
 	record.version = Config.Save.DataVersion
 	return record

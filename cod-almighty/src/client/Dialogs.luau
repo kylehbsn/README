@@ -16,6 +16,7 @@ local C = Style.Colour
 export type Dialogs = {
 	branch: Modal.Dialog,
 	daily: Modal.Dialog,
+	away: Modal.Dialog,
 	banner: Frame,
 }
 
@@ -70,6 +71,23 @@ function Dialogs.start(root: Frame, toastArea: Frame): Dialogs
 		)
 	end)
 
+	-- While you were away ---------------------------------------------------------
+	local away = Modal.dialog(root, "AwayEarnings", "clock", C.blue, {
+		{ text = "Lovely!", colour = C.green, onTap = function() end },
+	})
+	Ctx.on("OfflineEarnings", function(amount: unknown, seconds: unknown)
+		if type(amount) ~= "number" or type(seconds) ~= "number" then
+			return
+		end
+		local h = seconds // 3600
+		local m = (seconds % 3600) // 60
+		local time = if h > 0 then string.format("%dh %dm", h, m) else string.format("%d minutes", m)
+		away.show(
+			"While you were away...",
+			"Your staff kept frying for " .. time .. " and took " .. Economy.formatCash(amount) .. ".\nIt's in your bank!"
+		)
+	end)
+
 	-- Save problem banner (stays until they leave) -------------------------------
 	-- It sits at the top of the message column, above any toasts.
 	local banner = Style.make("Frame", {
@@ -99,7 +117,7 @@ function Dialogs.start(root: Frame, toastArea: Frame): Dialogs
 		end
 	end)
 
-	return { branch = branch, daily = daily, banner = banner }
+	return { branch = branch, daily = daily, away = away, banner = banner }
 end
 
 return Dialogs

@@ -8,6 +8,7 @@
 -- Kept clear outside: the queue (x = 0, z 9..23), the till (x 12..18,
 -- z 6..13), the buttons (z -13..-7) and the menu board (-5.5, 13).
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Images = require(ReplicatedStorage.Shared.Images)
 local Build = require(script.Parent.Build)
@@ -48,6 +49,7 @@ local function fryer(folder: Instance, ctx: Ctx, x: number, z: number, size: num
 	end
 	local w, h, d = 4 * size, 3.5 * size, 3 * size
 	local body = part(folder, { Name = "FryerBody", Size = Vector3.new(w, h, d), CFrame = at(x, h / 2, z), Color = colour, Material = Enum.Material.Metal })
+	CollectionService:AddTag(body, "Fryer") -- hands-on cooking (see Cooking)
 	Build.texture(body, "steel", 4, 4, Build.SIDE_FACES, colour:Lerp(Color3.new(1, 1, 1), 0.25))
 	local oil = part(folder, {
 		Name = "Oil",
@@ -468,6 +470,7 @@ local builders: { [string]: Builder } = {
 			local cz = spot.z + 3.5
 			local range = part(folder, { Name = "Range", Size = Vector3.new(4, 4, 7), CFrame = ctx.at(spot.x, floorY + 2, cz), Color = STEEL, Material = Enum.Material.Metal })
 			Build.texture(range, "steel", 4, 4)
+			CollectionService:AddTag(range, "Fryer")
 			for _, dz in { -2, 0, 2 } do
 				local oil = part(folder, {
 					Name = "Oil",
