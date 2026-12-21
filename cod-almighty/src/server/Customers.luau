@@ -42,6 +42,8 @@ local HAIRS = {
 	Color3.fromRGB(170, 70, 40),
 }
 
+local SCHOOL_COLOURS = { Color3.fromRGB(180, 30, 40), Color3.fromRGB(30, 60, 140), Color3.fromRGB(30, 110, 60), Color3.fromRGB(110, 40, 120) }
+
 local ROOT_HEIGHT = 3 -- body centre above the ground
 
 type Npc = {
@@ -54,6 +56,10 @@ type Npc = {
 	onServe: ((player: Player) -> ())?,
 	rootHeight: number, -- root centre above the ground
 	rig: boolean, -- a proper character (true) or the old block person
+	small: boolean, -- child-sized (school trips)
+	kind: string?, -- "surfer" | "pensioner" | "pupil" | "teacher", or nil for anyone
+	uniform: Color3?, -- a school trip's jumper colour
+	speed: number, -- walking speed multiplier
 }
 
 local TROUSERS = {
@@ -69,7 +75,7 @@ local pool: { Npc } = {}
 local storage = Instance.new("Folder")
 storage.Name = "CustomerPool"
 
-local function finishNpc(model: Model, root: BasePart, tag: TextLabel, rootHeight: number, rig: boolean): Npc
+local function finishNpc(model: Model, root: BasePart, tag: TextLabel, rootHeight: number, rig: boolean, small: boolean?): Npc
 	local sparkles = Instance.new("Sparkles")
 	sparkles.SparkleColor = Color3.fromRGB(255, 210, 60)
 	sparkles.Enabled = false
@@ -96,6 +102,10 @@ local function finishNpc(model: Model, root: BasePart, tag: TextLabel, rootHeigh
 		onServe = nil,
 		rootHeight = rootHeight,
 		rig = rig,
+		small = small == true,
+		kind = nil,
+		uniform = nil,
+		speed = 1,
 	}
 	prompt.Triggered:Connect(function(player)
 		local fn = npc.onServe
@@ -173,14 +183,15 @@ local function makeBlockNpc(): Npc
 end
 
 -- A proper character, with hats, hair and a chip cone fitted to it.
-local function makeRigNpc(): Npc?
+local function makeRigNpc(small: boolean?): Npc?
 	local r = Random.new()
-	local scales = { 0.8, 1, 1, 1.08 }
+	local scales = { 0.86, 1, 1, 1.08 }
+	local scale = if small then 0.72 else scales[r:NextInteger(1, #scales)]
 	local model = Rigs.rig({
 		skin = SKINS[1],
 		shirt = SHIRTS[1],
 		trousers = TROUSERS[1],
-		scale = scales[r:NextInteger(1, #scales)],
+		scale = scale,
 	})
 	if not model then
 		return nil
@@ -233,6 +244,13 @@ local function makeRigNpc(): Npc?
 	extra("backpack", "Backpack", Vector3.new(ts.X * 0.7, ts.Y * 0.75, ts.Z * 0.5), HATS[3], "UpperTorso", CFrame.new(0, -ts.Y * 0.02, ts.Z * 0.5 + ts.Z * 0.25))
 	extra("bag", "ShoppingBag", Vector3.new(0.75, 0.85, 0.35), Color3.fromRGB(250, 250, 245), "LeftHand", CFrame.new(0, -0.6, 0), nil, true)
 	extra("bag", "BagHandle", Vector3.new(0.08, 0.35, 0.3), Color3.fromRGB(250, 250, 245), "LeftHand", CFrame.new(0, -0.05, 0), nil, true)
+	-- a surfboard on the back, a walking stick, and a hi-vis tabard
+	extra("surfboard", "Surfboard", Vector3.new(ts.X * 0.75, ts.Y * 3.4, 0.22), Color3.fromRGB(80, 200, 230), "UpperTorso", CFrame.new(0, ts.Y * 0.1, ts.Z * 0.5 + 0.2) * CFrame.Angles(0, 0, math.rad(12)), "dome", true)
+	extra("surfboard", "SurfStripe", Vector3.new(ts.X * 0.18, ts.Y * 3.1, 0.24), Color3.fromRGB(255, 140, 60), "UpperTorso", CFrame.new(0, ts.Y * 0.1, ts.Z * 0.5 + 0.21) * CFrame.Angles(0, 0, math.rad(12)), nil, true)
+	extra("stick", "WalkingStick", Vector3.new(0.14, 2.4, 0.14), Color3.fromRGB(110, 70, 40), "LeftHand", CFrame.new(0, -1.15, -0.1), "cylinder", true)
+	extra("stick", "StickHandle", Vector3.new(0.14, 0.14, 0.5), Color3.fromRGB(110, 70, 40), "LeftHand", CFrame.new(0, 0, -0.2), nil, true)
+	extra("hivis", "HiVis", Vector3.new(ts.X * 1.04, ts.Y * 0.9, ts.Z * 1.08), Color3.fromRGB(215, 255, 40), "UpperTorso", CFrame.new(0, -ts.Y * 0.02, 0), nil, true)
+	extra("hivis", "HiVisStripe", Vector3.new(ts.X * 1.06, ts.Y * 0.1, ts.Z * 1.1), Color3.fromRGB(220, 220, 225), "UpperTorso", CFrame.new(0, -ts.Y * 0.2, 0), nil, true)
 	-- shirt patterns (tinted the shirt's colour in dress())
 	local torso = model:FindFirstChild("UpperTorso") :: BasePart
 	for _, face in Build.SIDE_FACES do
@@ -260,21 +278,23 @@ local function makeRigNpc(): Npc?
 	local tag = Build.billboard(head, "", 2.5, 4, 1.5)
 	tag.TextColor3 = Color3.fromRGB(120, 255, 120);
 	(tag.Parent :: BillboardGui).Enabled = false
-	return finishNpc(model, root, tag, Rigs.rootHeight(model), true)
+	return finishNpc(model, root, tag, Rigs.rootHeight(model), true, small)
 end
 
-local function makeNpc(): Npc
-	return makeRigNpc() or makeBlockNpc()
+local function makeNpc(small: boolean?): Npc
+	local npc = makeRigNpc(small) or makeBlockNpc()
+	npc.small = small == true
+	return npc
 end
 
-local function takeNpc(): Npc
+local function takeNpc(small: boolean?): Npc
 	for _, npc in pool do
-		if not npc.busy then
+		if not npc.busy and npc.small == (small == true) then
 			npc.busy = true
 			return npc
 		end
 	end
-	local npc = makeNpc()
+	local npc = makeNpc(small)
 	npc.busy = true
 	table.insert(pool, npc)
 	return npc
@@ -293,7 +313,7 @@ local ACC_COLOURS = {
 -- Pick this customer's outfit: shirt pattern, hat or hair, and extras.
 local function dressRig(npc: Npc, r: Random, shirt: Color3)
 	local torso = npc.model:FindFirstChild("UpperTorso")
-	local pattern = PATTERNS[r:NextInteger(1, #PATTERNS)]
+	local pattern = if npc.kind == nil then PATTERNS[r:NextInteger(1, #PATTERNS)] else ""
 	local image = Images.get(Images.textures, pattern)
 	if torso then
 		for _, t in torso:GetChildren() do
@@ -308,14 +328,35 @@ local function dressRig(npc: Npc, r: Random, shirt: Color3)
 	end
 	local hats = { "hat:flat", "hat:cap", "hat:bucket", "hat:sun" }
 	local on: { [string]: boolean } = {}
-	if npc.vip == nil and r:NextNumber() < 0.55 then
-		on[hats[r:NextInteger(1, #hats)]] = true
-	end
-	on.glasses = r:NextNumber() < 0.25
-	on.scarf = r:NextNumber() < 0.15
-	on.backpack = r:NextNumber() < 0.15
-	on.bag = r:NextNumber() < 0.2
+	local kind = npc.kind
 	local colours: { [string]: Color3 } = {}
+	if kind == "surfer" then
+		on.glasses = r:NextNumber() < 0.6
+		on.surfboard = true
+	elseif kind == "pensioner" then
+		if r:NextNumber() < 0.5 then
+			on["hat:flat"] = true
+		end
+		on.stick = true
+		on.scarf = r:NextNumber() < 0.4
+	elseif kind == "pupil" then
+		on.backpack = true
+		if r:NextNumber() < 0.5 then
+			on["hat:cap"] = true
+			colours["hat:cap"] = npc.uniform
+		end
+	elseif kind == "teacher" then
+		on.hivis = true
+		on.glasses = r:NextNumber() < 0.4
+	else
+		if npc.vip == nil and r:NextNumber() < 0.55 then
+			on[hats[r:NextInteger(1, #hats)]] = true
+		end
+		on.glasses = r:NextNumber() < 0.25
+		on.scarf = r:NextNumber() < 0.15
+		on.backpack = r:NextNumber() < 0.15
+		on.bag = r:NextNumber() < 0.2
+	end
 	for _, p in npc.model:GetChildren() do
 		local group = p:GetAttribute("Acc")
 		if p:IsA("BasePart") and type(group) == "string" then
@@ -333,15 +374,37 @@ local function dressRig(npc: Npc, r: Random, shirt: Color3)
 	return hatOn
 end
 
+local WETSUITS = { Color3.fromRGB(25, 30, 40), Color3.fromRGB(20, 50, 90), Color3.fromRGB(30, 30, 30) }
+local CARDIGANS = { Color3.fromRGB(150, 60, 70), Color3.fromRGB(190, 170, 130), Color3.fromRGB(90, 110, 80), Color3.fromRGB(120, 140, 180) }
+local GREY_HAIR = { Color3.fromRGB(215, 215, 220), Color3.fromRGB(180, 180, 185), Color3.fromRGB(240, 240, 240) }
+
 local function dress(npc: Npc)
 	local r = Random.new()
 	local shirt = SHIRTS[r:NextInteger(1, #SHIRTS)]
+	local trousers = TROUSERS[r:NextInteger(1, #TROUSERS)]
+	local hairColour = HAIRS[r:NextInteger(1, #HAIRS)]
+	local kind = npc.kind
+	if kind == "surfer" then
+		shirt = WETSUITS[r:NextInteger(1, #WETSUITS)]
+		trousers = shirt
+		hairColour = Color3.fromRGB(235, 200, 120)
+	elseif kind == "pensioner" then
+		shirt = CARDIGANS[r:NextInteger(1, #CARDIGANS)]
+		trousers = Color3.fromRGB(110, 110, 115)
+		hairColour = GREY_HAIR[r:NextInteger(1, #GREY_HAIR)]
+	elseif kind == "pupil" then
+		shirt = npc.uniform or Color3.fromRGB(180, 30, 40)
+		trousers = Color3.fromRGB(45, 50, 70)
+	elseif kind == "teacher" then
+		trousers = Color3.fromRGB(45, 50, 70)
+	end
+	npc.model:SetAttribute("Kind", kind)
 	local skin = SKINS[r:NextInteger(1, #SKINS)]
 	local hat = npc.model:FindFirstChild("Hat") :: BasePart
 	local hair = npc.model:FindFirstChild("Hair") :: BasePart
 	local showHat
 	if npc.rig then
-		Rigs.dress(npc.model, { skin = skin, shirt = shirt, trousers = TROUSERS[r:NextInteger(1, #TROUSERS)] })
+		Rigs.dress(npc.model, { skin = skin, shirt = shirt, trousers = trousers })
 		showHat = dressRig(npc, r, shirt)
 	else
 		npc.root.Color = shirt;
@@ -352,7 +415,7 @@ local function dress(npc: Npc)
 	end
 	local isVip = npc.vip ~= nil
 	hair.Transparency = if showHat or isVip then 1 else 0
-	hair.Color = HAIRS[r:NextInteger(1, #HAIRS)]
+	hair.Color = hairColour
 	for _, child in npc.model:GetChildren() do
 		if child.Name == "Arm" and child:IsA("BasePart") then
 			child.Color = shirt
@@ -391,6 +454,9 @@ local function releaseNpc(npc: Npc)
 	npc.prompt.Enabled = false
 	npc.onServe = nil
 	npc.vip = nil
+	npc.kind = nil
+	npc.uniform = nil
+	npc.speed = 1
 	npc.model.Parent = storage
 	npc.busy = false
 end
@@ -408,7 +474,7 @@ local function walkTo(npc: Npc, ground: Vector3)
 	npc.root.CFrame = look
 	local tween = TweenService:Create(
 		npc.root,
-		TweenInfo.new(dist / Config.Customers.WalkSpeed, Enum.EasingStyle.Linear),
+		TweenInfo.new(dist / (Config.Customers.WalkSpeed * npc.speed), Enum.EasingStyle.Linear),
 		{ CFrame = CFrame.lookAt(target, target + flat) }
 	)
 	tween:Play()
@@ -537,12 +603,46 @@ function Customers.start(points: PlotPoints, onPay: () -> number, intervalOf: ()
 			self.running = false
 		end,
 	}
+	local r = Random.new()
+	local types = Config.Customers.Types
 	task.spawn(function()
 		while q.running do
 			if #q.line < Config.Customers.MaxPerPlot then
+				if q.pendingVip == nil and #q.line == 0 and r:NextNumber() < types.SchoolTrip then
+					-- a school trip: a teacher and a line of children in
+					-- matching jumpers. Then a breather, so on average it
+					-- brings no more customers than usual.
+					local jumper = SCHOOL_COLOURS[r:NextInteger(1, #SCHOOL_COLOURS)]
+					local group = { "teacher" }
+					for _ = 1, types.TripSize do
+						table.insert(group, "pupil")
+					end
+					for _, kind in group do
+						if not q.running then
+							break
+						end
+						local npc = takeNpc(kind == "pupil")
+						npc.kind = kind
+						npc.uniform = jumper
+						npc.speed = if kind == "pupil" then 1.1 else 1
+						task.spawn(runCustomer, q, npc)
+						task.wait(0.9)
+					end
+					task.wait(intervalOf() * #group)
+					continue
+				end
 				local npc = takeNpc()
 				npc.vip = q.pendingVip
 				q.pendingVip = nil
+				if npc.vip == nil then
+					local roll = r:NextNumber()
+					if roll < types.Surfer then
+						npc.kind = "surfer"
+					elseif roll < types.Surfer + types.Pensioner then
+						npc.kind = "pensioner"
+						npc.speed = 0.65
+					end
+				end
 				task.spawn(runCustomer, q, npc)
 			end
 			task.wait(intervalOf())

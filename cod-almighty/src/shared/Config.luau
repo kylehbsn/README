@@ -27,6 +27,13 @@ Config.Customers = {
 	SpawnInterval = { Van = 3.5, Kiosk = 2.5, Shop = 1.8, Pier = 1.5 } :: { [string]: number },
 	WalkSpeed = 10, -- studs per second
 	ServeSeconds = 1.2,
+	-- who turns up (share of ordinary customers; the rest are anyone)
+	Types = {
+		Surfer = 0.12, -- wetsuit and surfboard
+		Pensioner = 0.12, -- cardigan, walking stick, takes their time
+		SchoolTrip = 0.05, -- a teacher in hi-vis and a line of children
+		TripSize = 4,
+	},
 }
 
 -- Buttons and till --------------------------------------------------------
