@@ -10,17 +10,24 @@ Images.store = {
 } :: { [string]: number }
 
 Images.textures = {
+	asphalt = 85230772166514,
 	bike = 128421860343703,
 	brick = 118931042000189,
 	chalkboard = 88493597460946,
 	chip_paper = 77653062463236,
 	drain = 86579093160209,
 	footprints = 109638426711264,
+	front_door = 86831675061931,
+	grass = 134829736780797,
+	hedge = 95316845262371,
 	paving = 92406426375780,
 	planks = 78214834998264,
 	poster_fresh = 85541540668512,
 	poster_prices = 77121322966929,
+	render = 76770932679936,
+	roof_tiles = 90487481865814,
 	sand = 71686002025851,
+	sash_window = 116198227661263,
 	seaweed = 107601807539385,
 	shell = 91305439276007,
 	shirt_football = 109619933549059,
@@ -28,9 +35,12 @@ Images.textures = {
 	shirt_hoodie = 107549882294322,
 	shirt_stripes = 113719322089860,
 	shop_sign = 138177172086465,
+	slate = 128459866757568,
 	steel = 128805905120518,
+	stone = 130025622255042,
 	tiles = 73947232192107,
 	van_side = 140594238197571,
+	wet_sand = 83633862253001,
 } :: { [string]: number }
 
 Images.ui = {

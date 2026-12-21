@@ -21,7 +21,12 @@ def font(name, size):
     return ImageFont.truetype(os.path.join(FONTS, name), size)
 
 
+ONLY = set(os.environ.get("ONLY", "").split(",")) - {""}
+
+
 def save(img, name):
+    if ONLY and name not in ONLY:
+        return
     img.save(os.path.join(OUT, name + ".png"))
 
 
@@ -437,4 +442,203 @@ def shirt_football():
 for fn in [brick, planks, van_side, chalkboard, price_list, shop_sign, paving, bike, drain, sand, shell, seaweed, footprints, steel, tiles, chip_paper, shirt_stripes, shirt_hawaiian, shirt_hoodie, shirt_football]:
     fn()
 poster("poster_fresh", "FRESH TODAY!", ["Caught this morning*", "*probably"], (255, 246, 220), (255, 200, 40), (40, 120, 200))
+
+# 4. Town and seafront (the visual upgrade) ---------------------------------------
+
+
+def roof_tiles():
+    """Clay pantiles, light so they can be tinted (red, brown, grey)."""
+    W = H = 512
+    n = noise(W, H, 10, seed=31)
+    img = np.zeros((H, W, 3))
+    row, col = 32, 32
+    for r in range(H // row):
+        off = (col // 2) if r % 2 else 0
+        for c in range(-1, W // col + 1):
+            shade = RNG.uniform(0.82, 1.08)
+            x0 = c * col + off
+            for x in range(x0, x0 + col):
+                xx = x % W
+                # each tile is a curved roll: bright in the middle, dark at the edges
+                t = (x - x0) / col
+                curve = 0.72 + 0.32 * math.sin(t * math.pi)
+                y0, y1 = r * row, r * row + row
+                img[y0:y1, xx] = 235 * shade * curve * (0.9 + 0.12 * n[y0:y1, xx][:, None])
+        # shadow under the overlap of the row above
+        img[r * row : r * row + 4] *= 0.6
+    moss = noise(W, H, 6, seed=32) > 0.78
+    img[moss] = img[moss] * np.array([0.75, 0.85, 0.6])
+    save(rgb_img(img), "roof_tiles")
+
+
+def slate():
+    W = H = 512
+    n = noise(W, H, 16, seed=33)
+    img = np.zeros((H, W, 3))
+    row, col = 32, 48
+    for r in range(H // row):
+        off = (col // 2) if r % 2 else 0
+        for c in range(-1, W // col + 1):
+            base = np.array([230, 232, 238]) * RNG.uniform(0.8, 1.0)
+            x0 = c * col + off
+            for x in range(x0 + 1, x0 + col - 1):
+                xx = x % W
+                img[r * row : r * row + row, xx] = base * (0.86 + 0.16 * n[r * row : r * row + row, xx][:, None])
+        img[r * row : r * row + 3] *= 0.55
+    save(rgb_img(img), "slate")
+
+
+def render():
+    """Painted render on a house wall: nearly flat, a little weathering."""
+    W = H = 512
+    n = noise(W, H, 12, seed=34)
+    streak = noise(W, H, 3, octaves=2, seed=35)
+    img = np.ones((H, W, 3)) * 242
+    img *= (0.93 + 0.07 * n)[..., None]
+    img *= (0.96 + 0.04 * streak)[..., None]
+    speck = RNG.random((H, W)) < 0.01
+    img[speck] *= 0.9
+    save(rgb_img(img), "render")
+
+
+def asphalt():
+    W = H = 512
+    n = noise(W, H, 32, octaves=3, seed=36)
+    img = np.zeros((H, W, 3))
+    img[:] = np.array([92, 92, 100])[None, None, :] * (0.85 + 0.25 * n[..., None])
+    grit = RNG.random((H, W))
+    img[grit < 0.05] *= 1.25
+    img[grit > 0.97] *= 0.7
+    patch = noise(W, H, 3, octaves=2, seed=37) > 0.72  # old repairs
+    img[patch] *= 0.88
+    pil = rgb_img(img)
+    d = ImageDraw.Draw(pil)
+    for _ in range(4):
+        x, y = RNG.uniform(0, W), RNG.uniform(0, H)
+        pts = [(x, y)]
+        for _ in range(8):
+            x += RNG.uniform(-20, 20)
+            y += RNG.uniform(-6, 6)
+            pts.append((x, y))
+        d.line(pts, fill=(60, 60, 66), width=2)
+    save(pil, "asphalt")
+
+
+def grass():
+    W = H = 512
+    n = noise(W, H, 8, seed=38)
+    fine = noise(W, H, 64, octaves=2, seed=39)
+    img = np.zeros((H, W, 3))
+    base = np.array([255, 255, 255])
+    img[:] = base * (0.78 + 0.12 * n[..., None] + 0.12 * fine[..., None])
+    pil = rgb_img(img)
+    d = ImageDraw.Draw(pil)
+    for _ in range(2600):  # blades
+        x, y = RNG.uniform(0, W), RNG.uniform(0, H)
+        ln = RNG.uniform(4, 9)
+        lean = RNG.uniform(-3, 3)
+        v = int(RNG.uniform(170, 255))
+        d.line([(x, y), (x + lean, y - ln)], fill=(v, v, v), width=1)
+    for _ in range(40):  # daisies
+        x, y = RNG.uniform(0, W), RNG.uniform(0, H)
+        d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=(255, 255, 255))
+    save(pil, "grass")
+
+
+def stone():
+    """Sea wall / garden wall: big stone blocks."""
+    W = H = 512
+    n = noise(W, H, 10, seed=40)
+    img = np.ones((H, W, 3)) * np.array([150, 146, 138])
+    row = 64
+    for r in range(H // row):
+        x = -RNG.uniform(0, 60)
+        while x < W:
+            w = RNG.uniform(70, 140)
+            base = np.array([214, 208, 196]) * RNG.uniform(0.82, 1.05)
+            x0, x1 = int(x) + 3, int(x + w) - 3
+            for xx in range(max(0, x0), min(W, x1)):
+                img[r * row + 3 : r * row + row - 3, xx] = base * (0.84 + 0.2 * n[r * row + 3 : r * row + row - 3, xx][:, None])
+            x += w
+    save(rgb_img(img), "stone")
+
+
+def sash_window():
+    """A white sash window with six panes, sky reflections and curtains."""
+    W, H = 256, 384
+    pil = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(pil)
+    d.rectangle([0, 0, W - 1, H - 1], fill=(248, 248, 244, 255))
+    gx0, gy0, gx1, gy1 = 18, 18, W - 18, H - 30
+    # glass: sky reflection at the top fading to dark room
+    for y in range(gy0, gy1):
+        t = (y - gy0) / (gy1 - gy0)
+        c = (int(150 - 90 * t), int(190 - 110 * t), int(220 - 120 * t), 255)
+        d.line([(gx0, y), (gx1, y)], fill=c)
+    # curtains
+    d.polygon([(gx0, gy0), (gx0 + 46, gy0), (gx0 + 30, gy1), (gx0, gy1)], fill=(214, 120, 120, 255))
+    d.polygon([(gx1, gy0), (gx1 - 46, gy0), (gx1 - 30, gy1), (gx1, gy1)], fill=(214, 120, 120, 255))
+    # a diagonal glint (blended over the glass)
+    glint = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(glint).polygon([(gx0 + 60, gy0), (gx0 + 90, gy0), (gx0 + 40, gy0 + 120), (gx0 + 10, gy0 + 120)], fill=(255, 255, 255, 70))
+    pil.alpha_composite(glint)
+    d = ImageDraw.Draw(pil)
+    # glazing bars and the meeting rail
+    midy = (gy0 + gy1) // 2
+    d.rectangle([gx0, midy - 6, gx1, midy + 6], fill=(248, 248, 244, 255))
+    for k in (1, 2):
+        x = gx0 + (gx1 - gx0) * k // 3
+        d.rectangle([x - 3, gy0, x + 3, gy1], fill=(248, 248, 244, 255))
+    for yy in (gy0 + (midy - gy0) // 2, midy + (gy1 - midy) // 2):
+        d.rectangle([gx0, yy - 3, gx1, yy + 3], fill=(248, 248, 244, 255))
+    d.rectangle([0, H - 30, W, H], fill=(230, 230, 226, 255))  # sill
+    d.rectangle([0, H - 30, W, H - 26], fill=(200, 200, 196, 255))
+    save(pil, "sash_window")
+
+
+def front_door():
+    """A panelled front door with a fanlight, knocker and letterbox (tint it)."""
+    W, H = 192, 384
+    pil = Image.new("RGB", (W, H), (255, 255, 255))
+    d = ImageDraw.Draw(pil)
+    d.rectangle([0, 0, W, 70], fill=(200, 225, 240))  # fanlight
+    for k in range(1, 6):
+        a = math.pi * k / 6
+        d.line([(W / 2, 70), (W / 2 - math.cos(a) * 90, 70 - math.sin(a) * 60)], fill=(255, 255, 255), width=4)
+    d.rectangle([0, 66, W, 76], fill=(255, 255, 255))
+    for (x0, y0, x1, y1) in [(24, 96, 88, 200), (104, 96, 168, 200), (24, 230, 88, 360), (104, 230, 168, 360)]:
+        d.rectangle([x0, y0, x1, y1], outline=(170, 170, 170), width=5)
+        d.rectangle([x0 + 8, y0 + 8, x1 - 8, y1 - 8], outline=(225, 225, 225), width=3)
+    d.ellipse([88, 140, 104, 156], fill=(212, 175, 55))  # knocker
+    d.rectangle([66, 210, 126, 222], fill=(212, 175, 55))  # letterbox
+    d.ellipse([150, 250, 162, 262], fill=(212, 175, 55))  # handle
+    save(pil, "front_door")
+
+
+def hedge():
+    W = H = 256
+    n = noise(W, H, 16, seed=41)
+    img = np.zeros((H, W, 3))
+    img[:] = 255 * (0.55 + 0.4 * n[..., None])
+    pil = rgb_img(img)
+    d = ImageDraw.Draw(pil)
+    for _ in range(900):
+        x, y = RNG.uniform(0, W), RNG.uniform(0, H)
+        r = RNG.uniform(2, 5)
+        v = int(RNG.uniform(120, 255))
+        d.ellipse([x - r, y - r * 0.6, x + r, y + r * 0.6], fill=(v, v, v))
+    save(pil, "hedge")
+
+
+def wet_sand():
+    W = H = 512
+    n = noise(W, H, 6, seed=42)
+    rip = np.sin(np.linspace(0, 40 * math.pi, H))[:, None] * np.ones((1, W))
+    img = np.ones((H, W, 3)) * 255
+    img *= (0.82 + 0.1 * n + 0.05 * rip)[..., None]
+    save(rgb_img(img), "wet_sand")
+
+
+for fn in [roof_tiles, slate, render, asphalt, grass, stone, sash_window, front_door, hedge, wet_sand]:
+    fn()
 print("textures written to", OUT)
