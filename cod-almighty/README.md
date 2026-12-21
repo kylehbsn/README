@@ -79,7 +79,8 @@ Tools: [Rojo](https://rojo.space) 7, StyLua, Selene, Lune, luau-lsp.
 
 - `src/shared`: Config, the economy rules and the save logic (used by the server, the client and the tests)
 - `src/server`: world, plots, customers, upgrades and the main game logic
-- `src/client`: the on-screen display, shop, settings, sounds and test menu
+  - `Town.luau` and `Scenery.luau` are decoration only (houses, street furniture, parks, countryside, beach dressing): nothing there collides or can be clicked
+- `src/client`: the on-screen display, shop, settings, sounds and test menu, plus device-only life (traffic, rides, gulls and butterflies in `Wildlife.luau`)
 - `tests`: Lune tests and the economy simulation
 - `tests/cloud`: checks that run on a real Roblox server via `tools/cloud_run.sh` (Open Cloud Luau execution; `VERSION=n` picks a saved version from `tools/save_version.sh`)
   - `smoke.luau`: world, 6 plots, every upgrade, customers, weather
