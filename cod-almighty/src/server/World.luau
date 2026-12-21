@@ -119,13 +119,14 @@ function World.build(): Folder
 	local length = Config.MaxPlayers * World.PlotSpacing + 120
 
 	-- Back street behind the plots
-	Build.part(folder, {
+	local street = Build.part(folder, {
 		Name = "Street",
 		Size = Vector3.new(length, 1, 40),
 		CFrame = CFrame.new(0, -0.5, -60),
 		Color = Color3.fromRGB(95, 95, 105),
 		Material = Enum.Material.Asphalt,
 	})
+	Build.texture(street, "asphalt", 16, 16, { Enum.NormalId.Top })
 	-- Strip the plots sit on
 	local strip = Build.part(folder, {
 		Name = "PlotStrip",
@@ -294,6 +295,7 @@ function World.build(): Folder
 	Scenery.props(folder, length, World.clearOfPiers)
 	Scenery.promenade(folder, length, lampXs, World.clearOfPiers)
 	Scenery.beachDetails(folder, length)
+	Scenery.shore(folder, length, World.clearOfPiers)
 	Scenery.landmarks(folder, length)
 	Scenery.seaLife(folder, length, World.clearOfPiers)
 	-- zebra crossings in the gaps between the plots

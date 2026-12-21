@@ -44,7 +44,11 @@ function Scenery.lighting()
 		Glare = 0.2,
 		Haze = 1.2,
 	})
-	effect("BloomEffect", { Intensity = 0.4, Size = 24, Threshold = 1.6 })
+	Lighting.ShadowSoftness = 0.2
+	Lighting.GeographicLatitude = 52 -- a British seaside sun
+	effect("BloomEffect", { Intensity = 0.45, Size = 24, Threshold = 1.5 })
+	-- the far hills and town soften a touch, like on a hazy summer's day
+	effect("DepthOfFieldEffect", { FarIntensity = 0.12, FocusDistance = 90, InFocusRadius = 160, NearIntensity = 0 })
 	effect("SunRaysEffect", { Intensity = 0.04, Spread = 0.6 })
 	effect("ColorCorrectionEffect", {
 		Saturation = 0.15,
@@ -451,6 +455,94 @@ function Scenery.promenade(parent: Instance, length: number, lamps: { number }, 
 	end
 	phoneBox(folder, -length / 2 + 22, 12)
 	iceCreamVan(folder, length / 2 - 28, 7)
+end
+
+-- The water's edge: a band of darker wet sand, wooden groynes running into
+-- the sea, pebbles along the foot of the sea wall and striped windbreaks.
+-- Decoration only (nothing here can be bumped into).
+function Scenery.shore(parent: Instance, length: number, clear: Clear)
+	local folder = Instance.new("Folder")
+	folder.Name = "Shore"
+	folder.Parent = parent
+	local r = Random.new(31)
+	local wet = plain(folder, {
+		Name = "WetSand",
+		Size = Vector3.new(length, 0.05, 9),
+		CFrame = CFrame.new(0, -1.985, 62),
+		Color = Color3.fromRGB(196, 170, 120),
+		Material = Enum.Material.Sand,
+		CastShadow = false,
+	})
+	Build.texture(wet, "wet_sand", 14, 14, { Enum.NormalId.Top }, Color3.fromRGB(205, 180, 135))
+	-- groynes: a row of weathered posts with planks, stepping down into the water
+	local wood = Color3.fromRGB(105, 85, 65)
+	for x = -length / 2 + 28, length / 2 - 20, 96 do
+		if clear(x - 3, x + 3, "walk") and clear(x - 3, x + 3, "platform") then
+			for k = 0, 9 do
+				local z = 57 + k * 2
+				local h = 2.4 - k * 0.12
+				plain(folder, {
+					Name = "GroynePost",
+					shape = "Cylinder",
+					Size = Vector3.new(h, 0.6, 0.6),
+					CFrame = CFrame.new(x, -2 + h / 2 - 0.2, z) * CFrame.Angles(0, 0, math.pi / 2),
+					Color = wood:Lerp(Color3.fromRGB(70, 75, 70), r:NextNumber(0, 0.4)),
+					Material = Enum.Material.Wood,
+				})
+			end
+			for _, y in { -1.2, -0.4 } do
+				plain(folder, {
+					Name = "GroynePlank",
+					Size = Vector3.new(0.3, 0.6, 19),
+					CFrame = CFrame.new(x + 0.35, y, 66) * CFrame.Angles(math.rad(-3), 0, 0),
+					Color = wood,
+					Material = Enum.Material.WoodPlanks,
+				})
+			end
+		end
+	end
+	-- pebbles along the foot of the sea wall (not on the steps)
+	local greys = { Color3.fromRGB(150, 148, 140), Color3.fromRGB(175, 170, 160), Color3.fromRGB(125, 122, 118), Color3.fromRGB(190, 180, 165) }
+	for _ = 1, 160 do
+		local x = r:NextNumber(-length / 2 + 2, length / 2 - 2)
+		if clear(x - 1, x + 1, "walk") then
+			plain(folder, {
+				Name = "Pebble",
+				shape = "Ball",
+				Size = Vector3.new(0.7, 0.45, 0.6) * r:NextNumber(0.7, 1.5),
+				CFrame = CFrame.new(x, -1.9, 16.9 + r:NextNumber(0, 1.6)) * CFrame.Angles(0, r:NextNumber(0, 6.28), 0),
+				Color = greys[r:NextInteger(1, #greys)],
+				Material = Enum.Material.Slate,
+				CastShadow = false,
+			})
+		end
+	end
+	-- windbreaks: striped cloth between poles, a few in the dry sand
+	local i = 0
+	for x = -length / 2 + 56, length / 2 - 40, 72 do
+		i += 1
+		local nearPool = false
+		for _, px in { -194, -66, 78, 206 } do -- the rock pools (beachDetails)
+			nearPool = nearPool or math.abs(x - px) < 12
+		end
+		if math.abs(x) > 20 and not nearPool and clear(x - 5, x + 5, "walk") then
+			-- between the sandcastles and the beach huts
+			local base = CFrame.new(x, -2, 46.5) * CFrame.Angles(0, r:NextNumber(-0.2, 0.2), 0)
+			for k = 0, 3 do
+				plain(folder, { Name = "WindbreakPole", Size = Vector3.new(0.2, 3.2, 0.2), CFrame = base * CFrame.new(-4.5 + k * 3, 1.6, 0), Color = Color3.fromRGB(150, 115, 75), Material = Enum.Material.Wood })
+			end
+			for k = 0, 8 do
+				plain(folder, {
+					Name = "Windbreak",
+					Size = Vector3.new(1, 2.2, 0.08),
+					CFrame = base * CFrame.new(-4 + k, 1.5, 0),
+					Color = if k % 2 == 0 then STRIPES[(i % #STRIPES) + 1] else Color3.fromRGB(250, 248, 240),
+					Material = Enum.Material.Fabric,
+				})
+			end
+		end
+	end
+	return folder
 end
 
 -- Beach and promenade clutter. Nothing here can be stood in front of a plot.
