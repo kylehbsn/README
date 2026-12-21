@@ -98,6 +98,12 @@ screen.Position = UDim2.fromOffset(S.left, S.top)
 screen.Size = UDim2.fromOffset(S.w - S.left - S.right, S.h - S.top - S.bottom)
 screen.Parent = gui
 
+-- Roblox's top bar: its buttons take the left ~175 points of the safe area,
+-- the rest of the bar is free (landscape phones put the HUD there)
+local ROBLOX_BUTTONS = 175
+if S.touch and S.w > S.h then
+	Responsive.topbarOverride = { left = ROBLOX_BUTTONS, right = S.w - S.left - S.right, height = S.top }
+end
 local ui = Interface.build(screen)
 task.wait(0.5)
 local origin = screen.AbsolutePosition - Vector2.new(S.left, S.top) -- top-left of the whole device
@@ -318,6 +324,7 @@ local function dump(stateName)
 		local jx = S.w - S.right - (if small then 95 else 170)
 		local jy = S.h - S.bottom - (if small then 90 else 140)
 		local zones = {
+			{ "roblox buttons", { 0, 0, S.left + ROBLOX_BUTTONS, S.top } },
 			{ "thumbstick", { 0, S.h - 200, math.min(S.w * 0.4, 260), 200 } },
 			{ "jump", { jx - 10, jy - 10, js + 20, js + 20 } },
 		}

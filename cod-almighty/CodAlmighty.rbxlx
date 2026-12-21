@@ -11835,7 +11835,37 @@ function Hud.create(root: Frame): Hud
 	end
 	Responsive.onChange(function(info)
 		local w = info.size.X
-		if info.layout == "short" then
+		local bar = if info.layout == "short" then Responsive.topbar() else nil
+		if bar then
+			-- landscape phones: the money and the menu buttons go up into the
+			-- empty part of Roblox's top bar, next to its own buttons; the stage
+			-- card and rush timer sit tight in the top-right corner below it
+			local scale = info.scale
+			local barH = bar.height / scale -- in design units
+			local k = math.min(0.72, (bar.height - 10) / (84 * scale))
+			setHudScale(k)
+			local h = 84 * k
+			local cashW = 270 * k
+			local left = bar.left / scale + 8
+			local right = math.min(w, bar.right / scale) - 4
+			local rowY = -barH + (barH - h) / 2 + 2 -- level with Roblox's buttons
+			cashCard.Size = UDim2.fromOffset(270, 84)
+			cashCard.Position = UDim2.fromOffset(left, rowY)
+			maxTile = math.min(56, math.floor(h))
+			rowSpace = right - (left + cashW + 8)
+			menuLayout.FillDirection = Enum.FillDirection.Horizontal
+			menu.Position = UDim2.fromOffset(left + cashW + 8, rowY + (h - maxTile) / 2)
+			local edge = 6
+			stageCard.Size = UDim2.fromOffset(250, 84)
+			stageCard.AnchorPoint = Vector2.new(1, 0)
+			stageCard.Position = UDim2.new(1, -edge, 0, edge)
+			rush.Size = UDim2.fromOffset(250, 44)
+			rush.AnchorPoint = Vector2.new(1, 0)
+			rush.Position = UDim2.new(1, -edge, 0, edge + h + 4)
+			toasts.Position = UDim2.new(0.5, 0, 0, edge)
+			toasts.Size = UDim2.fromOffset(math.clamp(w - 2 * (250 * k + edge + 12), 280, 380), 0)
+			maxToasts = if info.size.Y < 400 then 1 else 2
+		elseif info.layout == "short" then
 			-- landscape phones: one slim strip along the top: money, the menu
 			-- buttons, then the stage; the rush pill tucked under the stage
 			local k = 0.72
@@ -12832,7 +12862,39 @@ function Responsive.attach(container: GuiBase2d): Frame
 	end
 	container:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 	update()
+	-- lay out again when Roblox's top bar settles (the HUD may sit in it)
+	local function relayout()
+		for _, fn in listeners do
+			task.spawn(fn, current)
+		end
+	end
+	pcall(function()
+		game:GetService("GuiService"):GetPropertyChangedSignal("TopbarInset"):Connect(relayout)
+	end)
+	task.delay(1, relayout)
 	return root
+end
+
+-- The free part of Roblox's own top bar (the row with the Roblox menu and
+-- chat buttons), measured from the root's top-left in screen points:
+-- `left` is where the free space starts, `height` how tall the bar is (the
+-- root starts just under it). nil when there's no such bar. The layout test
+-- sets `topbarOverride` because a test server has no top bar.
+Responsive.topbarOverride = nil :: { left: number, right: number, height: number }?
+
+function Responsive.topbar(): { left: number, right: number, height: number }?
+	if Responsive.topbarOverride then
+		return Responsive.topbarOverride
+	end
+	local root = rootFrame
+	local ok, inset = pcall(function()
+		return game:GetService("GuiService").TopbarInset
+	end)
+	if not ok or not root or inset.Width < 40 or inset.Max.Y < 30 then
+		return nil
+	end
+	local x = root.AbsolutePosition.X
+	return { left = inset.Min.X - x, right = inset.Max.X - x, height = inset.Max.Y }
 end
 
 function Responsive.info(): Info

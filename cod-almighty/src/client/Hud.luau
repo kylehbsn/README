@@ -364,7 +364,37 @@ function Hud.create(root: Frame): Hud
 	end
 	Responsive.onChange(function(info)
 		local w = info.size.X
-		if info.layout == "short" then
+		local bar = if info.layout == "short" then Responsive.topbar() else nil
+		if bar then
+			-- landscape phones: the money and the menu buttons go up into the
+			-- empty part of Roblox's top bar, next to its own buttons; the stage
+			-- card and rush timer sit tight in the top-right corner below it
+			local scale = info.scale
+			local barH = bar.height / scale -- in design units
+			local k = math.min(0.72, (bar.height - 10) / (84 * scale))
+			setHudScale(k)
+			local h = 84 * k
+			local cashW = 270 * k
+			local left = bar.left / scale + 8
+			local right = math.min(w, bar.right / scale) - 4
+			local rowY = -barH + (barH - h) / 2 + 2 -- level with Roblox's buttons
+			cashCard.Size = UDim2.fromOffset(270, 84)
+			cashCard.Position = UDim2.fromOffset(left, rowY)
+			maxTile = math.min(56, math.floor(h))
+			rowSpace = right - (left + cashW + 8)
+			menuLayout.FillDirection = Enum.FillDirection.Horizontal
+			menu.Position = UDim2.fromOffset(left + cashW + 8, rowY + (h - maxTile) / 2)
+			local edge = 6
+			stageCard.Size = UDim2.fromOffset(250, 84)
+			stageCard.AnchorPoint = Vector2.new(1, 0)
+			stageCard.Position = UDim2.new(1, -edge, 0, edge)
+			rush.Size = UDim2.fromOffset(250, 44)
+			rush.AnchorPoint = Vector2.new(1, 0)
+			rush.Position = UDim2.new(1, -edge, 0, edge + h + 4)
+			toasts.Position = UDim2.new(0.5, 0, 0, edge)
+			toasts.Size = UDim2.fromOffset(math.clamp(w - 2 * (250 * k + edge + 12), 280, 380), 0)
+			maxToasts = if info.size.Y < 400 then 1 else 2
+		elseif info.layout == "short" then
 			-- landscape phones: one slim strip along the top: money, the menu
 			-- buttons, then the stage; the rush pill tucked under the stage
 			local k = 0.72

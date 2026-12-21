@@ -81,7 +81,39 @@ function Responsive.attach(container: GuiBase2d): Frame
 	end
 	container:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 	update()
+	-- lay out again when Roblox's top bar settles (the HUD may sit in it)
+	local function relayout()
+		for _, fn in listeners do
+			task.spawn(fn, current)
+		end
+	end
+	pcall(function()
+		game:GetService("GuiService"):GetPropertyChangedSignal("TopbarInset"):Connect(relayout)
+	end)
+	task.delay(1, relayout)
 	return root
+end
+
+-- The free part of Roblox's own top bar (the row with the Roblox menu and
+-- chat buttons), measured from the root's top-left in screen points:
+-- `left` is where the free space starts, `height` how tall the bar is (the
+-- root starts just under it). nil when there's no such bar. The layout test
+-- sets `topbarOverride` because a test server has no top bar.
+Responsive.topbarOverride = nil :: { left: number, right: number, height: number }?
+
+function Responsive.topbar(): { left: number, right: number, height: number }?
+	if Responsive.topbarOverride then
+		return Responsive.topbarOverride
+	end
+	local root = rootFrame
+	local ok, inset = pcall(function()
+		return game:GetService("GuiService").TopbarInset
+	end)
+	if not ok or not root or inset.Width < 40 or inset.Max.Y < 30 then
+		return nil
+	end
+	local x = root.AbsolutePosition.X
+	return { left = inset.Min.X - x, right = inset.Max.X - x, height = inset.Max.Y }
 end
 
 function Responsive.info(): Info
