@@ -209,4 +209,60 @@ step("badge rules", function()
 	end
 end)
 
+step("arcade: a gold stop pays once, then waits; old taps don't count", function()
+	local Arcade = require(game:GetService("ServerScriptService").Server.Arcade)
+	local Economy2 = require(game:GetService("ReplicatedStorage").Shared.Economy)
+	local CS = game:GetService("CollectionService")
+	-- (earlier steps may have rebuilt the plots, so build a fresh pier)
+	plotAt(5, "Pier")
+	local machine
+	for _, m in CS:GetTagged("ArcadeMachine") do
+		if m:IsDescendantOf(workspace) then
+			machine = m
+		end
+	end
+	assert(machine, "no arcade machine on any pier")
+	local character = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Anchored = true
+	root.CFrame = machine.CFrame + Vector3.new(3, 0, 0)
+	root.Parent = character
+	character.Parent = workspace
+	local fake = { Character = character }
+	local paid = 0
+	local hooks = {
+		prize = function()
+			paid += 100
+			return 100
+		end,
+	}
+	local a = Config.Arcade
+	local function play(offsetFromGold)
+		local g = Arcade.start(fake)
+		assert(type(g) == "table", "start refused: " .. tostring(g))
+		local at = g.started + (a.Gold - 1 + 0.5 + offsetFromGold) * a.StepSeconds
+		while workspace:GetServerTimeNow() < at do
+			task.wait()
+		end
+		return Arcade.stop(fake, at, hooks)
+	end
+	local r1 = play(0)
+	assert(r1.won and r1.prize == 100 and r1.light == a.Gold, "first gold didn't pay")
+	task.wait(a.TryCooldown + 0.1)
+	local r2 = play(0)
+	assert(r2.won and r2.prize == 0 and r2.wait > 0, "second gold paid during cooldown")
+	task.wait(a.TryCooldown + 0.1)
+	local r3 = play(2)
+	assert(not r3.won and r3.light ~= a.Gold, "a miss counted")
+	assert(Arcade.stop(fake, workspace:GetServerTimeNow(), hooks) == nil, "stopped the same game twice")
+	-- far from a machine: no game
+	root.CFrame += Vector3.new(200, 0, 0)
+	task.wait(a.TryCooldown + 0.1)
+	assert(type(Arcade.start(fake)) == "string", "played from far away")
+	assert(paid == 100, "paid " .. paid)
+	assert(Economy2.arcadeLight(0) == 1, "light starts on fish 1")
+	character:Destroy()
+end)
+
 return table.concat(out, "\n")

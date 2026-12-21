@@ -110,6 +110,71 @@ step("the pier has a fryer", function()
 	assert(n > 0, "no cooking fryer on the pier")
 	table.insert(out, "     Pier: " .. n .. " fryers")
 end)
+step("pier rides are set up and swing clear", function()
+	local CS = game:GetService("CollectionService")
+	local kinds = {}
+	for _, d in pier.upgradesFolder:GetDescendants() do
+		if d:IsA("ProximityPrompt") and d:GetAttribute("PromptKind") then
+			kinds[d:GetAttribute("PromptKind")] = true
+		end
+	end
+	assert(kinds.wheel and kinds.helter and kinds.arcade, "missing ride prompts")
+	local hub
+	for _, h in CS:GetTagged("BigWheel") do
+		if pier.model:IsAncestorOf(h) then
+			hub = h
+		end
+	end
+	assert(hub, "no wheel hub")
+	local folder = hub.Parent
+	local qp = OverlapParams.new()
+	qp.FilterType = Enum.RaycastFilterType.Exclude
+	qp.FilterDescendantsInstances = { folder }
+	local function clash(cf, size, what)
+		for _, h in workspace:GetPartBoundsInBox(cf, size, qp) do
+			if h.Transparency < 1 then
+				error(what .. " hits " .. h:GetFullName())
+			end
+		end
+	end
+	-- same maths as the client's Rides: turn about the hub's own X axis
+	local hubCF = hub.CFrame
+	local hang = hub:GetAttribute("Hang")
+	for _, g in folder:GetChildren() do
+		if g.Name == "Gondola" then
+			local anchor = hubCF:PointToObjectSpace(g.Position + Vector3.new(0, hang, 0))
+			for k = 0, 35 do
+				local a = k / 36 * math.pi * 2
+				local pos = (hubCF * CFrame.Angles(a, 0, 0) * CFrame.new(anchor)).Position - Vector3.new(0, hang, 0)
+				clash(CFrame.new(pos), g.Size * 0.95, "gondola")
+				clash(CFrame.new(pos + Vector3.new(0, 1.9, 0)), Vector3.new(1.8, 2.6, 1.2), "rider")
+			end
+		end
+	end
+	-- helter skelter rider (radius 3.1, from the top down to the deck)
+	local tower
+	for _, t in CS:GetTagged("HelterSkelter") do
+		if pier.model:IsAncestorOf(t) then
+			tower = t
+		end
+	end
+	assert(tower, "no helter skelter")
+	local qp2 = OverlapParams.new()
+	qp2.FilterType = Enum.RaycastFilterType.Exclude
+	qp2.FilterDescendantsInstances = { tower.Parent }
+	local c = tower.Position
+	local deck = c.Y - tower.Size.X / 2
+	for k = 0, 60 do
+		local s = k / 60
+		local a = s * 2.5 * math.pi * 2
+		local pos = Vector3.new(c.X + math.cos(a) * 3.1, deck + 12 - s * 11 + 1.6, c.Z + math.sin(a) * 3.1)
+		for _, h in workspace:GetPartBoundsInBox(CFrame.new(pos), Vector3.new(1.6, 2.4, 1.6), qp2) do
+			if h.Transparency < 1 and h.Name ~= "PierPlatform" then
+				error("slider hits " .. h:GetFullName() .. " at " .. tostring(s))
+			end
+		end
+	end
+end)
 step("hatches can't be climbed through", function()
 	for _, p in { van, kiosk, shop, pier } do
 		local cf = p:at(0, 5, 7.4)
