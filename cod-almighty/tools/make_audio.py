@@ -11,6 +11,7 @@ import numpy as np
 
 SR = 44100
 OUT = sys.argv[1] if len(sys.argv) > 1 else "."
+ONLY = set(sys.argv[2:])  # names to (re)make; empty = all
 NOTES = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8, "A": 9, "A#": 10, "B": 11}
 
 
@@ -90,6 +91,8 @@ def mix_into(buf, start, x, gain):
 
 
 def save(name, x, volume=0.7):
+    if ONLY and name not in ONLY:
+        return
     x = x / (np.max(np.abs(x)) + 1e-9) * volume
     pcm = (x * 32767).astype(np.int16)
     wav = f"{OUT}/{name}.wav"
@@ -202,4 +205,123 @@ for at, n, d in ((0.0, "C5", 0.12), (0.14, "C5", 0.12), (0.28, "C5", 0.12), (0.4
     mix_into(r, at, accordion(freq(n) / 2, d), 0.3)
 mix_into(r, 0.9, tuba(freq("C3"), 0.6), 0.6)
 save("Rush", lowpass(r, 6000))
-print("made Music, Purchase, CashCollect, Squawk, Rush")
+
+
+# ---------------------------------------------------------------- loops and pier sounds
+def loop_join(x, fade=0.25):
+    """Crossfade the end into the start so the loop has no click."""
+    n = int(fade * SR)
+    head, tail = x[:n], x[-n:]
+    ramp = np.linspace(0, 1, n)
+    out = x[:-n].copy()
+    out[:n] = head * ramp + tail * (1 - ramp)
+    return out
+
+
+rng = np.random.default_rng(7)
+
+# Sizzle: hot oil. Bright hiss with little spits and crackles (loops, 4s)
+if not ONLY or "Sizzle" in ONLY:
+    n = int(4.25 * SR)
+    noise = rng.uniform(-1, 1, n)
+    hiss = noise - lowpass(noise, 1800)  # keep the top end
+    hiss *= 0.6 + 0.4 * lowpass(np.abs(rng.normal(0, 1, n)), 3)
+    for _ in range(140):
+        at = rng.uniform(0, 4.2)
+        d = rng.uniform(0.004, 0.02)
+        pop = rng.uniform(-1, 1, int(d * SR)) * np.exp(-np.linspace(0, 8, int(d * SR)))
+        mix_into(hiss, at, pop, rng.uniform(0.6, 1.6))
+    save("Sizzle", loop_join(lowpass(hiss, 9000)), 0.5)
+
+# Waves: gentle surf rolling in and drawing back (loops, 9s)
+if not ONLY or "Waves" in ONLY:
+    n = int(9.3 * SR)
+    t = np.arange(n) / SR
+    rumble = lowpass(lowpass(rng.uniform(-1, 1, n), 500), 900)
+    wash = rng.uniform(-1, 1, n)
+    wash = wash - lowpass(wash, 1200)
+    swell = np.sin(np.pi * t / 4.65) ** 2  # two waves per loop
+    surf = rumble * (0.35 + 0.65 * swell) * 3 + wash * swell ** 3 * 0.35
+    save("Waves", loop_join(lowpass(surf, 4000), 0.3), 0.55)
+
+# Whoosh: sliding down the helter skelter (1.6s)
+if not ONLY or "Whoosh" in ONLY:
+    n = int(1.6 * SR)
+    noise = rng.uniform(-1, 1, n)
+    y = np.empty(n)
+    acc = 0.0
+    for i in range(n):
+        f = 300 + 2600 * np.sin(np.pi * i / n) ** 2
+        a = 1 - np.exp(-2 * np.pi * f / SR)
+        acc += a * (noise[i] - acc)
+        y[i] = acc
+    save("Whoosh", y * env(n, 0.15, 0.4), 0.6)
+
+# ArcadeWin: a chirpy rising arcade jingle
+if not ONLY or "ArcadeWin" in ONLY:
+    w = np.zeros(int(1.0 * SR))
+    for i, nn in enumerate(["C5", "E5", "G5", "C6", "E6", "G6"]):
+        t = t_of(0.12)
+        mix_into(w, i * 0.07, squareish(freq(nn), t, 0.25) * env(len(t), 0.003, 0.05), 0.4)
+    t = t_of(0.35)
+    mix_into(w, 0.45, squareish(freq("C6"), t, 0.5) * np.exp(-5 * t) * env(len(t), 0.003, 0.1), 0.45)
+    save("ArcadeWin", lowpass(w, 8000), 0.6)
+
+# ArcadeMiss: a friendly "bwom-bwom"
+if not ONLY or "ArcadeMiss" in ONLY:
+    m = np.zeros(int(0.7 * SR))
+    for i, nn in enumerate(["G4", "D4"]):
+        t = t_of(0.28)
+        f = freq(nn) * (1 - 0.15 * t / 0.28)
+        x = squareish(1, np.cumsum(f) / SR, 0.5)
+        mix_into(m, i * 0.25, x * env(len(t), 0.005, 0.08), 0.4)
+    save("ArcadeMiss", lowpass(m, 3000), 0.5)
+
+# Pier music: "Big Wheel Waltz", an original fairground organ tune in 3/4
+if not ONLY or "PierMusic" in ONLY:
+    BEAT = 60 / 168
+
+    def organ(f, dur):
+        t = t_of(dur)
+        trem = 1 + 0.08 * np.sin(2 * np.pi * 6 * t)
+        x = np.sin(2 * np.pi * f * t) + 0.5 * np.sin(4 * np.pi * f * t) + 0.25 * np.sin(6 * np.pi * f * t) + 0.12 * squareish(f * 2, t, 0.5)
+        return x * trem * env(len(t), 0.01, 0.06)
+
+    def glock(f, dur):
+        t = t_of(dur)
+        return (np.sin(2 * np.pi * f * t) + 0.3 * np.sin(2 * np.pi * f * 3.9 * t)) * np.exp(-5 * t)
+
+    W_CH = {"C": ("C3", ["E4", "G4"]), "F": ("F2", ["A4", "C5"]), "G7": ("G2", ["B4", "F4"]), "Am": ("A2", ["C5", "E4"]), "D7": ("D3", ["F#4", "C5"]), "G": ("G2", ["B4", "D5"])}
+    # one bar = three beats; (note, beats)
+    TUNE = [
+        ("C", [("E5", 2), ("G5", 1)]), ("C", [("C6", 3)]), ("G7", [("B5", 2), ("A5", 1)]), ("G7", [("G5", 3)]),
+        ("F", [("A5", 2), ("C6", 1)]), ("F", [("F5", 3)]), ("C", [("E5", 1), ("F5", 1), ("G5", 1)]), ("C", [("E5", 3)]),
+        ("Am", [("E5", 2), ("A5", 1)]), ("Am", [("C6", 2), ("B5", 1)]), ("D7", [("A5", 2), ("F#5", 1)]), ("G", [("D5", 3)]),
+        ("C", [("E5", 2), ("G5", 1)]), ("G7", [("F5", 2), ("D5", 1)]), ("C", [("C5", 3)]), ("C", [(None, 3)]),
+        ("F", [("C5", 1), ("F5", 1), ("A5", 1)]), ("F", [("C6", 2), ("A5", 1)]), ("C", [("G5", 1), ("E5", 1), ("C5", 1)]), ("C", [("G5", 3)]),
+        ("D7", [("F#5", 1), ("A5", 1), ("C6", 1)]), ("D7", [("D6", 2), ("C6", 1)]), ("G7", [("B5", 2), ("G5", 1)]), ("G7", [("F5", 3)]),
+        ("C", [("E5", 2), ("G5", 1)]), ("C", [("C6", 3)]), ("F", [("A5", 2), ("F5", 1)]), ("Am", [("E5", 3)]),
+        ("D7", [("D5", 1), ("E5", 1), ("F#5", 1)]), ("G7", [("G5", 2), ("B4", 1)]), ("C", [("C5", 3)]), ("C", [(None, 3)]),
+    ]
+    bar = 3 * BEAT
+    pm = np.zeros(int(len(TUNE) * bar * SR) + SR)
+    for b, (ch, mel) in enumerate(TUNE):
+        start = b * bar
+        pos = start
+        for nn, beats in mel:
+            if nn:
+                mix_into(pm, pos, organ(freq(nn), beats * BEAT * 0.9), 0.28)
+                mix_into(pm, pos, glock(freq(nn) * 2, 0.5), 0.06)
+            pos += beats * BEAT
+        root, upper = W_CH[ch]
+        mix_into(pm, start, tuba(freq(root), BEAT), 0.5)  # oom
+        for k in (1, 2):  # pah pah
+            mix_into(pm, start + k * BEAT, stab([freq(x) for x in upper], BEAT * 0.6), 0.16)
+        mix_into(pm, start, thump(), 0.25)
+    length = int(len(TUNE) * bar * SR)
+    tail = pm[length:]
+    pm = pm[:length]
+    pm[: len(tail)] += tail
+    save("PierMusic", lowpass(pm, 5500), 0.6)
+
+print("made", ", ".join(sorted(ONLY)) if ONLY else "everything")

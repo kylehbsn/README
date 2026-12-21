@@ -24,6 +24,7 @@ local Weather = require(script.Parent.Weather)
 local Cooking = require(script.Parent.Cooking)
 local Likes = require(script.Parent.Likes)
 local Events = require(script.Parent.Events)
+local Arcade = require(script.Parent.Arcade)
 local Badges = require(script.Parent.Badges)
 local Decor = require(ReplicatedStorage.Shared.Decor)
 
@@ -745,6 +746,20 @@ function Tycoon.start()
 	}, function(player: Player, text: string)
 		notify(player, "info", text)
 	end)
+	Arcade.startRemote(Remotes.Arcade, {
+		prize = function(player: Player): number?
+			local s = sessions[player]
+			if not s then
+				return nil
+			end
+			local prize = Economy.arcadePrize(s.state)
+			s.state.cash += prize
+			s.state.totalEarned += prize
+			s.plot:refreshButtons(s.state)
+			publish(s)
+			return prize
+		end,
+	})
 	Likes.startBoard(function()
 		local rows = {}
 		for _, s in sessions do

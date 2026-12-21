@@ -140,6 +140,21 @@ function Economy.cookReward(state: State, quality: string): number
 	return 0
 end
 
+-- The arcade prize: a few seconds of earnings (with a small minimum).
+function Economy.arcadePrize(state: State): number
+	local a = Config.Arcade
+	return math.floor(math.max(a.PrizeMin, Economy.incomePerSecond(state) * a.PrizeSeconds))
+end
+
+-- Which fish the arcade light is on, `t` seconds after the game started.
+-- It runs 1..n then back down n-1..2, over and over.
+function Economy.arcadeLight(t: number): number
+	local a = Config.Arcade
+	local n = a.Lights
+	local step = math.floor(math.max(0, t) / a.StepSeconds) % (2 * n - 2)
+	return if step < n then step + 1 else 2 * n - 1 - step
+end
+
 -- How a basket turned out after `seconds` in the oil.
 function Economy.cookQuality(seconds: number): string
 	local c = Config.Cooking

@@ -325,4 +325,22 @@ it("every goal has a unique id, a known stat and a positive target", function()
 	end
 end)
 
+it("the arcade light runs along the fish and back", function()
+	local a = Config.Arcade
+	local seen = {}
+	for k = 0, 2 * a.Lights - 3 do
+		table.insert(seen, Economy.arcadeLight((k + 0.5) * a.StepSeconds))
+	end
+	eq(table.concat(seen, ","), "1,2,3,4,5,6,7,8,9,8,7,6,5,4,3,2")
+	eq(Economy.arcadeLight((2 * a.Lights - 2 + 0.5) * a.StepSeconds), 1)
+	eq(Economy.arcadeLight(-5), 1)
+end)
+
+it("the arcade prize is a few seconds of earnings, with a minimum", function()
+	local s = Economy.newState()
+	eq(Economy.arcadePrize(s), Config.Arcade.PrizeMin)
+	local ips = Economy.incomePerSecond(s)
+	ok(Economy.arcadePrize(s) >= math.floor(ips * Config.Arcade.PrizeSeconds))
+end)
+
 return nil

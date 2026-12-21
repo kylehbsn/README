@@ -434,6 +434,20 @@ Config.Cooking = {
 	PromptDistance = 8,
 }
 
+-- Catch the Cod: the pier arcade's free skill game. A light runs back and
+-- forth along a row of fish; stop it on the gold one to win a prize. No
+-- chance involved and nothing to pay, just timing.
+Config.Arcade = {
+	Lights = 9,
+	Gold = 5, -- the middle fish
+	StepSeconds = 0.11, -- how long the light stays on each fish
+	PrizeSeconds = 12, -- a win pays this many seconds of earnings
+	PrizeMin = 50,
+	WinCooldown = 45, -- seconds before you can win again
+	TryCooldown = 2, -- seconds between goes
+	Reach = 14, -- studs from a machine
+}
+
 -- While you were away: your staff keep frying at a slower rate.
 Config.Offline = {
 	MinAwaySeconds = 5 * 60, -- shorter breaks don't count
@@ -618,6 +632,12 @@ Config.Sounds = {
 	Squawk = 133269765600623, -- seagull warning
 	Rush = 118937343624398, -- Friday Night Rush starting
 	Music = 120656786781087, -- background music (loops); must be music you own or that Roblox licenses
+	PierMusic = 107626143677546, -- fairground organ waltz, plays while you're out on a pier
+	Sizzle = 115399251013575, -- hot oil, loops at every fryer (3D)
+	Waves = 107112463332151, -- surf, loops, louder near the sea
+	Whoosh = 121277041937711, -- helter skelter
+	ArcadeWin = 118785007436248,
+	ArcadeMiss = 106928794821044,
 }
 
 -- Colours (bright seaside palette), as { red, green, blue } from 0 to 255
@@ -979,6 +999,21 @@ function Economy.cookReward(state: State, quality: string): number
 		return math.floor(ips * c.SoggySeconds)
 	end
 	return 0
+end
+
+-- The arcade prize: a few seconds of earnings (with a small minimum).
+function Economy.arcadePrize(state: State): number
+	local a = Config.Arcade
+	return math.floor(math.max(a.PrizeMin, Economy.incomePerSecond(state) * a.PrizeSeconds))
+end
+
+-- Which fish the arcade light is on, `t` seconds after the game started.
+-- It runs 1..n then back down n-1..2, over and over.
+function Economy.arcadeLight(t: number): number
+	local a = Config.Arcade
+	local n = a.Lights
+	local step = math.floor(math.max(0, t) / a.StepSeconds) % (2 * n - 2)
+	return if step < n then step + 1 else 2 * n - 1 - step
 end
 
 -- How a basket turned out after `seconds` in the oil.
@@ -1860,6 +1895,119 @@ Tycoon.start()
       </Properties>
       <Item class="ModuleScript" referent="15">
         <Properties>
+          <string name="Name">Arcade</string>
+          <string name="Source"><![CDATA[--!strict
+-- Catch the Cod, the pier arcade's skill game. The server runs the clock:
+-- "start" notes when the light set off, "stop" says when the player tapped
+-- (in server time) and the server works out which fish was lit. The tap time
+-- must be recent, so you can't pick a winning moment from the past.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local RateLimit = require(script.Parent.RateLimit)
+
+export type Hooks = {
+	prize: (player: Player) -> number?, -- pays the prize; nil if they can't be paid
+}
+
+local Arcade = {}
+
+type Game = { started: number, done: boolean }
+local games: { [Player]: Game } = {}
+local nextTry: { [Player]: number } = {}
+local nextWin: { [Player]: number } = {}
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function nearMachine(player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false
+	end
+	for _, m in CollectionService:GetTagged("ArcadeMachine") do
+		if m:IsA("BasePart") and m:IsDescendantOf(workspace) and (m.Position - root.Position).Magnitude <= Config.Arcade.Reach then
+			return true
+		end
+	end
+	return false
+end
+
+-- Returns a table for the client, or a string saying why not.
+function Arcade.start(player: Player): any
+	local t = now()
+	if not nearMachine(player) then
+		return "Walk up to an arcade machine to play."
+	end
+	if t < (nextTry[player] or 0) then
+		return "Just a sec..."
+	end
+	local a = Config.Arcade
+	games[player] = { started = t, done = false }
+	nextTry[player] = t + a.TryCooldown
+	return { started = t, step = a.StepSeconds, lights = a.Lights, gold = a.Gold }
+end
+
+function Arcade.stop(player: Player, tappedAt: unknown, hooks: Hooks): any
+	local g = games[player]
+	if not g or g.done or type(tappedAt) ~= "number" or tappedAt ~= tappedAt then
+		return nil
+	end
+	g.done = true
+	local t = now()
+	-- the tap must be after the start and no older than half a second (lag)
+	local at = math.clamp(tappedAt :: number, math.max(g.started, t - 0.5), t)
+	local light = Economy.arcadeLight(at - g.started)
+	local a = Config.Arcade
+	local result = { light = light, won = false, prize = 0, wait = 0 }
+	if light == a.Gold then
+		if t < (nextWin[player] or 0) then
+			result.wait = math.ceil((nextWin[player] :: number) - t)
+			result.won = true
+		else
+			local paid = hooks.prize(player)
+			if paid then
+				nextWin[player] = t + a.WinCooldown
+				result.won = true
+				result.prize = paid
+			end
+		end
+	end
+	return result
+end
+
+function Arcade.startRemote(remote: RemoteFunction, hooks: Hooks)
+	local limit = RateLimit.new(12, 10)
+	remote.OnServerInvoke = function(player: Player, action: unknown, arg: unknown): any
+		if not limit(player) then
+			return nil
+		end
+		if action == "start" then
+			return Arcade.start(player)
+		elseif action == "stop" then
+			return Arcade.stop(player, arg, hooks)
+		end
+		return nil
+	end
+	Players.PlayerRemoving:Connect(function(p)
+		games[p] = nil
+		nextTry[p] = nil
+		nextWin[p] = nil
+	end)
+end
+
+return Arcade
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
+        <Properties>
           <string name="Name">Badges</string>
           <string name="Source"><![CDATA[--!strict
 -- Roblox badges for milestones. Badge IDs live in Config.Badges (0 = not
@@ -1931,7 +2079,7 @@ return Badges
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="17">
         <Properties>
           <string name="Name">Build</string>
           <string name="Source"><![CDATA[--!strict
@@ -2113,7 +2261,7 @@ return Build
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="18">
         <Properties>
           <string name="Name">Buildings</string>
           <string name="Source"><![CDATA[--!strict
@@ -3013,7 +3161,7 @@ return Buildings
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="19">
         <Properties>
           <string name="Name">Cooking</string>
           <string name="Source"><![CDATA[--!strict
@@ -3256,7 +3404,7 @@ return Cooking
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="20">
         <Properties>
           <string name="Name">Customers</string>
           <string name="Source"><![CDATA[--!strict
@@ -3818,7 +3966,7 @@ return Customers
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="21">
         <Properties>
           <string name="Name">ErrorLog</string>
           <string name="Source"><![CDATA[--!strict
@@ -3871,7 +4019,7 @@ return ErrorLog
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">Events</string>
           <string name="Source"><![CDATA[--!strict
@@ -4066,7 +4214,7 @@ return Events
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="23">
         <Properties>
           <string name="Name">Gulls</string>
           <string name="Source"><![CDATA[--!strict
@@ -4381,7 +4529,7 @@ return Gulls
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">Leaderboard</string>
           <string name="Source"><![CDATA[--!strict
@@ -4477,7 +4625,7 @@ return Leaderboard
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">Likes</string>
           <string name="Source"><![CDATA[--!strict
@@ -4543,7 +4691,7 @@ return Likes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">Plot</string>
           <string name="Source"><![CDATA[--!strict
@@ -5128,7 +5276,7 @@ return Plot
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">PlotDecor</string>
           <string name="Source"><![CDATA[--!strict
@@ -5263,7 +5411,7 @@ return PlotDecor
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">RateLimit</string>
           <string name="Source"><![CDATA[--!strict
@@ -5299,7 +5447,7 @@ return RateLimit
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
@@ -5389,13 +5537,17 @@ Remotes.GetLook = func("GetLook")
 -- Checked on the server; returns the new Style panel data.
 Remotes.SetLook = func("SetLook")
 
+-- Client -> server: Arcade("start") -> game, or Arcade("stop", serverTime) -> result.
+-- The server keeps the game's clock and judges the stop itself (see Arcade).
+Remotes.Arcade = func("Arcade")
+
 folder.Parent = ReplicatedStorage
 
 return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">Rigs</string>
           <string name="Source"><![CDATA[--!strict
@@ -5608,7 +5760,7 @@ return Rigs
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">Rush</string>
           <string name="Source"><![CDATA[--!strict
@@ -5687,7 +5839,7 @@ return Rush
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">Saves</string>
           <string name="Source"><![CDATA[--!strict
@@ -5880,7 +6032,7 @@ return Saves
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">Scenery</string>
           <string name="Source"><![CDATA[--!strict
@@ -6371,7 +6523,7 @@ return Scenery
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">Shop</string>
           <string name="Source"><![CDATA[--!strict
@@ -6624,7 +6776,7 @@ return Shop
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="35">
         <Properties>
           <string name="Name">TestMenu</string>
           <string name="Source"><![CDATA[--!strict
@@ -6733,7 +6885,7 @@ return TestMenu
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">Town</string>
           <string name="Source"><![CDATA[--!strict
@@ -7065,7 +7217,7 @@ return Town
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
@@ -7094,6 +7246,7 @@ local Weather = require(script.Parent.Weather)
 local Cooking = require(script.Parent.Cooking)
 local Likes = require(script.Parent.Likes)
 local Events = require(script.Parent.Events)
+local Arcade = require(script.Parent.Arcade)
 local Badges = require(script.Parent.Badges)
 local Decor = require(ReplicatedStorage.Shared.Decor)
 
@@ -7815,6 +7968,20 @@ function Tycoon.start()
 	}, function(player: Player, text: string)
 		notify(player, "info", text)
 	end)
+	Arcade.startRemote(Remotes.Arcade, {
+		prize = function(player: Player): number?
+			local s = sessions[player]
+			if not s then
+				return nil
+			end
+			local prize = Economy.arcadePrize(s.state)
+			s.state.cash += prize
+			s.state.totalEarned += prize
+			s.plot:refreshButtons(s.state)
+			publish(s)
+			return prize
+		end,
+	})
 	Likes.startBoard(function()
 		local rows = {}
 		for _, s in sessions do
@@ -7893,7 +8060,7 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
@@ -8180,6 +8347,20 @@ local function chef(folder: Instance, ctx: Ctx, id: string, shirt: Color3, name:
 	for _, spot in spots(ctx, id) or {} do
 		person(folder, ctx, spot.x, spot.z, shirt, name, scale, nil, ctx.info.floorY)
 	end
+end
+
+-- A prompt for a pier ride or game. The client does the riding (see Rides);
+-- only the arcade prize goes through the server (see Arcade).
+local function ridePrompt(parent: BasePart, action: string, object: string, kind: string): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = action
+	prompt.ObjectText = object
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 0
+	prompt:SetAttribute("PromptKind", kind)
+	prompt.Parent = parent
+	return prompt
 end
 
 local builders: { [string]: Builder } = {
@@ -8702,7 +8883,9 @@ local builders: { [string]: Builder } = {
 		local glow = { Color3.fromRGB(80, 220, 255), Color3.fromRGB(255, 120, 200), Color3.fromRGB(150, 255, 120) }
 		for i = 0, 3 do
 			local z = z0 + 2 + i * 2.7
-			part(folder, { Name = "Machine", Size = Vector3.new(1.6, 3.6, 2), CFrame = ctx.at(x0 + 1.3, y + 1.8, z), Color = Color3.fromRGB(40, 40, 50) })
+			local machine = part(folder, { Name = "Machine", Size = Vector3.new(1.6, 3.6, 2), CFrame = ctx.at(x0 + 1.3, y + 1.8, z), Color = Color3.fromRGB(40, 40, 50) })
+			CollectionService:AddTag(machine, "ArcadeMachine")
+			ridePrompt(machine, "Play", "Catch the Cod", "arcade")
 			local screen = part(folder, { Name = "MachineScreen", Size = Vector3.new(0.1, 1.2, 1.4), CFrame = ctx.at(x0 + 2.15, y + 2.6, z), Color = glow[(i % #glow) + 1], Material = Enum.Material.Neon })
 			CollectionService:AddTag(screen, "NightGlow")
 		end
@@ -8716,6 +8899,10 @@ local builders: { [string]: Builder } = {
 		local cx, cz = 11.5, 115
 		local tower = part(folder, { Name = "HelterTower", shape = "Cylinder", Size = Vector3.new(13, 3, 3), CFrame = ctx.at(cx, y + 6.5, cz) * CFrame.Angles(0, 0, math.pi / 2), Color = WHITE })
 		tower.CanCollide = true
+		tower:SetAttribute("Turns", 2.5)
+		tower:SetAttribute("Top", 12)
+		CollectionService:AddTag(tower, "HelterSkelter")
+		ridePrompt(tower, "Slide down", "Helter Skelter", "helter")
 		part(folder, { Name = "HelterRoof", shape = "Wedge", Size = Vector3.new(3.6, 3, 3.6), CFrame = ctx.at(cx, y + 14.5, cz), Color = Color3.fromRGB(230, 70, 70), CanCollide = false })
 		part(folder, { Name = "HelterFlag", Size = Vector3.new(0.1, 1, 1.6), CFrame = ctx.at(cx, y + 16.5, cz + 0.8), Color = GOLD, CanCollide = false })
 		-- the slide: red and yellow bands spiralling down
@@ -8733,21 +8920,33 @@ local builders: { [string]: Builder } = {
 		end
 	end,
 	bigwheel = function(folder, ctx)
+		-- The wheel turns on each player's screen (see the client's Rides),
+		-- all in step with the server clock, and you can ride a gondola.
 		local y = Buildings.Pier.y
-		local cx, cz, r = 2.8, 121.5, 6
-		local cy = y + r + 2
+		local cx, cz, r, hang = 2.8, 121.5, 5.5, 1.4
+		local cy = y + r + hang + 2.1
 		local white = Color3.fromRGB(245, 245, 250)
-		-- A-frame legs either side of the wheel
-		for _, dz in { -1, 1 } do
+		-- A-frame legs either side of the wheel (you can walk through them)
+		for _, dz in { -1.2, 1.2 } do
 			for _, dx in { -1, 1 } do
-				local foot = Vector3.new(cx + dx * 3.2, y, cz + dz * 1)
-				local top = Vector3.new(cx, cy, cz + dz * 1)
+				local foot = Vector3.new(cx + dx * 3.4, y, cz + dz)
+				local top = Vector3.new(cx, cy, cz + dz)
 				local mid = (foot + top) / 2
 				local len = (top - foot).Magnitude
-				part(folder, { Name = "WheelLeg", Size = Vector3.new(0.4, len, 0.4), CFrame = ctx.at(mid.X, mid.Y, mid.Z) * CFrame.Angles(0, 0, math.atan2(-(top.X - foot.X), top.Y - foot.Y)), Color = white, Material = Enum.Material.Metal })
+				part(folder, {
+					Name = "WheelLeg",
+					Size = Vector3.new(0.4, len, 0.4),
+					CFrame = ctx.at(mid.X, mid.Y, mid.Z) * CFrame.Angles(0, 0, math.atan2(-(top.X - foot.X), top.Y - foot.Y)),
+					Color = white,
+					Material = Enum.Material.Metal,
+					CanCollide = false,
+				})
 			end
 		end
-		part(folder, { Name = "WheelHub", shape = "Cylinder", Size = Vector3.new(2.4, 1, 1), CFrame = ctx.at(cx, cy, cz) * CFrame.Angles(0, math.pi / 2, 0), Color = GOLD, Material = Enum.Material.Metal })
+		local hub = part(folder, { Name = "WheelHub", shape = "Cylinder", Size = Vector3.new(2.4, 1, 1), CFrame = ctx.at(cx, cy, cz) * CFrame.Angles(0, math.pi / 2, 0), Color = GOLD, Material = Enum.Material.Metal, CanCollide = false })
+		hub:SetAttribute("Radius", r)
+		hub:SetAttribute("Hang", hang)
+		CollectionService:AddTag(hub, "BigWheel")
 		local n = 10
 		local colours = { Color3.fromRGB(230, 70, 70), Color3.fromRGB(80, 170, 230), Color3.fromRGB(255, 210, 60), Color3.fromRGB(120, 210, 120) }
 		for i = 0, n - 1 do
@@ -8758,9 +8957,11 @@ local builders: { [string]: Builder } = {
 			part(folder, { Name = "Rim", Size = Vector3.new(0.25, 2 * r * math.sin(math.pi / n), 0.25), CFrame = ctx.at(cx + math.cos(a2) * r * math.cos(math.pi / n), cy + math.sin(a2) * r * math.cos(math.pi / n), cz) * CFrame.Angles(0, 0, a2), Color = white, CanCollide = false })
 			local bulb = part(folder, { Name = "WheelBulb", shape = "Ball", Size = Vector3.new(0.4, 0.4, 0.4), CFrame = ctx.at(cx + ex, cy + ey, cz), Color = GOLD, Material = Enum.Material.Neon, CanCollide = false })
 			CollectionService:AddTag(bulb, "NightGlow")
-			-- a gondola hanging under each spoke end
-			part(folder, { Name = "Gondola", Size = Vector3.new(1.2, 1, 1.2), CFrame = ctx.at(cx + ex, cy + ey - 0.9, cz), Color = colours[(i % #colours) + 1], CanCollide = false })
+			-- a gondola hanging under each spoke end, big enough to sit in
+			part(folder, { Name = "Gondola", Size = Vector3.new(2.2, 1.2, 1.6), CFrame = ctx.at(cx + ex, cy + ey - hang, cz), Color = colours[(i % #colours) + 1], CanCollide = false })
 		end
+		local step = part(folder, { Name = "WheelStep", Size = Vector3.new(2.4, 0.2, 1.4), CFrame = ctx.at(cx, y + 0.1, cz - 2.6), Color = GOLD, CanCollide = false })
+		ridePrompt(step, "Ride", "Big Wheel", "wheel")
 	end,
 	piersign = function(folder, ctx)
 		local P = Buildings.Pier
@@ -8815,7 +9016,7 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">Weather</string>
           <string name="Source"><![CDATA[--!strict
@@ -8965,7 +9166,7 @@ return Weather
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -9267,15 +9468,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="40">
+  <Item class="StarterPlayer" referent="41">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="41">
+    <Item class="StarterPlayerScripts" referent="42">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="42">
+      <Item class="LocalScript" referent="43">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -9303,7 +9504,7 @@ require(script.Ambience).start()
 require(script.PromptFilter).start()
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="43">
+        <Item class="ModuleScript" referent="44">
           <Properties>
             <string name="Name">Ambience</string>
             <string name="Source"><![CDATA[--!strict
@@ -9668,7 +9869,7 @@ return Ambience
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="44">
+        <Item class="ModuleScript" referent="45">
           <Properties>
             <string name="Name">Celebrate</string>
             <string name="Source"><![CDATA[--!strict
@@ -9803,7 +10004,7 @@ return Celebrate
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="45">
+        <Item class="ModuleScript" referent="46">
           <Properties>
             <string name="Name">ChatTag</string>
             <string name="Source"><![CDATA[--!strict
@@ -9835,7 +10036,7 @@ return ChatTag
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="46">
+        <Item class="ModuleScript" referent="47">
           <Properties>
             <string name="Name">Ctx</string>
             <string name="Source"><![CDATA[--!strict
@@ -9934,7 +10135,7 @@ return Ctx
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="47">
+        <Item class="ModuleScript" referent="48">
           <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
@@ -10063,7 +10264,7 @@ return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="48">
+        <Item class="ModuleScript" referent="49">
           <Properties>
             <string name="Name">Goals</string>
             <string name="Source"><![CDATA[--!strict
@@ -10212,7 +10413,7 @@ return Goals
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="49">
+        <Item class="ModuleScript" referent="50">
           <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
@@ -10457,7 +10658,7 @@ return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="50">
+        <Item class="ModuleScript" referent="51">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -10993,7 +11194,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="51">
+        <Item class="ModuleScript" referent="52">
           <Properties>
             <string name="Name">Interface</string>
             <string name="Source"><![CDATA[--!strict
@@ -11054,6 +11255,7 @@ function Interface.build(container: GuiBase2d): Handles
 	local dialogs = require(script.Parent.Dialogs).start(root, hud.toastArea)
 	local gulls = require(script.Parent.GullControls).start(root, hud.toastArea, hud.toast)
 	task.spawn(require(script.Parent.Tutorial).start, root, hud.toastArea)
+	require(script.Parent.Rides).start(root, hud.toast)
 
 	Ctx.on("Notify", function(kind: unknown, text: unknown)
 		if type(kind) ~= "string" or type(text) ~= "string" then
@@ -11079,7 +11281,7 @@ return Interface
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="52">
+        <Item class="ModuleScript" referent="53">
           <Properties>
             <string name="Name">Modal</string>
             <string name="Source"><![CDATA[--!strict
@@ -11429,7 +11631,7 @@ return Modal
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="53">
+        <Item class="ModuleScript" referent="54">
           <Properties>
             <string name="Name">NpcAnimator</string>
             <string name="Source"><![CDATA[--!strict
@@ -11614,7 +11816,7 @@ return NpcAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="54">
+        <Item class="ModuleScript" referent="55">
           <Properties>
             <string name="Name">PromptFilter</string>
             <string name="Source"><![CDATA[--!strict
@@ -11710,7 +11912,7 @@ return PromptFilter
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="55">
+        <Item class="ModuleScript" referent="56">
           <Properties>
             <string name="Name">Responsive</string>
             <string name="Source"><![CDATA[--!strict
@@ -11824,7 +12026,451 @@ return Responsive
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="56">
+        <Item class="ModuleScript" referent="57">
+          <Properties>
+            <string name="Name">Rides</string>
+            <string name="Source"><![CDATA[--!strict
+-- The pier's rides and arcade, on this player's screen:
+--  * Big wheels turn, all in step with the server clock, so every player sees
+--    the same gondola at the same spot. "Ride" sits you in the gondola at the
+--    bottom for one full turn (jump to get off early).
+--  * "Slide down" takes you up inside the helter skelter and round and round
+--    the slide to the bottom.
+--  * "Play" on an arcade machine opens Catch the Cod: stop the light on the
+--    golden fish. The server keeps the clock and pays any prize.
+-- Rides are just for fun and move only your own character, so the server
+-- doesn't need to be involved; your movement replicates as usual.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Modal = require(script.Parent.Modal)
+local Sounds = require(script.Parent.Sounds)
+
+local Rides = {}
+
+local WHEEL_PERIOD = 36 -- seconds for one turn of the big wheel
+local UP = Vector3.new(0, 1, 0)
+
+local player = Players.LocalPlayer
+
+-- Big wheels ------------------------------------------------------------------
+
+type Spinner = { part: BasePart, rel: CFrame }
+type Hanger = { part: BasePart, anchor: Vector3, rot: CFrame, hang: number }
+type Wheel = {
+	hub: BasePart,
+	hubCF: CFrame,
+	spinners: { Spinner },
+	gondolas: { Hanger },
+	parts: { BasePart },
+	cframes: { CFrame },
+}
+
+local wheels: { [BasePart]: Wheel } = {}
+
+local function wheelAngle(t: number): number
+	return (t % WHEEL_PERIOD) / WHEEL_PERIOD * math.pi * 2
+end
+
+local function addWheel(inst: Instance)
+	if not inst:IsA("BasePart") or wheels[inst] then
+		return
+	end
+	local hub = inst :: BasePart
+	local folder = hub.Parent
+	if not folder then
+		return
+	end
+	local hang = hub:GetAttribute("Hang")
+	local w: Wheel = { hub = hub, hubCF = hub.CFrame, spinners = {}, gondolas = {}, parts = {}, cframes = {} }
+	for _, p in folder:GetChildren() do
+		if p:IsA("BasePart") then
+			if p.Name == "Spoke" or p.Name == "Rim" or p.Name == "WheelBulb" then
+				table.insert(w.spinners, { part = p, rel = w.hubCF:ToObjectSpace(p.CFrame) })
+				table.insert(w.parts, p)
+			elseif p.Name == "Gondola" then
+				local h = if type(hang) == "number" then hang else 1.4
+				table.insert(w.gondolas, {
+					part = p,
+					anchor = w.hubCF:PointToObjectSpace(p.Position + UP * h),
+					rot = p.CFrame.Rotation,
+					hang = h,
+				})
+				table.insert(w.parts, p)
+			end
+		end
+	end
+	wheels[hub] = w
+end
+
+local function gondolaPos(w: Wheel, g: Hanger, angle: number): Vector3
+	return (w.hubCF * CFrame.Angles(angle, 0, 0) * CFrame.new(g.anchor)).Position - UP * g.hang
+end
+
+local function spinWheels()
+	local camera = workspace.CurrentCamera
+	local t = workspace:GetServerTimeNow()
+	local angle = wheelAngle(t)
+	local turn = CFrame.Angles(angle, 0, 0)
+	for hub, w in wheels do
+		if not hub:IsDescendantOf(workspace) then
+			wheels[hub] = nil
+			continue
+		end
+		if camera and (camera.CFrame.Position - w.hubCF.Position).Magnitude > 350 then
+			continue
+		end
+		local i = 0
+		for _, s in w.spinners do
+			i += 1
+			w.cframes[i] = w.hubCF * turn * s.rel
+		end
+		for _, g in w.gondolas do
+			i += 1
+			w.cframes[i] = g.rot + gondolaPos(w, g, angle)
+		end
+		workspace:BulkMoveTo(w.parts, w.cframes, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+-- Riding ----------------------------------------------------------------------
+
+local riding = false
+
+local function body(): (Humanoid?, BasePart?)
+	local character = player.Character
+	if not character then
+		return nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+		return humanoid, root
+	end
+	return nil, nil
+end
+
+-- Moves your character along `path(elapsed)` until it returns nil, the
+-- character goes, or (if `jumpOff`) you jump. Then puts you down at `exit`.
+local function ride(path: (number) -> CFrame?, exit: () -> CFrame, seated: boolean, jumpOff: boolean)
+	local humanoid, root = body()
+	if riding or not humanoid or not root then
+		return
+	end
+	riding = true
+	local started = os.clock()
+	local jumped = false
+	local jumpConn = humanoid:GetPropertyChangedSignal("Jump"):Connect(function()
+		if jumpOff and humanoid.Jump and os.clock() - started > 0.5 then
+			jumped = true
+		end
+	end)
+	local conn: RBXScriptConnection
+	local function finish()
+		conn:Disconnect()
+		jumpConn:Disconnect()
+		if root:IsDescendantOf(workspace) then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = exit()
+		end
+		humanoid.Sit = false
+		riding = false
+	end
+	conn = RunService.PreSimulation:Connect(function()
+		if not root:IsDescendantOf(workspace) or humanoid.Health <= 0 then
+			finish()
+			return
+		end
+		local cf = if jumped then nil else path(os.clock() - started)
+		if not cf then
+			finish()
+			return
+		end
+		if seated and not humanoid.Sit then
+			humanoid.Sit = true
+		end
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		root.CFrame = cf
+	end)
+end
+
+local function rideWheel(prompt: ProximityPrompt)
+	local folder = prompt.Parent and prompt.Parent.Parent
+	local w: Wheel? = nil
+	for hub, wheel in wheels do
+		if hub.Parent == folder then
+			w = wheel
+		end
+	end
+	if not w then
+		return
+	end
+	local wheel = w :: Wheel
+	-- board the gondola nearest the bottom right now
+	local angle0 = wheelAngle(workspace:GetServerTimeNow())
+	local best: Hanger? = nil
+	local lowest = math.huge
+	for _, g in wheel.gondolas do
+		local y = gondolaPos(wheel, g, angle0).Y
+		if y < lowest then
+			lowest = y
+			best = g
+		end
+	end
+	if not best then
+		return
+	end
+	local g = best :: Hanger
+	local step = (prompt.Parent :: BasePart).CFrame
+	local facing = CFrame.lookAt(Vector3.zero, -wheel.hubCF.RightVector)
+	local t0 = workspace:GetServerTimeNow()
+	ride(function(elapsed: number): CFrame?
+		if elapsed > WHEEL_PERIOD then
+			return nil
+		end
+		local pos = gondolaPos(wheel, g, wheelAngle(t0 + elapsed))
+		return facing + pos + UP * 1.9
+	end, function(): CFrame
+		return step + UP * 3
+	end, true, true)
+end
+
+local function slide(prompt: ProximityPrompt)
+	local tower = prompt.Parent
+	if not tower or not tower:IsA("BasePart") then
+		return
+	end
+	local turns = tower:GetAttribute("Turns")
+	local top = tower:GetAttribute("Top")
+	local nTurns = if type(turns) == "number" then turns else 2.5
+	local topY = if type(top) == "number" then top else 12
+	local centre = tower.Position
+	local deck = centre.Y - tower.Size.X / 2
+	local CLIMB, SLIDE, R = 1.2, 4.2, 3.1
+	local function at(s: number): Vector3
+		local a = s * nTurns * math.pi * 2
+		local h = topY - s * (topY - 1)
+		return Vector3.new(centre.X + math.cos(a) * R, deck + h + 1.6, centre.Z + math.sin(a) * R)
+	end
+	local played = false
+	ride(function(elapsed: number): CFrame?
+		if elapsed < CLIMB then
+			-- up the stairs inside the tower
+			local y = deck + 3 + (topY - 1) * (elapsed / CLIMB)
+			return CFrame.new(centre.X, y, centre.Z)
+		end
+		local s = (elapsed - CLIMB) / SLIDE
+		if s >= 1 then
+			return nil
+		end
+		if not played then
+			played = true
+			Sounds.play("Whoosh")
+		end
+		-- ease in, so you pick up speed
+		local e = s * s * (3 - 2 * s) * 0.4 + s * 0.6
+		local pos = at(e)
+		local ahead = at(math.min(1, e + 0.02))
+		local dir = Vector3.new(ahead.X - pos.X, 0, ahead.Z - pos.Z)
+		if dir.Magnitude < 1e-3 then
+			return CFrame.new(pos)
+		end
+		return CFrame.lookAt(pos, pos + dir)
+	end, function(): CFrame
+		local a = nTurns * math.pi * 2
+		local out = Vector3.new(centre.X + math.cos(a) * 4.6, deck + 3, centre.Z + math.sin(a) * 4.6)
+		return CFrame.new(out)
+	end, true, false)
+end
+
+-- Catch the Cod -----------------------------------------------------------------
+
+type ArcadeUi = { open: () -> () }
+
+local function arcadeUi(root: GuiObject, toast: (string, Color3, string?) -> ()): ArcadeUi
+	local C = Style.Colour
+	local a = Config.Arcade
+	local panel = Modal.create(root, {
+		name = "Arcade",
+		title = "Catch the Cod",
+		icon = "star",
+		accent = C.purple,
+		max = Vector2.new(560, 330),
+		scroll = false,
+	})
+	local info = Style.text(panel.body, {
+		name = "Info",
+		text = "Stop the light on the golden fish!",
+		size = Style.Text.label,
+		font = Style.Font.bold,
+		align = Enum.TextXAlignment.Center,
+		order = 1,
+	})
+	local row = Style.make("Frame", {
+		Name = "Lights",
+		Size = UDim2.new(1, 0, 0, 52),
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+	}, panel.body)
+	Style.list(row, true, 6, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
+	local lamps: { Frame } = {}
+	for i = 1, a.Lights do
+		local gold = i == a.Gold
+		local lamp = Style.make("Frame", {
+			Name = "Fish" .. i,
+			Size = UDim2.new(1 / a.Lights, -6, 1, 0),
+			BackgroundColor3 = if gold then C.goldDeep else C.slate,
+			LayoutOrder = i,
+		}, row)
+		Style.corner(lamp, 26)
+		Style.stroke(lamp, if gold then C.gold else C.navyLight, 3)
+		lamps[i] = lamp
+	end
+	local button = Style.button(panel.body, { text = "STOP!", colour = C.red, order = 3, name = "Stop" })
+
+	local game: { started: number, step: number }? = nil
+	local frozen: number? = nil
+	local busy = false
+
+	local function light(n: number)
+		for i, lamp in lamps do
+			local gold = i == a.Gold
+			local on = i == n
+			lamp.BackgroundColor3 = if on then (if gold then C.gold else C.mint) elseif gold then C.goldDeep else C.slate
+		end
+	end
+
+	local function begin()
+		if busy then
+			return
+		end
+		busy = true
+		local ok, answer = Ctx.invoke("Arcade", "start")
+		busy = false
+		if not ok or answer == nil then
+			return
+		end
+		if type(answer) == "string" then
+			info.Text = answer
+			return
+		end
+		game = { started = answer.started, step = answer.step }
+		frozen = nil
+		info.Text = "Stop the light on the golden fish!"
+		Style.setButton(button, "STOP!", C.red)
+	end
+
+	local function stop()
+		local g = game
+		if busy or not g then
+			return
+		end
+		local tapped = workspace:GetServerTimeNow()
+		frozen = Economy.arcadeLight(tapped - g.started)
+		game = nil
+		busy = true
+		local ok, result = Ctx.invoke("Arcade", "stop", tapped)
+		busy = false
+		if ok and type(result) == "table" then
+			frozen = result.light
+			if result.won and result.prize > 0 then
+				info.Text = "You caught the golden cod! +" .. Economy.formatCash(result.prize)
+				Sounds.play("ArcadeWin")
+				toast("Arcade prize: +" .. Economy.formatCash(result.prize), C.gold, "star")
+			elseif result.won then
+				info.Text = "Golden! (Prizes again in " .. tostring(result.wait) .. "s)"
+				Sounds.play("ArcadeWin")
+			elseif math.abs(result.light - a.Gold) == 1 then
+				info.Text = "So close! Have another go."
+				Sounds.play("ArcadeMiss")
+			else
+				info.Text = "Missed! Have another go."
+				Sounds.play("ArcadeMiss")
+			end
+		end
+		Style.setButton(button, "PLAY AGAIN", C.green)
+	end
+
+	button.Activated:Connect(function()
+		if game then
+			stop()
+		else
+			begin()
+		end
+	end)
+
+	RunService.RenderStepped:Connect(function()
+		if not panel.isOpen() then
+			return
+		end
+		local g = game
+		if g then
+			light(Economy.arcadeLight(workspace:GetServerTimeNow() - g.started))
+		elseif frozen then
+			light(frozen)
+		end
+	end)
+
+	panel.onClose(function()
+		game = nil
+	end)
+
+	return {
+		open = function()
+			if not panel.isOpen() then
+				panel.open()
+			end
+			begin()
+		end,
+	}
+end
+
+function Rides.start(root: GuiObject, toast: (string, Color3, string?) -> ())
+	if not Ctx.live then
+		return
+	end
+	for _, hub in CollectionService:GetTagged("BigWheel") do
+		addWheel(hub)
+	end
+	CollectionService:GetInstanceAddedSignal("BigWheel"):Connect(function(hub)
+		-- wait a moment so all its parts have arrived
+		task.delay(1, addWheel, hub)
+	end)
+	CollectionService:GetInstanceRemovedSignal("BigWheel"):Connect(function(hub)
+		wheels[hub :: BasePart] = nil
+	end)
+	RunService.RenderStepped:Connect(spinWheels)
+
+	local arcade = arcadeUi(root, toast)
+	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
+		if who ~= player then
+			return
+		end
+		local kind = prompt:GetAttribute("PromptKind")
+		if kind == "wheel" then
+			rideWheel(prompt)
+		elseif kind == "helter" then
+			slide(prompt)
+		elseif kind == "arcade" then
+			arcade.open()
+		end
+	end)
+end
+
+return Rides
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="58">
           <Properties>
             <string name="Name">Settings</string>
             <string name="Source"><![CDATA[--!strict
@@ -11918,7 +12564,7 @@ return Settings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="57">
+        <Item class="ModuleScript" referent="59">
           <Properties>
             <string name="Name">Shop</string>
             <string name="Source"><![CDATA[--!strict
@@ -12225,7 +12871,7 @@ return Shop
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="58">
+        <Item class="ModuleScript" referent="60">
           <Properties>
             <string name="Name">Sounds</string>
             <string name="Source"><![CDATA[--!strict
@@ -12235,6 +12881,8 @@ return Shop
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
@@ -12277,20 +12925,134 @@ function Sounds.play(key: string)
 	end
 end
 
+-- Two music tracks: the seaside tune, and the fairground waltz while you're
+-- out on a pier. They crossfade as you walk on and off.
+local pierMusic: Sound? = nil
+local onPier = false
+local MUSIC_VOLUME = 0.3
+
+local function fadeTo(sound: Sound?, volume: number)
+	if not sound then
+		return
+	end
+	if volume > 0 and not sound.IsPlaying then
+		sound.Volume = 0
+		sound:Play()
+	end
+	local tween = TweenService:Create(sound, TweenInfo.new(1.5), { Volume = volume })
+	tween:Play()
+	if volume == 0 then
+		tween.Completed:Connect(function(state)
+			if state == Enum.PlaybackState.Completed and sound.Volume == 0 then
+				sound:Pause()
+			end
+		end)
+	end
+end
+
 local function updateMusic()
 	if enabled("music") then
 		music = music or make("Music", true)
-		if music and not music.IsPlaying then
-			music:Play()
+		pierMusic = pierMusic or make("PierMusic", true)
+		local pierOn = onPier and pierMusic ~= nil
+		fadeTo(music, if pierOn then 0 else MUSIC_VOLUME)
+		fadeTo(pierMusic, if pierOn then MUSIC_VOLUME else 0)
+	else
+		for _, m in { music, pierMusic } do
+			if m then
+				m:Stop()
+			end
 		end
-	elseif music then
-		music:Stop()
+	end
+end
+
+-- Hot oil sizzling at every fryer (a 3D sound, so you hear the ones nearby).
+local sizzles: { [Instance]: Sound } = {}
+local function addSizzle(fryer: Instance)
+	local id = (Config.Sounds :: any).Sizzle
+	if sizzles[fryer] or not fryer:IsA("BasePart") or type(id) ~= "number" or id == 0 then
+		return
+	end
+	local s = Instance.new("Sound")
+	s.Name = "Sizzle"
+	s.SoundId = "rbxassetid://" .. id
+	s.Looped = true
+	s.Volume = 0.35
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 4
+	s.RollOffMaxDistance = 24
+	s.PlaybackSpeed = 0.9 + math.random() * 0.2
+	s.Parent = fryer
+	sizzles[fryer] = s
+	if enabled("sound") then
+		s.TimePosition = math.random() * 3
+		s:Play()
+	end
+end
+
+local waves: Sound? = nil
+local function updateSounds()
+	local on = enabled("sound")
+	for fryer, s in sizzles do
+		if not fryer:IsDescendantOf(workspace) then
+			sizzles[fryer] = nil
+		elseif on and not s.IsPlaying then
+			s:Play()
+		elseif not on and s.IsPlaying then
+			s:Stop()
+		end
+	end
+	waves = waves or make("Waves", true)
+	if waves then
+		if on and not waves.IsPlaying then
+			waves.Volume = 0
+			waves:Play()
+		elseif not on then
+			waves:Stop()
+		end
+	end
+end
+
+-- Where you are: out on a pier (deck height, past the promenade) and how
+-- close to the sea (the surf gets louder towards the water).
+local function watchPosition()
+	while true do
+		task.wait(0.5)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local p = root.Position
+			local nowOnPier = p.Z > 25 and p.Y > 5.5 and p.Y < 30
+			if nowOnPier ~= onPier then
+				onPier = nowOnPier
+				updateMusic()
+			end
+			local w = waves
+			if w and w.IsPlaying then
+				local near = math.clamp((p.Z + 20) / 80, 0.1, 1)
+				TweenService:Create(w, TweenInfo.new(0.5), { Volume = 0.45 * near }):Play()
+			end
+		end
 	end
 end
 
 function Sounds.start()
 	player:GetAttributeChangedSignal("Setting_music"):Connect(updateMusic)
+	player:GetAttributeChangedSignal("Setting_sound"):Connect(updateSounds)
 	updateMusic()
+	for _, fryer in CollectionService:GetTagged("Fryer") do
+		addSizzle(fryer)
+	end
+	CollectionService:GetInstanceAddedSignal("Fryer"):Connect(addSizzle)
+	CollectionService:GetInstanceRemovedSignal("Fryer"):Connect(function(fryer)
+		local s = sizzles[fryer]
+		if s then
+			s:Destroy()
+			sizzles[fryer] = nil
+		end
+	end)
+	updateSounds()
+	task.spawn(watchPosition)
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local notify = remotes:WaitForChild("Notify") :: RemoteEvent
 	notify.OnClientEvent:Connect(function(kind: unknown)
@@ -12312,7 +13074,7 @@ return Sounds
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="59">
+        <Item class="ModuleScript" referent="61">
           <Properties>
             <string name="Name">Stats</string>
             <string name="Source"><![CDATA[--!strict
@@ -12440,7 +13202,7 @@ return Stats
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="60">
+        <Item class="ModuleScript" referent="62">
           <Properties>
             <string name="Name">Style</string>
             <string name="Source"><![CDATA[--!strict
@@ -12851,7 +13613,7 @@ return Style
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="61">
+        <Item class="ModuleScript" referent="63">
           <Properties>
             <string name="Name">StylePanel</string>
             <string name="Source"><![CDATA[--!strict
@@ -13067,7 +13829,7 @@ return StylePanel
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="62">
+        <Item class="ModuleScript" referent="64">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
@@ -13255,7 +14017,7 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="63">
+        <Item class="ModuleScript" referent="65">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -13459,7 +14221,7 @@ return Tutorial
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="64">
+  <Item class="Workspace" referent="66">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

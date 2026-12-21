@@ -85,6 +85,10 @@ Remotes.GetLook = func("GetLook")
 -- Checked on the server; returns the new Style panel data.
 Remotes.SetLook = func("SetLook")
 
+-- Client -> server: Arcade("start") -> game, or Arcade("stop", serverTime) -> result.
+-- The server keeps the game's clock and judges the stop itself (see Arcade).
+Remotes.Arcade = func("Arcade")
+
 folder.Parent = ReplicatedStorage
 
 return Remotes

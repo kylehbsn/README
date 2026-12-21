@@ -284,6 +284,20 @@ local function chef(folder: Instance, ctx: Ctx, id: string, shirt: Color3, name:
 	end
 end
 
+-- A prompt for a pier ride or game. The client does the riding (see Rides);
+-- only the arcade prize goes through the server (see Arcade).
+local function ridePrompt(parent: BasePart, action: string, object: string, kind: string): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = action
+	prompt.ObjectText = object
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 0
+	prompt:SetAttribute("PromptKind", kind)
+	prompt.Parent = parent
+	return prompt
+end
+
 local builders: { [string]: Builder } = {
 	-- Van ------------------------------------------------------------------
 	fryer1 = function(folder, ctx)
@@ -804,7 +818,9 @@ local builders: { [string]: Builder } = {
 		local glow = { Color3.fromRGB(80, 220, 255), Color3.fromRGB(255, 120, 200), Color3.fromRGB(150, 255, 120) }
 		for i = 0, 3 do
 			local z = z0 + 2 + i * 2.7
-			part(folder, { Name = "Machine", Size = Vector3.new(1.6, 3.6, 2), CFrame = ctx.at(x0 + 1.3, y + 1.8, z), Color = Color3.fromRGB(40, 40, 50) })
+			local machine = part(folder, { Name = "Machine", Size = Vector3.new(1.6, 3.6, 2), CFrame = ctx.at(x0 + 1.3, y + 1.8, z), Color = Color3.fromRGB(40, 40, 50) })
+			CollectionService:AddTag(machine, "ArcadeMachine")
+			ridePrompt(machine, "Play", "Catch the Cod", "arcade")
 			local screen = part(folder, { Name = "MachineScreen", Size = Vector3.new(0.1, 1.2, 1.4), CFrame = ctx.at(x0 + 2.15, y + 2.6, z), Color = glow[(i % #glow) + 1], Material = Enum.Material.Neon })
 			CollectionService:AddTag(screen, "NightGlow")
 		end
@@ -818,6 +834,10 @@ local builders: { [string]: Builder } = {
 		local cx, cz = 11.5, 115
 		local tower = part(folder, { Name = "HelterTower", shape = "Cylinder", Size = Vector3.new(13, 3, 3), CFrame = ctx.at(cx, y + 6.5, cz) * CFrame.Angles(0, 0, math.pi / 2), Color = WHITE })
 		tower.CanCollide = true
+		tower:SetAttribute("Turns", 2.5)
+		tower:SetAttribute("Top", 12)
+		CollectionService:AddTag(tower, "HelterSkelter")
+		ridePrompt(tower, "Slide down", "Helter Skelter", "helter")
 		part(folder, { Name = "HelterRoof", shape = "Wedge", Size = Vector3.new(3.6, 3, 3.6), CFrame = ctx.at(cx, y + 14.5, cz), Color = Color3.fromRGB(230, 70, 70), CanCollide = false })
 		part(folder, { Name = "HelterFlag", Size = Vector3.new(0.1, 1, 1.6), CFrame = ctx.at(cx, y + 16.5, cz + 0.8), Color = GOLD, CanCollide = false })
 		-- the slide: red and yellow bands spiralling down
@@ -835,21 +855,33 @@ local builders: { [string]: Builder } = {
 		end
 	end,
 	bigwheel = function(folder, ctx)
+		-- The wheel turns on each player's screen (see the client's Rides),
+		-- all in step with the server clock, and you can ride a gondola.
 		local y = Buildings.Pier.y
-		local cx, cz, r = 2.8, 121.5, 6
-		local cy = y + r + 2
+		local cx, cz, r, hang = 2.8, 121.5, 5.5, 1.4
+		local cy = y + r + hang + 2.1
 		local white = Color3.fromRGB(245, 245, 250)
-		-- A-frame legs either side of the wheel
-		for _, dz in { -1, 1 } do
+		-- A-frame legs either side of the wheel (you can walk through them)
+		for _, dz in { -1.2, 1.2 } do
 			for _, dx in { -1, 1 } do
-				local foot = Vector3.new(cx + dx * 3.2, y, cz + dz * 1)
-				local top = Vector3.new(cx, cy, cz + dz * 1)
+				local foot = Vector3.new(cx + dx * 3.4, y, cz + dz)
+				local top = Vector3.new(cx, cy, cz + dz)
 				local mid = (foot + top) / 2
 				local len = (top - foot).Magnitude
-				part(folder, { Name = "WheelLeg", Size = Vector3.new(0.4, len, 0.4), CFrame = ctx.at(mid.X, mid.Y, mid.Z) * CFrame.Angles(0, 0, math.atan2(-(top.X - foot.X), top.Y - foot.Y)), Color = white, Material = Enum.Material.Metal })
+				part(folder, {
+					Name = "WheelLeg",
+					Size = Vector3.new(0.4, len, 0.4),
+					CFrame = ctx.at(mid.X, mid.Y, mid.Z) * CFrame.Angles(0, 0, math.atan2(-(top.X - foot.X), top.Y - foot.Y)),
+					Color = white,
+					Material = Enum.Material.Metal,
+					CanCollide = false,
+				})
 			end
 		end
-		part(folder, { Name = "WheelHub", shape = "Cylinder", Size = Vector3.new(2.4, 1, 1), CFrame = ctx.at(cx, cy, cz) * CFrame.Angles(0, math.pi / 2, 0), Color = GOLD, Material = Enum.Material.Metal })
+		local hub = part(folder, { Name = "WheelHub", shape = "Cylinder", Size = Vector3.new(2.4, 1, 1), CFrame = ctx.at(cx, cy, cz) * CFrame.Angles(0, math.pi / 2, 0), Color = GOLD, Material = Enum.Material.Metal, CanCollide = false })
+		hub:SetAttribute("Radius", r)
+		hub:SetAttribute("Hang", hang)
+		CollectionService:AddTag(hub, "BigWheel")
 		local n = 10
 		local colours = { Color3.fromRGB(230, 70, 70), Color3.fromRGB(80, 170, 230), Color3.fromRGB(255, 210, 60), Color3.fromRGB(120, 210, 120) }
 		for i = 0, n - 1 do
@@ -860,9 +892,11 @@ local builders: { [string]: Builder } = {
 			part(folder, { Name = "Rim", Size = Vector3.new(0.25, 2 * r * math.sin(math.pi / n), 0.25), CFrame = ctx.at(cx + math.cos(a2) * r * math.cos(math.pi / n), cy + math.sin(a2) * r * math.cos(math.pi / n), cz) * CFrame.Angles(0, 0, a2), Color = white, CanCollide = false })
 			local bulb = part(folder, { Name = "WheelBulb", shape = "Ball", Size = Vector3.new(0.4, 0.4, 0.4), CFrame = ctx.at(cx + ex, cy + ey, cz), Color = GOLD, Material = Enum.Material.Neon, CanCollide = false })
 			CollectionService:AddTag(bulb, "NightGlow")
-			-- a gondola hanging under each spoke end
-			part(folder, { Name = "Gondola", Size = Vector3.new(1.2, 1, 1.2), CFrame = ctx.at(cx + ex, cy + ey - 0.9, cz), Color = colours[(i % #colours) + 1], CanCollide = false })
+			-- a gondola hanging under each spoke end, big enough to sit in
+			part(folder, { Name = "Gondola", Size = Vector3.new(2.2, 1.2, 1.6), CFrame = ctx.at(cx + ex, cy + ey - hang, cz), Color = colours[(i % #colours) + 1], CanCollide = false })
 		end
+		local step = part(folder, { Name = "WheelStep", Size = Vector3.new(2.4, 0.2, 1.4), CFrame = ctx.at(cx, y + 0.1, cz - 2.6), Color = GOLD, CanCollide = false })
+		ridePrompt(step, "Ride", "Big Wheel", "wheel")
 	end,
 	piersign = function(folder, ctx)
 		local P = Buildings.Pier

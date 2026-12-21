@@ -252,6 +252,20 @@ Config.Cooking = {
 	PromptDistance = 8,
 }
 
+-- Catch the Cod: the pier arcade's free skill game. A light runs back and
+-- forth along a row of fish; stop it on the gold one to win a prize. No
+-- chance involved and nothing to pay, just timing.
+Config.Arcade = {
+	Lights = 9,
+	Gold = 5, -- the middle fish
+	StepSeconds = 0.11, -- how long the light stays on each fish
+	PrizeSeconds = 12, -- a win pays this many seconds of earnings
+	PrizeMin = 50,
+	WinCooldown = 45, -- seconds before you can win again
+	TryCooldown = 2, -- seconds between goes
+	Reach = 14, -- studs from a machine
+}
+
 -- While you were away: your staff keep frying at a slower rate.
 Config.Offline = {
 	MinAwaySeconds = 5 * 60, -- shorter breaks don't count
@@ -436,6 +450,12 @@ Config.Sounds = {
 	Squawk = 133269765600623, -- seagull warning
 	Rush = 118937343624398, -- Friday Night Rush starting
 	Music = 120656786781087, -- background music (loops); must be music you own or that Roblox licenses
+	PierMusic = 107626143677546, -- fairground organ waltz, plays while you're out on a pier
+	Sizzle = 115399251013575, -- hot oil, loops at every fryer (3D)
+	Waves = 107112463332151, -- surf, loops, louder near the sea
+	Whoosh = 121277041937711, -- helter skelter
+	ArcadeWin = 118785007436248,
+	ArcadeMiss = 106928794821044,
 }
 
 -- Colours (bright seaside palette), as { red, green, blue } from 0 to 255

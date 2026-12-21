@@ -5,6 +5,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
@@ -47,20 +49,134 @@ function Sounds.play(key: string)
 	end
 end
 
+-- Two music tracks: the seaside tune, and the fairground waltz while you're
+-- out on a pier. They crossfade as you walk on and off.
+local pierMusic: Sound? = nil
+local onPier = false
+local MUSIC_VOLUME = 0.3
+
+local function fadeTo(sound: Sound?, volume: number)
+	if not sound then
+		return
+	end
+	if volume > 0 and not sound.IsPlaying then
+		sound.Volume = 0
+		sound:Play()
+	end
+	local tween = TweenService:Create(sound, TweenInfo.new(1.5), { Volume = volume })
+	tween:Play()
+	if volume == 0 then
+		tween.Completed:Connect(function(state)
+			if state == Enum.PlaybackState.Completed and sound.Volume == 0 then
+				sound:Pause()
+			end
+		end)
+	end
+end
+
 local function updateMusic()
 	if enabled("music") then
 		music = music or make("Music", true)
-		if music and not music.IsPlaying then
-			music:Play()
+		pierMusic = pierMusic or make("PierMusic", true)
+		local pierOn = onPier and pierMusic ~= nil
+		fadeTo(music, if pierOn then 0 else MUSIC_VOLUME)
+		fadeTo(pierMusic, if pierOn then MUSIC_VOLUME else 0)
+	else
+		for _, m in { music, pierMusic } do
+			if m then
+				m:Stop()
+			end
 		end
-	elseif music then
-		music:Stop()
+	end
+end
+
+-- Hot oil sizzling at every fryer (a 3D sound, so you hear the ones nearby).
+local sizzles: { [Instance]: Sound } = {}
+local function addSizzle(fryer: Instance)
+	local id = (Config.Sounds :: any).Sizzle
+	if sizzles[fryer] or not fryer:IsA("BasePart") or type(id) ~= "number" or id == 0 then
+		return
+	end
+	local s = Instance.new("Sound")
+	s.Name = "Sizzle"
+	s.SoundId = "rbxassetid://" .. id
+	s.Looped = true
+	s.Volume = 0.35
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 4
+	s.RollOffMaxDistance = 24
+	s.PlaybackSpeed = 0.9 + math.random() * 0.2
+	s.Parent = fryer
+	sizzles[fryer] = s
+	if enabled("sound") then
+		s.TimePosition = math.random() * 3
+		s:Play()
+	end
+end
+
+local waves: Sound? = nil
+local function updateSounds()
+	local on = enabled("sound")
+	for fryer, s in sizzles do
+		if not fryer:IsDescendantOf(workspace) then
+			sizzles[fryer] = nil
+		elseif on and not s.IsPlaying then
+			s:Play()
+		elseif not on and s.IsPlaying then
+			s:Stop()
+		end
+	end
+	waves = waves or make("Waves", true)
+	if waves then
+		if on and not waves.IsPlaying then
+			waves.Volume = 0
+			waves:Play()
+		elseif not on then
+			waves:Stop()
+		end
+	end
+end
+
+-- Where you are: out on a pier (deck height, past the promenade) and how
+-- close to the sea (the surf gets louder towards the water).
+local function watchPosition()
+	while true do
+		task.wait(0.5)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local p = root.Position
+			local nowOnPier = p.Z > 25 and p.Y > 5.5 and p.Y < 30
+			if nowOnPier ~= onPier then
+				onPier = nowOnPier
+				updateMusic()
+			end
+			local w = waves
+			if w and w.IsPlaying then
+				local near = math.clamp((p.Z + 20) / 80, 0.1, 1)
+				TweenService:Create(w, TweenInfo.new(0.5), { Volume = 0.45 * near }):Play()
+			end
+		end
 	end
 end
 
 function Sounds.start()
 	player:GetAttributeChangedSignal("Setting_music"):Connect(updateMusic)
+	player:GetAttributeChangedSignal("Setting_sound"):Connect(updateSounds)
 	updateMusic()
+	for _, fryer in CollectionService:GetTagged("Fryer") do
+		addSizzle(fryer)
+	end
+	CollectionService:GetInstanceAddedSignal("Fryer"):Connect(addSizzle)
+	CollectionService:GetInstanceRemovedSignal("Fryer"):Connect(function(fryer)
+		local s = sizzles[fryer]
+		if s then
+			s:Destroy()
+			sizzles[fryer] = nil
+		end
+	end)
+	updateSounds()
+	task.spawn(watchPosition)
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local notify = remotes:WaitForChild("Notify") :: RemoteEvent
 	notify.OnClientEvent:Connect(function(kind: unknown)

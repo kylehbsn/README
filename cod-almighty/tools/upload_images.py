@@ -1,4 +1,4 @@
-"""Uploads the game's PNGs to Roblox as Image assets and records their IDs.
+"""Uploads the game's PNGs (as Image assets) and OGGs (as Audio) to Roblox and records their IDs.
 
 Uses Open Cloud (the API key is added by the network as x-api-key).
 Already-uploaded files are skipped, so it is safe to run again.
@@ -26,13 +26,14 @@ def key_for(path):
 
 def upload(path):
     key = key_for(path)
+    audio = path.endswith(".ogg")
     request = {
-        "assetType": "Image",
+        "assetType": "Audio" if audio else "Image",
         "displayName": "Cod Almighty " + key.replace("/", " ").replace("_", " "),
-        "description": "Original art for Cod Almighty.",
+        "description": "Original sound for Cod Almighty." if audio else "Original art for Cod Almighty.",
         "creationContext": {"creator": {"userId": CREATOR}},
     }
-    op = curl(["-X", "POST", API + "/assets", "--form-string", "request=" + json.dumps(request), "--form", "fileContent=@" + path + ";type=image/png"])
+    op = curl(["-X", "POST", API + "/assets", "--form-string", "request=" + json.dumps(request), "--form", "fileContent=@" + path + ";type=" + ("audio/ogg" if audio else "image/png")])
     if "path" not in op:
         raise RuntimeError(f"{key}: {op}")
     for _ in range(30):
