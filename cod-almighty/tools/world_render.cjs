@@ -54,6 +54,8 @@ const VIEWS = {
 	street_wide: { pos: [-30, 10, -48], look: [40, 5, -80], fov: 70 },
 	beach_wide: { pos: [30, 6, 30], look: [-40, -1, 55], fov: 70 },
 	park_end: { pos: [290, 14, -20], look: [380, 2, -40], fov: 70 },
+	shore: { pos: [-150, 6, 30], look: [-200, -2, 64], fov: 70 },
+	country: { pos: [0, 30, -70], look: [40, 0, -230], fov: 60 },
 	behind_plot: { pos: [60, 8, -44], look: [44, 3, -20], fov: 70 },
 	prom_long: { pos: [-20, 6, 6], look: [-120, 3, 10], fov: 65 },
 	my_pier: { pos: [P[3][0] - 45, 40, 30], look: [P[3][0], 2, 85], fov: 60 },

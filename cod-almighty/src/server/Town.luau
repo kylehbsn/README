@@ -486,13 +486,13 @@ local function countryside(parent: Instance, r: Random)
 		barn.CastShadow = true
 		roof(parent, at.X + 22, at.Z + 4, 7.9, 16, 14, 4, Color3.fromRGB(70, 70, 75), "slate")
 		for _ = 1, 4 + i do
-			local sheep = at + Vector3.new(r:NextNumber(-40, 40), 0, r:NextNumber(18, 40))
+			local sheep = at + Vector3.new(r:NextNumber(-40, 40), 0, r:NextNumber(12, 20))
 			solid(parent, { Name = "Sheep", shape = "Ball", Size = Vector3.new(3, 2.2, 2), CFrame = CFrame.new(sheep + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, r:NextNumber(0, 6.28), 0), Color = Color3.fromRGB(245, 245, 240) })
 			solid(parent, { Name = "SheepHead", shape = "Ball", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(sheep + Vector3.new(1.5, 2, 0)), Color = Color3.fromRGB(40, 40, 40) })
 		end
 	end
 	-- the village church
-	local c = Vector3.new(60, 0, -240)
+	local c = Vector3.new(0, 0, -240)
 	local nave = solid(parent, { Name = "Church", Size = Vector3.new(30, 12, 14), CFrame = CFrame.new(c + Vector3.new(0, 6, 0)), Color = Color3.fromRGB(205, 200, 185), Material = Enum.Material.Limestone })
 	Build.texture(nave, "stone", 6, 6, nil, Color3.fromRGB(235, 230, 215))
 	local tower = solid(parent, { Name = "ChurchTower", Size = Vector3.new(8, 22, 8), CFrame = CFrame.new(c + Vector3.new(18, 11, 0)), Color = Color3.fromRGB(205, 200, 185), Material = Enum.Material.Limestone })
