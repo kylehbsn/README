@@ -32,6 +32,10 @@ Only the game's owner sees the purple **TEST** button, the last tile in the menu
 - Step on a **green button** to buy that upgrade. Red means you can't afford it yet.
 - Buy everything in a stage and the next stage's button appears: Van → Kiosk → Shop → Pier.
 - **The Pier**: a walkway out over the sea from your plot, with a platform at the end for a kiosk, candy floss, ice cream, an arcade, a helter skelter, a big wheel and more.
+- **Pier rides**: the big wheel turns (tap **Ride** at its step for a full turn; jump to get off), **Slide down** the helter skelter, and play **Catch the Cod** at the arcade: stop the light on the golden fish for a prize worth 12 seconds of earnings (free, skill only, once every 45 seconds).
+- **Customers**: surfers with boards, pensioners with walking sticks, and school trips (a teacher in hi-vis leading a line of children).
+- **Town**: cars drive along the back street and stop for anyone on the road or a zebra crossing; Belisha beacons blink. Steps down to the beach every few plots.
+- **Sounds**: sizzling fryers, waves that get louder near the sea, and a fairground waltz out on the piers (all made by `tools/make_audio.py`).
 - Finish the Pier and a gold **Open a New Branch** button appears. It asks first, then starts you again with +25% earnings for good.
 - Your progress saves automatically every minute, when you leave and when the server shuts down.
 - **Seagulls** raid every 1 to 2 minutes (not in your first 2 minutes). Tap them, press the big **SHOO!** button, or press X on a controller. Ignore them and they nick a little from your uncollected till, never your bank. Help on other people's plots to share the bonus.
