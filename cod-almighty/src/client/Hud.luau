@@ -61,7 +61,30 @@ function Hud.create(root: Frame): Hud
 		Position = UDim2.fromOffset(74, 50),
 		Size = UDim2.new(1, -84, 0, 26),
 	}, cashCard)
-	Style.list(row, true, 8, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	-- the chips sit in a holder that shrinks to fit when the numbers get long,
+	-- so they never spill out of the card on small screens
+	local holder = Style.make("Frame", {
+		Name = "Chips",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.new(),
+		AutomaticSize = Enum.AutomaticSize.XY,
+	}, row)
+	Style.list(holder, true, 8, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
+	local fit = Style.make("UIScale", { Name = "Fit" }, holder)
+	local function refit()
+		local natural = holder.AbsoluteSize.X / fit.Scale
+		if natural > 0 and row.AbsoluteSize.X > 0 then
+			-- whole 5% steps keep the text crisp (odd scales can clip a pixel)
+			local want = math.min(1, math.floor(row.AbsoluteSize.X / natural * 20) / 20)
+			if math.abs(want - fit.Scale) > 0.005 then
+				fit.Scale = want
+			end
+		end
+	end
+	holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+	row:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
 	local function chip(name: string, icon: string, colour: Color3, order: number): TextLabel
 		local f = Style.make("Frame", {
 			Name = name,
@@ -70,7 +93,7 @@ function Hud.create(root: Frame): Hud
 			Size = UDim2.fromOffset(0, 26),
 			AutomaticSize = Enum.AutomaticSize.X,
 			LayoutOrder = order,
-		}, row)
+		}, holder)
 		Style.corner(f, 13)
 		Style.pad(f, 0, 10, 0, 6)
 		Style.list(f, true, 4, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
@@ -363,7 +386,8 @@ function Hud.create(root: Frame): Hud
 			toasts.Position = UDim2.new(0.5, 0, 0, M + h + 10)
 			-- narrow enough to stay clear of the thumbstick on the left
 			toasts.Size = UDim2.fromOffset(math.clamp(w - 560, 320, 380), 0)
-			maxToasts = 2
+			-- very short screens only have room for one message at a time
+			maxToasts = if info.size.Y < 400 then 1 else 2
 		elseif info.layout == "narrow" then
 			-- portrait phones: money and stage side by side in one slim row,
 			-- the menu in a row under them, then the rush pill
@@ -456,8 +480,10 @@ function Hud.create(root: Frame): Hud
 			end
 		end
 		lastCash = value
-		income.Text = "+" .. Economy.formatRate(Ctx.number("Income")) .. "/s"
-		till.Text = "Till " .. Economy.formatCash(Ctx.number("Till"))
+		-- short forms (£17.3K) so the chips always fit inside the money card
+		local rate = Ctx.number("Income")
+		income.Text = "+" .. (if rate < 10000 then Economy.formatRate(rate) else Economy.formatShort(rate)) .. "/s"
+		till.Text = "Till " .. Economy.formatShort(Ctx.number("Till"))
 
 		local stage = Ctx.attr("Stage")
 		local stageText = if type(stage) == "string" then stage else "Van"

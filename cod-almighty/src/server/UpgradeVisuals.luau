@@ -244,8 +244,18 @@ local function bench(folder: Instance, ctx: Ctx, x: number, z: number, colour: C
 	for _, dz in { -1.9, 1.9 } do
 		part(folder, { Name = "Seat", Size = Vector3.new(5, 0.3, 0.9), CFrame = at(x, 1.5, z + dz), Color = colour })
 	end
+	-- A-frame legs at each end: two slanted boards and a bar under the seats
+	local dark = colour:Lerp(Color3.new(0, 0, 0), 0.15)
 	for _, dx in { -2, 2 } do
-		part(folder, { Name = "Leg", Size = Vector3.new(0.3, 2.6, 4.6), CFrame = at(x + dx, 1.3, z), Color = colour })
+		for _, side in { -1, 1 } do
+			part(folder, {
+				Name = "Leg",
+				Size = Vector3.new(0.3, 2.9, 0.35),
+				CFrame = at(x + dx, 1.25, z + side * 0.85) * CFrame.Angles(-side * math.rad(28), 0, 0), -- tops lean in
+				Color = dark,
+			})
+		end
+		part(folder, { Name = "SeatBar", Size = Vector3.new(0.3, 0.3, 4.6), CFrame = at(x + dx, 1.2, z), Color = dark })
 	end
 end
 
@@ -574,9 +584,27 @@ local builders: { [string]: Builder } = {
 		shine.Parent = crown
 		-- spotlights on the ground pointing up at it
 		for _, dx in { -3.4, 3.4 } do
-			local lamp = part(folder, { Name = "Uplight", Size = Vector3.new(0.8, 0.5, 0.8), CFrame = at(19 + dx, 0.25, -12.5), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
+			-- a flush brass ring set in the grass with a glowing lens
+			local upright = CFrame.Angles(0, 0, math.pi / 2) -- cylinders lie along X
+			part(folder, {
+				Name = "Uplight",
+				shape = "Cylinder",
+				Size = Vector3.new(0.2, 1.1, 1.1),
+				CFrame = at(19 + dx, 0.1, -12.5) * upright,
+				Color = Color3.fromRGB(180, 140, 70),
+				Material = Enum.Material.Metal,
+			})
+			local lamp = part(folder, {
+				Name = "UplightLens",
+				shape = "Cylinder",
+				Size = Vector3.new(0.06, 0.75, 0.75),
+				CFrame = at(19 + dx, 0.22, -12.5) * upright,
+				Color = Color3.fromRGB(255, 240, 200),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+			})
 			local light = Instance.new("SpotLight")
-			light.Face = Enum.NormalId.Top
+			light.Face = Enum.NormalId.Right -- the cylinder's top after turning it upright
 			light.Angle = 50
 			light.Range = 14
 			light.Brightness = 3
@@ -947,22 +975,68 @@ spreadOut = function(folder: Folder, ctx: Ctx, id: string)
 	end
 	local origin = ctx.at(0, 0, 0)
 	local edge = ctx.info.halfWidth + 1.2
+	-- Things made of several touching parts (a bench: top, seats, legs) move
+	-- together, judged by the middle of the whole thing, so none is split.
+	type Item = { inst: Instance, lo: Vector3, hi: Vector3 }
+	local items: { Item } = {}
 	for _, child in folder:GetChildren() do
-		local pos: Vector3
+		local cf: CFrame, size: Vector3
 		if child:IsA("Model") then
-			pos = child:GetPivot().Position
+			cf, size = child:GetBoundingBox()
 		elseif child:IsA("BasePart") then
-			pos = child.Position
+			cf, size = child.CFrame, child.Size
 		else
 			continue
 		end
-		local lp = origin:PointToObjectSpace(pos)
-		if math.abs(lp.X) >= edge and lp.Z < 24 then
-			local shift = origin:VectorToWorldSpace(Vector3.new(math.sign(lp.X) * UpgradeVisuals.SPREAD, 0, 0))
+		-- bounds in the plot's own space (plots only turn about Y)
+		local c = origin:PointToObjectSpace(cf.Position)
+		local half = Vector3.zero
+		for _, axis in { cf.RightVector * size.X, cf.UpVector * size.Y, cf.LookVector * size.Z } do
+			local a = origin:VectorToObjectSpace(axis)
+			half += Vector3.new(math.abs(a.X), math.abs(a.Y), math.abs(a.Z)) / 2
+		end
+		table.insert(items, { inst = child, lo = c - half, hi = c + half })
+	end
+	local group: { number } = {}
+	for i = 1, #items do
+		group[i] = i
+	end
+	local function root(i: number): number
+		while group[i] ~= i do
+			i = group[i]
+		end
+		return i
+	end
+	local touch = 0.05
+	for i = 1, #items do
+		for j = i + 1, #items do
+			local a, b = items[i], items[j]
+			if a.lo.X <= b.hi.X + touch and b.lo.X <= a.hi.X + touch and a.lo.Y <= b.hi.Y + touch and b.lo.Y <= a.hi.Y + touch and a.lo.Z <= b.hi.Z + touch and b.lo.Z <= a.hi.Z + touch then
+				group[root(i)] = root(j)
+			end
+		end
+	end
+	local boxes: { [number]: { lo: Vector3, hi: Vector3 } } = {}
+	for i, it in items do
+		local g = root(i)
+		local box = boxes[g]
+		if box then
+			box.lo = box.lo:Min(it.lo)
+			box.hi = box.hi:Max(it.hi)
+		else
+			boxes[g] = { lo = it.lo, hi = it.hi }
+		end
+	end
+	for i, it in items do
+		local box = boxes[root(i)]
+		local mid = (box.lo + box.hi) / 2
+		if math.abs(mid.X) >= edge and mid.Z < 24 then
+			local shift = origin:VectorToWorldSpace(Vector3.new(math.sign(mid.X) * UpgradeVisuals.SPREAD, 0, 0))
+			local child = it.inst
 			if child:IsA("Model") then
 				child:PivotTo(child:GetPivot() + shift)
-			else
-				(child :: BasePart).CFrame += shift
+			elseif child:IsA("BasePart") then
+				child.CFrame += shift
 			end
 		end
 	end

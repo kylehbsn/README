@@ -420,6 +420,29 @@ function Economy.formatCash(n: number): string
 	return (if n < 0 then "-£" else "£") .. out
 end
 
+-- Short money for small spaces: full up to £9,999, then £12.3K, £4.56M, £1.2B.
+function Economy.formatShort(n: number): string
+	local a = math.abs(n)
+	if a < 10000 then
+		return Economy.formatCash(n)
+	end
+	local sign = if n < 0 then "-£" else "£"
+	for _, unit in { { size = 1e12, tag = "T" }, { size = 1e9, tag = "B" }, { size = 1e6, tag = "M" }, { size = 1e3, tag = "K" } } do
+		if a >= unit.size then
+			local v = a / unit.size
+			-- 3 significant figures, rounded down so it never overstates
+			local digits = if v >= 100 then 0 elseif v >= 10 then 1 else 2
+			local m = 10 ^ digits
+			local text = string.format("%." .. digits .. "f", math.floor(v * m) / m)
+			if digits > 0 then
+				text = text:gsub("0+$", ""):gsub("%.$", "")
+			end
+			return sign .. text .. unit.tag
+		end
+	end
+	return Economy.formatCash(n)
+end
+
 -- Earnings per second keep their pence when small (£1.25), so bonuses show.
 function Economy.formatRate(n: number): string
 	if n >= 100 or n == math.floor(n) then

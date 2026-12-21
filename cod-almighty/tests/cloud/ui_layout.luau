@@ -29,9 +29,10 @@ local Interface = require(Client.Interface)
 local fake = Instance.new("Folder")
 fake.Name = "FakePlayer"
 local ATTRS = {
-	Cash = 128450,
-	Till = 2340,
-	Income = 186.5,
+	-- late-game numbers: the longest text the money card has to fit
+	Cash = 36388400,
+	Till = 35187,
+	Income = 17306,
 	Stage = "Kiosk",
 	StageOwned = 7,
 	StageTotal = 12,
