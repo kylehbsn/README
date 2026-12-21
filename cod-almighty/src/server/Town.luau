@@ -325,7 +325,10 @@ function Town.build(parent: Instance, length: number, crossings: { number })
 	end
 	-- a few street trees on the far pavement
 	for tx = -length / 2 + 30, length / 2 - 30, 60 do
-		tree(folder, Vector3.new(tx + r:NextNumber(-6, 6), 0, -84.5), r)
+		local x = tx + r:NextNumber(-6, 6)
+		if not onCrossing(x, 6) then -- keep the beacons clear
+			tree(folder, Vector3.new(x, 0, -84.5), r)
+		end
 	end
 	return folder
 end

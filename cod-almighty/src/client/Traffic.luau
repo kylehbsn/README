@@ -151,10 +151,10 @@ local function step(dt: number)
 		end
 		car.x += lane.dir * car.speed * dt
 		-- round the ends of the town and back in at the other end
-		if car.x > halfLength + 10 then
-			car.x -= 2 * halfLength + 20
-		elseif car.x < -halfLength - 10 then
-			car.x += 2 * halfLength + 20
+		if car.x > halfLength - 5 then
+			car.x -= 2 * halfLength - 10
+		elseif car.x < -halfLength + 5 then
+			car.x += 2 * halfLength - 10
 		end
 		local base = CFrame.new(car.x, 0, lane.z) * (if lane.dir == 1 then CFrame.identity else CFrame.Angles(0, math.pi, 0))
 		for _, pc in car.pieces do
