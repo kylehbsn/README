@@ -639,6 +639,24 @@ def wet_sand():
     save(rgb_img(img), "wet_sand")
 
 
-for fn in [roof_tiles, slate, render, asphalt, grass, stone, sash_window, front_door, hedge, wet_sand]:
+def railing():
+    """One bay of a Victorian seaside railing: bars with a band of iron
+    circles, on a see-through background (tint it)."""
+    W, H = 256, 256
+    pil = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(pil)
+    c = (255, 255, 255, 255)
+    for x in range(16, W, 32):
+        d.rectangle([x - 4, 0, x + 4, H], fill=c)  # bars
+    d.rectangle([0, 60, W, 70], fill=c)  # rails across
+    d.rectangle([0, 186, W, 196], fill=c)
+    for x in range(0, W + 1, 32):
+        d.ellipse([x - 16, 98, x + 16, 158], outline=c, width=6)  # circles between the rails
+    for x in range(16, W, 32):
+        d.polygon([(x - 8, 0), (x + 8, 0), (x, 14)], fill=c)  # little spear tips at the top
+    save(pil, "railing")
+
+
+for fn in [roof_tiles, slate, render, asphalt, grass, stone, sash_window, front_door, hedge, wet_sand, railing]:
     fn()
 print("textures written to", OUT)

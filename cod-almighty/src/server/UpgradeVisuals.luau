@@ -311,6 +311,18 @@ end
 
 local spreadOut: (folder: Folder, ctx: Ctx, id: string) -> ()
 
+-- Pier decoration that never changes how the pier walks or clicks.
+local function trimPart(folder: Instance, props: Build.PartProps): BasePart
+	props.CanCollide = false
+	props.CanQuery = false
+	props.CanTouch = false
+	return Build.part(folder, props)
+end
+local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- cylinders lie along X; this stands them up
+local IRON_TEAL = Color3.fromRGB(40, 150, 140)
+local IRON_DARK = Color3.fromRGB(30, 100, 95)
+local GILT = Color3.fromRGB(215, 175, 80)
+
 local builders: { [string]: Builder } = {
 	-- Van ------------------------------------------------------------------
 	fryer1 = function(folder, ctx)
@@ -707,30 +719,48 @@ local builders: { [string]: Builder } = {
 	-- is kept clear so you can walk straight to the big wheel.
 	pier = function() end, -- the pier itself (see Buildings)
 	pierlamps = function(folder, ctx)
+		-- Victorian double lamps on the railing line, about 3 m tall:
+		-- a fluted iron column on a foot, gilt collars, a crossarm along the
+		-- rail and a lantern at each end (warm glass that glows at night)
 		local P = Buildings.Pier
 		local function lamp(x: number, z: number)
-			part(folder, { Name = "PierLampPost", Size = Vector3.new(0.3, 6, 0.3), CFrame = ctx.at(x, P.y + 3, z), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
-			local globe = part(folder, {
-				Name = "PierLampGlobe",
-				shape = "Ball",
-				Size = Vector3.new(1, 1, 1),
-				CFrame = ctx.at(x, P.y + 6.3, z),
-				Color = Color3.fromRGB(255, 240, 200),
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-			})
-			CollectionService:AddTag(globe, "NightGlow")
-			local light = Instance.new("PointLight")
-			light.Range = 12
-			light.Brightness = 0.8
-			light.Color = Color3.fromRGB(255, 220, 160)
-			light.Parent = globe
+			local base = ctx.at(x, P.y, z)
+			trimPart(folder, { Name = "PierLampFoot", Size = Vector3.new(0.8, 0.6, 0.8), CFrame = base * CFrame.new(0, 0.3, 0), Color = IRON_DARK, Material = Enum.Material.Metal })
+			part(folder, { Name = "PierLampPost", shape = "Cylinder", Size = Vector3.new(8, 0.4, 0.4), CFrame = base * CFrame.new(0, 4, 0) * UPRIGHT, Color = IRON_TEAL, Material = Enum.Material.Metal })
+			for _, y in { 0.8, 4.2, 7.6 } do
+				trimPart(folder, { Name = "PierLampCollar", shape = "Cylinder", Size = Vector3.new(0.25, 0.6, 0.6), CFrame = base * CFrame.new(0, y, 0) * UPRIGHT, Color = GILT, Material = Enum.Material.Metal })
+			end
+			trimPart(folder, { Name = "PierLampArm", Size = Vector3.new(0.18, 0.18, 2.2), CFrame = base * CFrame.new(0, 7.9, 0), Color = IRON_TEAL, Material = Enum.Material.Metal })
+			trimPart(folder, { Name = "PierLampFinial", shape = "Ball", Size = Vector3.new(0.45, 0.45, 0.45), CFrame = base * CFrame.new(0, 8.25, 0), Color = GILT, Material = Enum.Material.Metal })
+			for k, dz in { -1.1, 1.1 } do
+				local lantern = base * CFrame.new(0, 7.2, dz)
+				trimPart(folder, { Name = "PierLampHanger", Size = Vector3.new(0.1, 0.5, 0.1), CFrame = base * CFrame.new(0, 7.65, dz), Color = IRON_TEAL, Material = Enum.Material.Metal })
+				trimPart(folder, { Name = "PierLampCap", Size = Vector3.new(0.75, 0.15, 0.75), CFrame = lantern * CFrame.new(0, 0.45, 0), Color = IRON_TEAL, Material = Enum.Material.Metal })
+				local glass = trimPart(folder, {
+					Name = "PierLampGlobe",
+					Size = Vector3.new(0.55, 0.75, 0.55),
+					CFrame = lantern,
+					Color = Color3.fromRGB(255, 240, 200),
+					Material = Enum.Material.Neon,
+				})
+				CollectionService:AddTag(glass, "NightGlow")
+				trimPart(folder, { Name = "PierLampBase", Size = Vector3.new(0.6, 0.12, 0.6), CFrame = lantern * CFrame.new(0, -0.43, 0), Color = IRON_TEAL, Material = Enum.Material.Metal })
+				if k == 1 then
+					local light = Instance.new("PointLight")
+					light.Range = 14
+					light.Brightness = 0.8
+					light.Color = Color3.fromRGB(255, 220, 160)
+					light.Parent = glass
+				end
+			end
 		end
 		for z = 44, 88, 14 do
 			lamp(P.x0 + 0.15, z)
-			lamp(P.x1 - 0.15, z + 7)
+			if z + 7 < P.platZ0 - 2 then -- the last one would stand in the pier sign
+				lamp(P.x1 - 0.15, z + 7)
+			end
 		end
-		for _, c in { { P.platX0 + 0.15, P.platZ0 + 0.15 }, { P.platX1 - 0.15, P.platZ0 + 0.15 }, { P.platX0 + 0.15, P.platZ1 - 0.15 }, { P.platX1 - 0.15, P.platZ1 - 0.15 } } do
+		for _, c in { { P.platX0 + 0.15, P.platZ0 + 1.4 }, { P.platX1 - 0.15, P.platZ0 + 1.4 }, { P.platX0 + 0.15, P.platZ1 - 1.4 }, { P.platX1 - 0.15, P.platZ1 - 1.4 } } do
 			lamp(c[1], c[2])
 		end
 	end,
@@ -752,6 +782,16 @@ local builders: { [string]: Builder } = {
 		wallPart("KioskFront", x0 + 0.2, (4.8 + h) / 2, (z0 + z1) / 2, 0.4, h - 4.8, z1 - z0)
 		part(folder, { Name = "KioskCounter", Size = Vector3.new(1.2, 0.3, z1 - z0), CFrame = ctx.at(x0 - 0.2, y + 2.9, (z0 + z1) / 2), Color = Color3.fromRGB(40, 150, 140) })
 		part(folder, { Name = "KioskRoof", Size = Vector3.new(x1 - x0 + 1, 0.5, z1 - z0 + 1), CFrame = ctx.at((x0 + x1) / 2, y + h + 0.25, (z0 + z1) / 2), Color = Color3.fromRGB(40, 150, 140) })
+		-- trim: teal corner boards, a white fascia round the roof, a menu board
+		for _, cx in { x0, x1 } do
+			for _, cz in { z0, z1 } do
+				trimPart(folder, { Name = "KioskCorner", Size = Vector3.new(0.3, h, 0.3), CFrame = ctx.at(cx, y + h / 2, cz), Color = IRON_TEAL })
+			end
+		end
+		trimPart(folder, { Name = "KioskFascia", Size = Vector3.new(x1 - x0 + 1.1, 0.35, z1 - z0 + 1.1), CFrame = ctx.at((x0 + x1) / 2, y + h + 0.05, (z0 + z1) / 2), Color = WHITE })
+		trimPart(folder, { Name = "KioskHatchFrame", Size = Vector3.new(0.5, 0.2, z1 - z0), CFrame = ctx.at(x0 + 0.2, y + 4.85, (z0 + z1) / 2), Color = IRON_TEAL })
+		local menuBoard = trimPart(folder, { Name = "KioskMenu", Size = Vector3.new(0.1, 1.6, 1.3), CFrame = ctx.at(x0 - 0.05, y + 1.4, z0 + 1.2), Color = Color3.fromRGB(40, 40, 40) })
+		Build.decal(menuBoard, "chalkboard", Enum.NormalId.Left)
 		-- striped awning over the hatch
 		for i = 0, 5 do
 			part(folder, {
@@ -772,44 +812,95 @@ local builders: { [string]: Builder } = {
 		person(folder, ctx, 11.4, 98, Color3.fromRGB(70, 160, 200), "Seaside Sam", 1, nil, Buildings.Pier.y)
 	end,
 	candyfloss = function(folder, ctx)
+		-- a seaside candy floss cart, counter at about 1 m, on proper wheels
 		local y = Buildings.Pier.y
 		local pink = Color3.fromRGB(255, 150, 200)
-		part(folder, { Name = "CartBody", Size = Vector3.new(3.4, 2.4, 2), CFrame = ctx.at(-7.5, y + 1.6, 96.5), Color = pink })
+		local cx, cz = -7.5, 96.5
+		part(folder, { Name = "CartBody", Size = Vector3.new(3.4, 2.2, 2), CFrame = ctx.at(cx, y + 1.8, cz), Color = pink })
+		trimPart(folder, { Name = "CartTrim", Size = Vector3.new(3.5, 0.15, 2.1), CFrame = ctx.at(cx, y + 0.75, cz), Color = WHITE })
+		trimPart(folder, { Name = "CartTop", Size = Vector3.new(3.6, 0.15, 2.2), CFrame = ctx.at(cx, y + 2.95, cz), Color = WHITE })
+		trimPart(folder, { Name = "CartPanel", Size = Vector3.new(2.6, 1.2, 0.05), CFrame = ctx.at(cx, y + 1.85, cz - 1.03), Color = Color3.fromRGB(255, 225, 240) })
+		trimPart(folder, { Name = "FlossDrum", shape = "Cylinder", Size = Vector3.new(0.6, 1.3, 1.3), CFrame = ctx.at(cx + 0.6, y + 3.3, cz) * UPRIGHT, Color = Color3.fromRGB(230, 230, 235), Material = Enum.Material.Metal })
 		for _, dx in { -1.2, 1.2 } do
-			part(folder, { Name = "CartWheel", shape = "Cylinder", Size = Vector3.new(0.3, 1.2, 1.2), CFrame = ctx.at(-7.5 + dx, y + 0.6, 97.6), Color = Color3.fromRGB(40, 40, 45) })
+			-- wheels turn the right way now (axle across the cart, along Z)
+			trimPart(folder, { Name = "CartWheel", shape = "Cylinder", Size = Vector3.new(0.25, 1.4, 1.4), CFrame = ctx.at(cx + dx, y + 0.7, cz + 1.05) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(40, 40, 45) })
+			trimPart(folder, { Name = "CartHub", shape = "Cylinder", Size = Vector3.new(0.3, 0.4, 0.4), CFrame = ctx.at(cx + dx, y + 0.7, cz + 1.1) * CFrame.Angles(0, math.pi / 2, 0), Color = GILT, Material = Enum.Material.Metal })
 		end
-		part(folder, { Name = "CartPole", Size = Vector3.new(0.2, 3, 0.2), CFrame = ctx.at(-7.5, y + 4.3, 96.5), Color = WHITE })
-		part(folder, { Name = "CartCanopy", shape = "Cylinder", Size = Vector3.new(0.3, 4, 4), CFrame = ctx.at(-7.5, y + 5.8, 96.5) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 220, 240), CanCollide = false })
+		trimPart(folder, { Name = "CartHandle", Size = Vector3.new(0.15, 0.15, 1.6), CFrame = ctx.at(cx - 2, y + 2.4, cz), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
+		part(folder, { Name = "CartPole", Size = Vector3.new(0.2, 3, 0.2), CFrame = ctx.at(cx - 1.4, y + 4.4, cz), Color = WHITE })
+		trimPart(folder, { Name = "CartCanopyRib", Size = Vector3.new(0.12, 0.12, 3.6), CFrame = ctx.at(cx - 0.2, y + 5.75, cz), Color = WHITE })
+		trimPart(folder, { Name = "CartCanopyRib", Size = Vector3.new(1.3, 0.12, 0.12), CFrame = ctx.at(cx - 0.8, y + 5.75, cz), Color = WHITE })
+		-- a striped canopy
+		for i = 0, 5 do
+			trimPart(folder, {
+				Name = "CartCanopy",
+				Size = Vector3.new(4, 0.15, 0.6),
+				CFrame = ctx.at(cx - 0.2, y + 5.95 - math.abs(i - 2.5) * 0.12, cz - 1.5 + i * 0.6),
+				Color = if i % 2 == 0 then Color3.fromRGB(255, 150, 200) else WHITE,
+				Material = Enum.Material.Fabric,
+			})
+		end
 		for i = 0, 2 do
-			local x = -8.6 + i * 1.1
-			part(folder, { Name = "FlossStick", Size = Vector3.new(0.1, 1, 0.1), CFrame = ctx.at(x, y + 3.3, 95.9), Color = WHITE, CanCollide = false })
-			part(folder, { Name = "Floss", shape = "Ball", Size = Vector3.new(1, 1.1, 1), CFrame = ctx.at(x, y + 4.1, 95.9), Color = if i == 1 then Color3.fromRGB(150, 200, 255) else pink, Material = Enum.Material.Fabric, CanCollide = false })
+			local x = cx - 1.1 + i * 1.1
+			trimPart(folder, { Name = "FlossStick", Size = Vector3.new(0.1, 1, 0.1), CFrame = ctx.at(x, y + 3.5, cz - 0.6), Color = WHITE })
+			trimPart(folder, { Name = "Floss", shape = "Ball", Size = Vector3.new(1, 1.1, 1), CFrame = ctx.at(x, y + 4.3, cz - 0.6), Color = if i == 1 then Color3.fromRGB(150, 200, 255) else pink, Material = Enum.Material.Fabric })
 		end
 	end,
 	pierbenches = function(folder, ctx)
+		-- classic seaside benches (1.8 m long, seat at about 45 cm) with
+		-- cast-iron ends, wooden slats and arms, and a litter bin between them
 		local y = Buildings.Pier.y
 		local wood = Color3.fromRGB(160, 110, 65)
-		for _, z in { 101.5, 105.5 } do
-			-- facing the middle of the platform (+X)
-			part(folder, { Name = "BenchSeat", Size = Vector3.new(1.4, 0.3, 3.4), CFrame = ctx.at(-10.6, y + 1.3, z), Color = wood, Material = Enum.Material.WoodPlanks })
-			part(folder, { Name = "BenchBack", Size = Vector3.new(0.3, 1.4, 3.4), CFrame = ctx.at(-11.3, y + 2.2, z), Color = wood, Material = Enum.Material.WoodPlanks })
-			for _, dz in { -1.4, 1.4 } do
-				part(folder, { Name = "BenchLeg", Size = Vector3.new(1.2, 1.2, 0.3), CFrame = ctx.at(-10.7, y + 0.6, z + dz), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
+		local function seasideBench(z: number)
+			local o = ctx.at(-10.6, y, z) -- faces the middle of the platform (+X)
+			local len = 5
+			for k = 0, 2 do
+				part(folder, { Name = "BenchSeat", Size = Vector3.new(0.42, 0.18, len), CFrame = o * CFrame.new(-0.5 + k * 0.5, 1.35, 0), Color = wood:Lerp(Color3.fromRGB(120, 85, 55), k * 0.15), Material = Enum.Material.WoodPlanks })
+			end
+			for k = 0, 1 do
+				trimPart(folder, {
+					Name = "BenchBack",
+					Size = Vector3.new(0.15, 0.45, len),
+					CFrame = o * CFrame.new(-0.82 - k * 0.1, 1.95 + k * 0.6, 0) * CFrame.Angles(0, 0, math.rad(-12)),
+					Color = wood,
+					Material = Enum.Material.WoodPlanks,
+				})
+			end
+			for _, dz in { -len / 2 + 0.2, len / 2 - 0.2 } do
+				local e = o * CFrame.new(0, 0, dz)
+				trimPart(folder, { Name = "BenchFrontLeg", Size = Vector3.new(0.2, 1.3, 0.25), CFrame = e * CFrame.new(0.45, 0.65, 0), Color = IRON_DARK, Material = Enum.Material.Metal })
+				trimPart(folder, { Name = "BenchBackLeg", Size = Vector3.new(0.2, 2.9, 0.25), CFrame = e * CFrame.new(-0.75, 1.45, 0) * CFrame.Angles(0, 0, math.rad(-8)), Color = IRON_DARK, Material = Enum.Material.Metal })
+				trimPart(folder, { Name = "BenchRail", Size = Vector3.new(1.4, 0.18, 0.25), CFrame = e * CFrame.new(-0.15, 1.2, 0), Color = IRON_DARK, Material = Enum.Material.Metal })
+				trimPart(folder, { Name = "BenchArm", Size = Vector3.new(1.3, 0.15, 0.3), CFrame = e * CFrame.new(-0.1, 2.15, 0), Color = wood, Material = Enum.Material.Wood })
+				trimPart(folder, { Name = "BenchArmPost", Size = Vector3.new(0.15, 0.8, 0.2), CFrame = e * CFrame.new(0.45, 1.75, 0), Color = IRON_DARK, Material = Enum.Material.Metal })
 			end
 		end
+		seasideBench(100.2)
+		seasideBench(106.8)
+		-- litter bin: about 90 cm tall, on a little plinth, gilt band
+		local b = ctx.at(-11, y, 103.5)
+		trimPart(folder, { Name = "BinPlinth", Size = Vector3.new(1.4, 0.2, 1.4), CFrame = b * CFrame.new(0, 0.1, 0), Color = Color3.fromRGB(190, 185, 175), Material = Enum.Material.Concrete })
+		part(folder, { Name = "PierBin", shape = "Cylinder", Size = Vector3.new(2.2, 1.2, 1.2), CFrame = b * CFrame.new(0, 1.3, 0) * UPRIGHT, Color = IRON_DARK, Material = Enum.Material.Metal })
+		trimPart(folder, { Name = "PierBinBand", shape = "Cylinder", Size = Vector3.new(0.2, 1.26, 1.26), CFrame = b * CFrame.new(0, 1.9, 0) * UPRIGHT, Color = GILT, Material = Enum.Material.Metal })
+		trimPart(folder, { Name = "PierBinLid", shape = "Cylinder", Size = Vector3.new(0.25, 1.35, 1.35), CFrame = b * CFrame.new(0, 2.5, 0) * UPRIGHT, Color = IRON_DARK, Material = Enum.Material.Metal })
+		trimPart(folder, { Name = "PierBinKnob", shape = "Ball", Size = Vector3.new(0.3, 0.3, 0.3), CFrame = b * CFrame.new(0, 2.7, 0), Color = GILT, Material = Enum.Material.Metal })
 	end,
 	telescopes = function(folder, ctx)
+		-- coin-operated binoculars on pedestals, eyepieces at about 1.4 m,
+		-- looking out to sea
 		local y = Buildings.Pier.y
 		for _, x in { 10, 13.2 } do
-			part(folder, { Name = "ScopeStand", Size = Vector3.new(0.4, 3, 0.4), CFrame = ctx.at(x, y + 1.5, 122.6), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
-			part(folder, {
-				Name = "Scope",
-				shape = "Cylinder",
-				Size = Vector3.new(2, 0.7, 0.7),
-				CFrame = ctx.at(x, y + 3.2, 122.8) * CFrame.Angles(0, math.rad(-90), math.rad(12)),
-				Color = Color3.fromRGB(200, 170, 60),
-				Material = Enum.Material.Metal,
-			})
+			local o = ctx.at(x, y, 122.4)
+			trimPart(folder, { Name = "ScopeFoot", Size = Vector3.new(1, 0.2, 1), CFrame = o * CFrame.new(0, 0.1, 0), Color = IRON_DARK, Material = Enum.Material.Metal })
+			part(folder, { Name = "ScopeStand", shape = "Cylinder", Size = Vector3.new(3.2, 0.4, 0.4), CFrame = o * CFrame.new(0, 1.7, 0) * UPRIGHT, Color = IRON_TEAL, Material = Enum.Material.Metal })
+			trimPart(folder, { Name = "ScopeCollar", shape = "Cylinder", Size = Vector3.new(0.3, 0.6, 0.6), CFrame = o * CFrame.new(0, 3.2, 0) * UPRIGHT, Color = GILT, Material = Enum.Material.Metal })
+			local head = o * CFrame.new(0, 3.85, 0) * CFrame.Angles(math.rad(6), 0, 0)
+			trimPart(folder, { Name = "ScopeHead", Size = Vector3.new(1.3, 0.7, 0.9), CFrame = head, Color = Color3.fromRGB(200, 170, 60), Material = Enum.Material.Metal })
+			trimPart(folder, { Name = "ScopeCoinBox", Size = Vector3.new(0.5, 0.35, 0.2), CFrame = head * CFrame.new(0, -0.15, -0.55), Color = Color3.fromRGB(60, 60, 65), Material = Enum.Material.Metal })
+			for _, dx in { -0.35, 0.35 } do
+				trimPart(folder, { Name = "Scope", shape = "Cylinder", Size = Vector3.new(0.7, 0.42, 0.42), CFrame = head * CFrame.new(dx, 0.05, 0.75) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(200, 170, 60), Material = Enum.Material.Metal })
+				trimPart(folder, { Name = "ScopeEyepiece", shape = "Cylinder", Size = Vector3.new(0.25, 0.3, 0.3), CFrame = head * CFrame.new(dx, 0.1, -0.55) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(30, 30, 35) })
+			end
 		end
 	end,
 	icecream = function(folder, ctx)
@@ -818,6 +909,18 @@ local builders: { [string]: Builder } = {
 		part(folder, { Name = "IceCounter", Size = Vector3.new(2.4, 3, 5), CFrame = ctx.at(11, y + 1.5, 104.5), Color = mint })
 		part(folder, { Name = "IceTop", Size = Vector3.new(2.6, 0.3, 5.2), CFrame = ctx.at(11, y + 3.15, 104.5), Color = WHITE })
 		part(folder, { Name = "IceBack", Size = Vector3.new(0.4, 5, 5), CFrame = ctx.at(13.8, y + 2.5, 104.5), Color = mint })
+		-- a glass display front and a striped canopy
+		trimPart(folder, { Name = "IceGlass", Size = Vector3.new(0.6, 0.8, 4.8), CFrame = ctx.at(10.1, y + 3.6, 104.5) * CFrame.Angles(0, 0, math.rad(20)), Color = Color3.fromRGB(200, 230, 240), Material = Enum.Material.Glass, Transparency = 0.4 })
+		trimPart(folder, { Name = "IceTrim", Size = Vector3.new(2.5, 0.15, 5.1), CFrame = ctx.at(11, y + 0.3, 104.5), Color = WHITE })
+		for i = 0, 5 do
+			trimPart(folder, {
+				Name = "IceCanopy",
+				Size = Vector3.new(3.6, 0.12, 0.85),
+				CFrame = ctx.at(11.9, y + 5.2, 102.4 + i * 0.85) * CFrame.Angles(0, 0, math.rad(12)),
+				Color = if i % 2 == 0 then Color3.fromRGB(255, 160, 190) else WHITE,
+				Material = Enum.Material.Fabric,
+			})
+		end
 		-- a giant cone on top
 		part(folder, { Name = "GiantCone", shape = "Wedge", Size = Vector3.new(1.6, 2.6, 1.6), CFrame = ctx.at(13.8, y + 6.3, 104.5) * CFrame.Angles(math.pi, 0, 0), Color = Color3.fromRGB(220, 170, 100), CanCollide = false })
 		part(folder, { Name = "GiantScoop", shape = "Ball", Size = Vector3.new(2, 2, 2), CFrame = ctx.at(13.8, y + 7.9, 104.5), Color = Color3.fromRGB(255, 190, 210), CanCollide = false })
@@ -826,13 +929,32 @@ local builders: { [string]: Builder } = {
 		end
 	end,
 	fishing = function(folder, ctx)
+		-- anglers' kit: rods propped on the rail with the line down to the
+		-- sea, a bucket (with today's catch) and a tackle box on the deck
 		local P = Buildings.Pier
-		for _, z in { 62, 78 } do
-			-- rods leaning out over the rail, with a bucket
-			part(folder, { Name = "Rod", Size = Vector3.new(0.12, 0.12, 6), CFrame = ctx.at(P.x1 + 1.2, P.y + 3.4, z) * CFrame.Angles(0, math.rad(90), math.rad(-25)) * CFrame.Angles(math.rad(30), 0, 0), Color = Color3.fromRGB(60, 60, 70), CanCollide = false })
-			part(folder, { Name = "Bucket", shape = "Cylinder", Size = Vector3.new(0.9, 0.9, 0.9), CFrame = ctx.at(P.x1 - 0.8, P.y + 0.45, z + 1) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(240, 200, 40), CanCollide = false })
+		local function world(x: number, yy: number, z: number): Vector3
+			return ctx.at(x, yy, z).Position
 		end
-		fish(folder, ctx.at(P.x1 - 0.8, P.y + 1.1, 63) * CFrame.Angles(0, 0, math.rad(70)), 0.25, Color3.fromRGB(180, 190, 200))
+		for _, z in { 62, 76 } do -- clear of the lamps on that side
+			local butt = world(P.x1 - 2.4, P.y + 0.08, z)
+			local rest = world(P.x1 - 0.15, P.y + 3.1, z) -- where it leans on the handrail
+			local dir = (rest - butt).Unit
+			local tip = butt + dir * 6.5
+			trimPart(folder, { Name = "Rod", Size = Vector3.new(0.1, 0.1, 6.5), CFrame = CFrame.lookAt((butt + tip) / 2, tip), Color = Color3.fromRGB(60, 60, 70) })
+			trimPart(folder, { Name = "RodReel", shape = "Cylinder", Size = Vector3.new(0.2, 0.35, 0.35), CFrame = CFrame.lookAt(butt + dir * 0.8, tip) * CFrame.new(0, -0.18, 0) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(190, 190, 200), Material = Enum.Material.Metal })
+			local water = Vector3.new(tip.X, -2.4, tip.Z)
+			trimPart(folder, { Name = "FishingLine", Size = Vector3.new(0.03, 0.03, (tip - water).Magnitude), CFrame = CFrame.lookAt((tip + water) / 2, water), Color = Color3.fromRGB(235, 235, 235), CastShadow = false })
+			trimPart(folder, { Name = "Float", shape = "Ball", Size = Vector3.new(0.3, 0.3, 0.3), CFrame = CFrame.new(water + Vector3.new(0, 0.1, 0)), Color = Color3.fromRGB(240, 80, 60) })
+			-- bucket: a tapered pail with a handle
+			local b = ctx.at(P.x1 - 0.9, P.y, z + 1.2)
+			trimPart(folder, { Name = "Bucket", shape = "Cylinder", Size = Vector3.new(0.85, 0.8, 0.8), CFrame = b * CFrame.new(0, 0.43, 0) * UPRIGHT, Color = Color3.fromRGB(240, 200, 40) })
+			trimPart(folder, { Name = "BucketWater", shape = "Cylinder", Size = Vector3.new(0.05, 0.7, 0.7), CFrame = b * CFrame.new(0, 0.75, 0) * UPRIGHT, Color = Color3.fromRGB(70, 130, 160), Material = Enum.Material.Glass, Transparency = 0.2 })
+			trimPart(folder, { Name = "BucketHandle", Size = Vector3.new(0.05, 0.05, 0.85), CFrame = b * CFrame.new(0, 1.05, 0) * CFrame.Angles(math.rad(20), 0, 0), Color = Color3.fromRGB(150, 150, 155), Material = Enum.Material.Metal })
+			-- tackle box
+			trimPart(folder, { Name = "TackleBox", Size = Vector3.new(0.9, 0.5, 0.55), CFrame = ctx.at(P.x1 - 1.1, P.y + 0.25, z - 1.4), Color = Color3.fromRGB(40, 110, 70) })
+			trimPart(folder, { Name = "TackleHandle", Size = Vector3.new(0.5, 0.08, 0.08), CFrame = ctx.at(P.x1 - 1.1, P.y + 0.56, z - 1.4), Color = Color3.fromRGB(30, 30, 30) })
+		end
+		fish(folder, ctx.at(P.x1 - 0.9, P.y + 0.95, 63.2) * CFrame.Angles(0, 0, math.rad(70)), 0.25, Color3.fromRGB(180, 190, 200))
 	end,
 	arcade = function(folder, ctx)
 		local y = Buildings.Pier.y
@@ -930,19 +1052,63 @@ local builders: { [string]: Builder } = {
 		ridePrompt(step, "Ride", "Big Wheel", "wheel")
 	end,
 	piersign = function(folder, ctx)
+		-- A proper pier gantry where the walkway meets the platform: two
+		-- iron columns standing on the deck, the name board fixed between
+		-- them inside a gilt frame, a crown on top, and bulbs that light up
 		local P = Buildings.Pier
 		local y = P.y
-		local x0, x1, z = P.x0 - 0.8, P.x1 + 0.8, P.platZ0 + 0.6
+		local navy = Color3.fromRGB(28, 40, 82)
+		local cream = Color3.fromRGB(245, 240, 225)
+		local z = P.platZ0 + 0.6
+		local x0, x1 = P.x0 - 0.8, P.x1 + 0.8 -- column centres, on the platform
+		local cw = 0.6
+		local inner0, inner1 = x0 + cw / 2, x1 - cw / 2
+		local bw = inner1 - inner0
+		local top = y + 11
 		for _, x in { x0, x1 } do
-			part(folder, { Name = "SignPost", Size = Vector3.new(0.5, 10, 0.5), CFrame = ctx.at(x, y + 5, z), Color = WHITE, Material = Enum.Material.Metal })
+			trimPart(folder, { Name = "SignPlinth", Size = Vector3.new(1.1, 0.6, 1.1), CFrame = ctx.at(x, y + 0.3, z), Color = IRON_DARK, Material = Enum.Material.Metal })
+			part(folder, { Name = "SignPost", Size = Vector3.new(cw, top - y, cw), CFrame = ctx.at(x, (y + top) / 2, z), Color = cream, Material = Enum.Material.Metal })
+			for _, cy in { y + 1, y + 7.3, top - 0.15 } do
+				trimPart(folder, { Name = "SignCollar", Size = Vector3.new(cw + 0.2, 0.25, cw + 0.2), CFrame = ctx.at(x, cy, z), Color = GILT, Material = Enum.Material.Metal })
+			end
+			trimPart(folder, { Name = "SignFinial", shape = "Ball", Size = Vector3.new(0.7, 0.7, 0.7), CFrame = ctx.at(x, top + 0.35, z), Color = GILT, Material = Enum.Material.Metal })
 		end
-		local board = part(folder, { Name = "PierSign", Size = Vector3.new(x1 - x0 + 2.4, 2.4, 0.3), CFrame = ctx.at((x0 + x1) / 2, y + 9.4, z), Color = Color3.fromRGB(30, 40, 80) })
-		Build.label(board, Enum.NormalId.Front, "COD ALMIGHTY PIER", GOLD)
-		Build.label(board, Enum.NormalId.Back, "COD ALMIGHTY PIER", GOLD)
-		local w = x1 - x0 + 2.4
-		for i = 0, 9 do
-			local bulb = part(folder, { Name = "SignBulb", shape = "Ball", Size = Vector3.new(0.35, 0.35, 0.35), CFrame = ctx.at(x0 - 1.2 + w * (i + 0.5) / 10, y + 10.8, z), Color = if i % 2 == 0 then GOLD else Color3.fromRGB(255, 120, 160), Material = Enum.Material.Neon, CanCollide = false })
-			CollectionService:AddTag(bulb, "NightGlow")
+		-- the board fills the gap between the columns exactly (no overlap)
+		local by = y + 9
+		local board = part(folder, { Name = "PierSign", Size = Vector3.new(bw, 2.8, 0.35), CFrame = ctx.at((inner0 + inner1) / 2, by, z), Color = navy })
+		for _, dy in { -1.5, 1.5 } do
+			trimPart(folder, { Name = "SignFrame", Size = Vector3.new(bw, 0.2, 0.5), CFrame = ctx.at((inner0 + inner1) / 2, by + dy, z), Color = GILT, Material = Enum.Material.Metal })
+		end
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			local t = Build.label(board, face, "COD ALMIGHTY\nPIER", GOLD)
+			t.LineHeight = 0.9
+			local pad = Instance.new("UIPadding")
+			pad.PaddingTop = UDim.new(0.08, 0)
+			pad.PaddingBottom = UDim.new(0.08, 0)
+			pad.PaddingLeft = UDim.new(0.05, 0)
+			pad.PaddingRight = UDim.new(0.05, 0)
+			pad.Parent = t
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = Color3.fromRGB(60, 40, 10)
+			stroke.Thickness = 2
+			stroke.Parent = t
+		end
+		-- a crown above the board, sitting on its frame
+		trimPart(folder, { Name = "SignCrown", shape = "Cylinder", Size = Vector3.new(0.3, 2.4, 2.4), CFrame = ctx.at((x0 + x1) / 2, by + 1.6, z) * CFrame.Angles(0, math.pi / 2, 0), Color = navy })
+		trimPart(folder, { Name = "SignCrownStar", shape = "Ball", Size = Vector3.new(0.5, 0.5, 0.5), CFrame = ctx.at((x0 + x1) / 2, by + 2.95, z), Color = GILT, Material = Enum.Material.Neon })
+		-- bulbs along the bottom of the frame on both faces
+		for _, face in { -1, 1 } do
+			for i = 0, 7 do
+				local bulb = trimPart(folder, {
+					Name = "SignBulb",
+					shape = "Ball",
+					Size = Vector3.new(0.3, 0.3, 0.3),
+					CFrame = ctx.at(inner0 + bw * (i + 0.5) / 8, by - 1.5, z + face * 0.3),
+					Color = if i % 2 == 0 then GOLD else Color3.fromRGB(255, 120, 160),
+					Material = Enum.Material.Neon,
+				})
+				CollectionService:AddTag(bulb, "NightGlow")
+			end
 		end
 	end,
 }

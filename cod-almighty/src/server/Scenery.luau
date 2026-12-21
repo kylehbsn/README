@@ -269,12 +269,16 @@ local function pier(parent: Instance, x: number)
 	local z0, z1 = 70, 230
 	plain(parent, { Name = "PierDeck", Size = Vector3.new(14, 1, z1 - z0), CFrame = CFrame.new(x, deckY, (z0 + z1) / 2), Color = wood, Material = Enum.Material.WoodPlanks })
 	for z = z0 + 4, z1 - 4, 16 do
-		for side = -1, 1, 2 do
+		for side = -1, 1 do
 			plain(parent, { Name = "PierLeg", Size = Vector3.new(1, 16, 1), CFrame = CFrame.new(x + side * 6, deckY - 8, z), Color = Color3.fromRGB(90, 70, 55), Material = Enum.Material.Wood })
 		end
 	end
 	for side = -1, 1, 2 do
 		plain(parent, { Name = "PierRail", Size = Vector3.new(0.4, 0.4, z1 - z0), CFrame = CFrame.new(x + side * 6.8, deckY + 3, (z0 + z1) / 2), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
+		-- posts hold the rail up off the deck
+		for z = z0 + 1, z1 - 1, 8 do
+			plain(parent, { Name = "PierPost", Size = Vector3.new(0.4, 2.6, 0.4), CFrame = CFrame.new(x + side * 6.8, deckY + 1.6, z), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
+		end
 	end
 	-- pavilion at the end, with a dome and flags
 	local pz = z1 - 12

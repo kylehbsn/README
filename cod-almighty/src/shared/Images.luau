@@ -24,6 +24,7 @@ Images.textures = {
 	planks = 78214834998264,
 	poster_fresh = 85541540668512,
 	poster_prices = 77121322966929,
+	railing = 109449296612423,
 	render = 76770932679936,
 	roof_tiles = 90487481865814,
 	sand = 71686002025851,
