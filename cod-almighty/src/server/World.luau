@@ -12,8 +12,8 @@ local Buildings = require(script.Parent.Buildings)
 
 local World = {}
 
-World.PlotSpacing = 64
-World.PlotSize = Vector3.new(48, 1, 40)
+World.PlotSpacing = 88
+World.PlotSize = Vector3.new(64, 1, 40)
 
 -- Plot i (1..6) centre. Plots sit behind the promenade, facing the sea (+Z).
 function World.plotCFrame(i: number): CFrame
@@ -21,8 +21,14 @@ function World.plotCFrame(i: number): CFrame
 	return CFrame.new(x, 0, -20)
 end
 
+-- Steps down from the promenade to the beach (world x of each flight's
+-- middle): in the middle, between each pair of plots, and near each end.
+World.StepXs = { -270, -176, -88, 0, 88, 176, 270 }
+World.StepWidth = 8
+
 -- Is the stretch x0..x1 (world) clear of every plot's pier? "walk" checks
--- against the ramp and walkway, "platform" against the wide end.
+-- against the ramp and walkway (and the beach steps), "platform" against
+-- the wide end.
 function World.clearOfPiers(x0: number, x1: number, part: string): boolean
 	local P = Buildings.Pier
 	local a, b = if part == "platform" then P.platX0 else P.x0, if part == "platform" then P.platX1 else P.x1
@@ -30,6 +36,13 @@ function World.clearOfPiers(x0: number, x1: number, part: string): boolean
 		local px = World.plotCFrame(i).X
 		if x1 > px + a - 1.5 and x0 < px + b + 1.5 then
 			return false
+		end
+	end
+	if part == "walk" then
+		for _, sx in World.StepXs do
+			if x1 > sx - World.StepWidth / 2 - 1.5 and x0 < sx + World.StepWidth / 2 + 1.5 then
+				return false
+			end
 		end
 	end
 	return true
@@ -131,22 +144,49 @@ function World.build(): Folder
 		Material = Enum.Material.Pavement,
 	})
 	Build.texture(prom, "paving", 8, 8, { Enum.NormalId.Top })
-	-- Railings at the front of the promenade
-	Build.part(folder, {
-		Name = "Railing",
-		Size = Vector3.new(length, 0.4, 0.4),
-		CFrame = CFrame.new(0, 3, 16),
-		Color = Color3.fromRGB(40, 150, 140),
-		Material = Enum.Material.Metal,
-	})
+	-- Railings at the front of the promenade, with a gap at each flight of steps
+	do
+		local x = -length / 2
+		local function run(x1: number)
+			Build.part(folder, {
+				Name = "Railing",
+				Size = Vector3.new(x1 - x, 0.4, 0.4),
+				CFrame = CFrame.new((x + x1) / 2, 3, 16),
+				Color = Color3.fromRGB(40, 150, 140),
+				Material = Enum.Material.Metal,
+			})
+		end
+		for _, sx in World.StepXs do
+			run(sx - World.StepWidth / 2)
+			x = sx + World.StepWidth / 2
+			for _, ex in { sx - World.StepWidth / 2, sx + World.StepWidth / 2 } do
+				Build.part(folder, {
+					Name = "RailPost",
+					Size = Vector3.new(0.5, 3.4, 0.5),
+					CFrame = CFrame.new(ex, 1.7, 16),
+					Color = Color3.fromRGB(40, 150, 140),
+					Material = Enum.Material.Metal,
+				})
+			end
+		end
+		run(length / 2)
+	end
 	for x = -length / 2 + 4, length / 2 - 4, 8 do
-		Build.part(folder, {
-			Name = "RailPost",
-			Size = Vector3.new(0.4, 3, 0.4),
-			CFrame = CFrame.new(x, 1.5, 16),
-			Color = Color3.fromRGB(40, 150, 140),
-			Material = Enum.Material.Metal,
-		})
+		local inGap = false
+		for _, sx in World.StepXs do
+			if math.abs(x - sx) < World.StepWidth / 2 + 0.6 then
+				inGap = true
+			end
+		end
+		if not inGap then
+			Build.part(folder, {
+				Name = "RailPost",
+				Size = Vector3.new(0.4, 3, 0.4),
+				CFrame = CFrame.new(x, 1.5, 16),
+				Color = Color3.fromRGB(40, 150, 140),
+				Material = Enum.Material.Metal,
+			})
+		end
 	end
 	-- Beach (slightly lower) with steps down
 	local beach = Build.part(folder, {
@@ -166,13 +206,15 @@ function World.build(): Folder
 		Color = Color3.fromRGB(165, 160, 150),
 		Material = Enum.Material.Cobblestone,
 	})
-	for i = 1, 3 do
-		Build.part(folder, {
-			Name = "Step",
-			Size = Vector3.new(12, 1, 2),
-			CFrame = CFrame.new(0, -0.5 - (i * 0.67), 16 + i * 2),
-			Color = Build.rgb(Config.Colours.Promenade),
-		})
+	for _, sx in World.StepXs do
+		for i = 1, 3 do
+			Build.part(folder, {
+				Name = "Step",
+				Size = Vector3.new(World.StepWidth, 1, 2),
+				CFrame = CFrame.new(sx, -0.5 - (i * 0.67), 16 + i * 2),
+				Color = Build.rgb(Config.Colours.Promenade),
+			})
+		end
 	end
 	-- Sea (terrain water with gentle waves) and the sunny-day look
 	Scenery.lighting()
@@ -202,7 +244,7 @@ function World.build(): Folder
 	local n = 0
 	for x = -length / 2 + 20, length / 2 - 20, 16 do
 		n += 1
-		if math.abs(x) > 10 then -- leave the steps clear
+		if World.clearOfPiers(x - 4, x + 4, "walk") then -- leave the steps and piers clear
 			beachHut(huts, Vector3.new(x, -2, 52), HUT_COLOURS[(n % #HUT_COLOURS) + 1])
 		end
 	end
@@ -214,6 +256,9 @@ function World.build(): Folder
 	local prev: Vector3? = nil
 	local lampXs = {}
 	for x = -length / 2 + 10, length / 2 - 10, 24 do
+		if not World.clearOfPiers(x - 1, x + 1, "walk") then
+			continue -- no lamp in the way of a pier's ramp
+		end
 		table.insert(lampXs, x)
 		Build.part(deco, {
 			Name = "Lamp",
@@ -251,7 +296,12 @@ function World.build(): Folder
 	Scenery.beachDetails(folder, length)
 	Scenery.landmarks(folder, length)
 	Scenery.seaLife(folder, length, World.clearOfPiers)
-	Town.build(folder, length)
+	-- zebra crossings in the gaps between the plots
+	local crossings = {}
+	for i = 1, Config.MaxPlayers - 1 do
+		table.insert(crossings, World.plotCFrame(i).X + World.PlotSpacing / 2)
+	end
+	Town.build(folder, length, crossings)
 	Town.welcome(folder)
 
 	-- Puddles: invisible until it drizzles (see Weather)

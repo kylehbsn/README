@@ -476,7 +476,9 @@ function Scenery.props(parent: Instance, length: number, clear: Clear)
 	end
 	-- lifebuoys on the railings
 	for x = -length / 2 + 22, length / 2 - 22, 48 do
-		lifebuoy(folder, Vector3.new(x, 2.2, 16.4))
+		if clear(x - 1, x + 1, "walk") then
+			lifebuoy(folder, Vector3.new(x, 2.2, 16.4))
+		end
 	end
 	headland(folder, -length / 2 - 60, 200)
 	headland(folder, length / 2 + 80, 230)

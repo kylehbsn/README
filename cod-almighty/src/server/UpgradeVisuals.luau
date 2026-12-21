@@ -10,6 +10,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
 local Images = require(ReplicatedStorage.Shared.Images)
 local Build = require(script.Parent.Build)
 local Rigs = require(script.Parent.Rigs)
@@ -297,6 +298,8 @@ local function ridePrompt(parent: BasePart, action: string, object: string, kind
 	prompt.Parent = parent
 	return prompt
 end
+
+local spreadOut: (folder: Folder, ctx: Ctx, id: string) -> ()
 
 local builders: { [string]: Builder } = {
 	-- Van ------------------------------------------------------------------
@@ -927,6 +930,44 @@ function UpgradeVisuals.has(id: string): boolean
 end
 
 -- Build the look for one upgrade inside its own folder.
+-- Plots are roomier than the layouts were drawn for, so outdoor things
+-- beside the building (tables, the statue, the kids' corner...) are slid
+-- this far further out to the side, away from the walls and each other.
+UpgradeVisuals.SPREAD = 6
+local PIER_IDS: { [string]: boolean } = {}
+for _, u in Config.Upgrades do
+	if u.stage == "Pier" then
+		PIER_IDS[u.id] = true
+	end
+end
+
+spreadOut = function(folder: Folder, ctx: Ctx, id: string)
+	if PIER_IDS[id] then
+		return
+	end
+	local origin = ctx.at(0, 0, 0)
+	local edge = ctx.info.halfWidth + 1.2
+	for _, child in folder:GetChildren() do
+		local pos: Vector3
+		if child:IsA("Model") then
+			pos = child:GetPivot().Position
+		elseif child:IsA("BasePart") then
+			pos = child.Position
+		else
+			continue
+		end
+		local lp = origin:PointToObjectSpace(pos)
+		if math.abs(lp.X) >= edge and lp.Z < 24 then
+			local shift = origin:VectorToWorldSpace(Vector3.new(math.sign(lp.X) * UpgradeVisuals.SPREAD, 0, 0))
+			if child:IsA("Model") then
+				child:PivotTo(child:GetPivot() + shift)
+			else
+				(child :: BasePart).CFrame += shift
+			end
+		end
+	end
+end
+
 function UpgradeVisuals.build(parent: Instance, ctx: Ctx, id: string, name: string): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = id
@@ -943,6 +984,7 @@ function UpgradeVisuals.build(parent: Instance, ctx: Ctx, id: string, name: stri
 		})
 		Build.billboard(crate, name, 3, 6, 1.5)
 	end
+	spreadOut(folder, ctx, id)
 	folder.Parent = parent
 	return folder
 end

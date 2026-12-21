@@ -46,6 +46,8 @@ const VIEWS = {
 	lighthouse: { pos: [-230, 25, 90], look: [-292, 40, 168], fov: 60 },
 	pier: { pos: [200, 25, 60], look: [290, 5, 130], fov: 60 },
 	street: { pos: [-60, 8, -60], look: [-120, 6, -25], fov: 65 },
+	plot4_top: { pos: [P[3][0], 70, P[3][2] + 18], look: [P[3][0], 0, P[3][2] + 2], fov: 60 },
+	plot4_front: { pos: [P[3][0] + 10, 18, 26], look: [P[3][0], 3, -22], fov: 70 },
 	my_pier: { pos: [P[3][0] - 45, 40, 30], look: [P[3][0], 2, 85], fov: 60 },
 	pier_walk: { pos: [P[3][0] + 1.5, 9, 6], look: [P[3][0] + 1.5, 6, 70], fov: 70 },
 	pier_end: { pos: [P[3][0] + 1.5, 11, 66], look: [P[3][0] + 1.5, 6, 104], fov: 75 },
@@ -145,6 +147,7 @@ for (const p of world.parts) {
 	if (p.mesh === "Sphere" || p.sh === "ball") {
 		geo = new THREE.SphereGeometry(0.5, 24, 16);
 		if (p.ms) scale = [s[0] * p.ms[0], s[1] * p.ms[1], s[2] * p.ms[2]];
+		else if (p.sh === "ball") { const m = Math.min(s[0], s[1], s[2]); scale = [m, m, m]; } // Roblox: balls are always round
 	} else if (p.sh === "cyl" || p.mesh === "Cylinder") {
 		geo = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
 		geo.rotateZ(Math.PI / 2); // Roblox cylinders run along X

@@ -9,6 +9,7 @@
 -- has an invisible wall) and nothing moves, so it costs the server nothing.
 -- Roblox wedges rise towards their back (+Z): roofs below are built with that.
 
+local CollectionService = game:GetService("CollectionService")
 local Build = require(script.Parent.Build)
 
 local Town = {}
@@ -189,15 +190,93 @@ function Town.cliff(parent: Instance, centre: Vector3, width: number, r: Random)
 	})
 end
 
-function Town.build(parent: Instance, length: number)
+-- Zebra crossings over the back street: white stripes, give-way lines,
+-- zig-zags and a flashing Belisha beacon at each end. The client's Traffic
+-- makes cars stop for anyone on (or about to step onto) one.
+Town.CrossingWidth = 5
+Town.RoadZ = { -79.2, -40.8 } -- kerb to kerb
+
+local function zebra(folder: Instance, cx: number)
+	local white = Color3.fromRGB(250, 250, 245)
+	local w = Town.CrossingWidth
+	local marker = solid(folder, {
+		Name = "ZebraCrossing",
+		Size = Vector3.new(w, 0.04, Town.RoadZ[2] - Town.RoadZ[1]),
+		CFrame = CFrame.new(cx, 0.01, (Town.RoadZ[1] + Town.RoadZ[2]) / 2),
+		Color = Color3.fromRGB(60, 60, 66),
+		CastShadow = false,
+		CanCollide = false,
+		CanQuery = false,
+	})
+	marker.Transparency = 1
+	CollectionService:AddTag(marker, "ZebraCrossing")
+	for z = Town.RoadZ[1] + 1, Town.RoadZ[2] - 1, 2 do
+		solid(folder, { Name = "ZebraStripe", Size = Vector3.new(w, 0.05, 1), CFrame = CFrame.new(cx, 0.025, z), Color = white, CastShadow = false })
+	end
+	-- give-way lines either side, and zig-zags along the kerbs
+	for _, side in { -1, 1 } do
+		solid(folder, { Name = "GiveWay", Size = Vector3.new(0.4, 0.05, Town.RoadZ[2] - Town.RoadZ[1] - 2), CFrame = CFrame.new(cx + side * (w / 2 + 1.5), 0.025, -60), Color = white, CastShadow = false })
+		for _, z in { Town.RoadZ[1] + 1.2, Town.RoadZ[2] - 1.2 } do
+			for k = 0, 5 do
+				local x = cx + side * (w / 2 + 3 + k * 2)
+				solid(folder, {
+					Name = "ZigZag",
+					Size = Vector3.new(2.2, 0.05, 0.3),
+					CFrame = CFrame.new(x, 0.025, z) * CFrame.Angles(0, if k % 2 == 0 then 0.35 else -0.35, 0),
+					Color = Color3.fromRGB(245, 245, 240),
+					CastShadow = false,
+				})
+			end
+		end
+	end
+	-- Belisha beacons: striped poles with amber globes, on both pavements
+	for _, z in { Town.RoadZ[1] - 1.6, Town.RoadZ[2] + 1.4 } do
+		for _, side in { -1, 1 } do
+			local x = cx + side * (w / 2 + 0.6)
+			for k = 0, 7 do
+				solid(folder, {
+					Name = "BeaconPole",
+					shape = "Cylinder",
+					Size = Vector3.new(0.75, 0.35, 0.35),
+					CFrame = CFrame.new(x, 0.375 + k * 0.75, z) * CFrame.Angles(0, 0, math.pi / 2),
+					Color = if k % 2 == 0 then Color3.fromRGB(30, 30, 32) else white,
+				})
+			end
+			local globe = solid(folder, {
+				Name = "Beacon",
+				shape = "Ball",
+				Size = Vector3.new(1.1, 1.1, 1.1),
+				CFrame = CFrame.new(x, 6.5, z),
+				Color = Color3.fromRGB(255, 160, 30),
+				Material = Enum.Material.Neon,
+			})
+			CollectionService:AddTag(globe, "Beacon")
+		end
+	end
+end
+
+function Town.build(parent: Instance, length: number, crossings: { number })
 	local folder = Instance.new("Folder")
 	folder.Name = "Town"
 	folder.Parent = parent
 	local r = Random.new(2024)
 
-	-- Road markings: a dashed centre line and kerbs
+	-- Road markings: a dashed centre line (not across the zebras) and kerbs
+	local function onCrossing(x: number, margin: number): boolean
+		for _, cx in crossings do
+			if math.abs(x - cx) < Town.CrossingWidth / 2 + margin then
+				return true
+			end
+		end
+		return false
+	end
 	for x = -length / 2 + 4, length / 2 - 4, 10 do
-		solid(folder, { Name = "RoadLine", Size = Vector3.new(5, 0.05, 0.6), CFrame = CFrame.new(x, 0.02, -60), Color = Color3.fromRGB(245, 245, 240), CastShadow = false })
+		if not onCrossing(x, 4) then
+			solid(folder, { Name = "RoadLine", Size = Vector3.new(5, 0.05, 0.6), CFrame = CFrame.new(x, 0.02, -60), Color = Color3.fromRGB(245, 245, 240), CastShadow = false })
+		end
+	end
+	for _, cx in crossings do
+		zebra(folder, cx)
 	end
 	for _, z in { -40.4, -79.6 } do
 		solid(folder, { Name = "Kerb", Size = Vector3.new(length, 0.5, 0.8), CFrame = CFrame.new(0, 0.2, z), Color = Color3.fromRGB(190, 190, 185), Material = Enum.Material.Concrete })

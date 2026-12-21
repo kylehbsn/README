@@ -41,6 +41,18 @@ function Build.part(parent: Instance, props: PartProps): BasePart
 			(p :: any)[k] = v
 		end
 	end
+	-- Roblox always draws a Ball part as a sphere the size of its smallest
+	-- side, so a stretched ball (a fish body, a scoop of floss) needs a sphere
+	-- mesh instead, which stretches to fit the part.
+	if props.shape == "Ball" then
+		local size = p.Size
+		if math.abs(size.X - size.Y) > 0.01 or math.abs(size.Y - size.Z) > 0.01 then
+			(p :: Part).Shape = Enum.PartType.Block
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = p
+		end
+	end
 	p.Parent = parent
 	return p
 end

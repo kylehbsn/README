@@ -2125,6 +2125,18 @@ function Build.part(parent: Instance, props: PartProps): BasePart
 			(p :: any)[k] = v
 		end
 	end
+	-- Roblox always draws a Ball part as a sphere the size of its smallest
+	-- side, so a stretched ball (a fish body, a scoop of floss) needs a sphere
+	-- mesh instead, which stretches to fit the part.
+	if props.shape == "Ball" then
+		local size = p.Size
+		if math.abs(size.X - size.Y) > 0.01 or math.abs(size.Y - size.Z) > 0.01 then
+			(p :: Part).Shape = Enum.PartType.Block
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = p
+		end
+	end
 	p.Parent = parent
 	return p
 end
@@ -4569,10 +4581,10 @@ local function buildBoard(): TextLabel
 	local board = Build.part(workspace, {
 		Name = "LeaderboardBoard",
 		Size = Vector3.new(12, 9, 0.5),
-		CFrame = CFrame.new(58, 6.5, 15.2),
+		CFrame = CFrame.new(82, 6.5, 15.2),
 		Color = Color3.fromRGB(30, 90, 170),
 	})
-	for _, x in { 53, 63 } do
+	for _, x in { 77, 87 } do
 		Build.part(workspace, {
 			Name = "LeaderboardLeg",
 			Size = Vector3.new(0.6, 2.2, 0.6),
@@ -4648,10 +4660,10 @@ function Likes.startBoard(rows: () -> { Row })
 	local board = Build.part(workspace, {
 		Name = "LikesBoard",
 		Size = Vector3.new(12, 9, 0.5),
-		CFrame = CFrame.new(-60, 6.5, 15.2),
+		CFrame = CFrame.new(-82, 6.5, 15.2),
 		Color = Color3.fromRGB(220, 70, 120),
 	})
-	for _, x in { -65, -55 } do
+	for _, x in { -87, -77 } do
 		Build.part(workspace, {
 			Name = "LikesBoardLeg",
 			Size = Vector3.new(0.6, 2.2, 0.6),
@@ -6513,7 +6525,9 @@ function Scenery.props(parent: Instance, length: number, clear: Clear)
 	end
 	-- lifebuoys on the railings
 	for x = -length / 2 + 22, length / 2 - 22, 48 do
-		lifebuoy(folder, Vector3.new(x, 2.2, 16.4))
+		if clear(x - 1, x + 1, "walk") then
+			lifebuoy(folder, Vector3.new(x, 2.2, 16.4))
+		end
 	end
 	headland(folder, -length / 2 - 60, 200)
 	headland(folder, length / 2 + 80, 230)
@@ -6899,6 +6913,7 @@ return TestMenu
 -- has an invisible wall) and nothing moves, so it costs the server nothing.
 -- Roblox wedges rise towards their back (+Z): roofs below are built with that.
 
+local CollectionService = game:GetService("CollectionService")
 local Build = require(script.Parent.Build)
 
 local Town = {}
@@ -7079,15 +7094,93 @@ function Town.cliff(parent: Instance, centre: Vector3, width: number, r: Random)
 	})
 end
 
-function Town.build(parent: Instance, length: number)
+-- Zebra crossings over the back street: white stripes, give-way lines,
+-- zig-zags and a flashing Belisha beacon at each end. The client's Traffic
+-- makes cars stop for anyone on (or about to step onto) one.
+Town.CrossingWidth = 5
+Town.RoadZ = { -79.2, -40.8 } -- kerb to kerb
+
+local function zebra(folder: Instance, cx: number)
+	local white = Color3.fromRGB(250, 250, 245)
+	local w = Town.CrossingWidth
+	local marker = solid(folder, {
+		Name = "ZebraCrossing",
+		Size = Vector3.new(w, 0.04, Town.RoadZ[2] - Town.RoadZ[1]),
+		CFrame = CFrame.new(cx, 0.01, (Town.RoadZ[1] + Town.RoadZ[2]) / 2),
+		Color = Color3.fromRGB(60, 60, 66),
+		CastShadow = false,
+		CanCollide = false,
+		CanQuery = false,
+	})
+	marker.Transparency = 1
+	CollectionService:AddTag(marker, "ZebraCrossing")
+	for z = Town.RoadZ[1] + 1, Town.RoadZ[2] - 1, 2 do
+		solid(folder, { Name = "ZebraStripe", Size = Vector3.new(w, 0.05, 1), CFrame = CFrame.new(cx, 0.025, z), Color = white, CastShadow = false })
+	end
+	-- give-way lines either side, and zig-zags along the kerbs
+	for _, side in { -1, 1 } do
+		solid(folder, { Name = "GiveWay", Size = Vector3.new(0.4, 0.05, Town.RoadZ[2] - Town.RoadZ[1] - 2), CFrame = CFrame.new(cx + side * (w / 2 + 1.5), 0.025, -60), Color = white, CastShadow = false })
+		for _, z in { Town.RoadZ[1] + 1.2, Town.RoadZ[2] - 1.2 } do
+			for k = 0, 5 do
+				local x = cx + side * (w / 2 + 3 + k * 2)
+				solid(folder, {
+					Name = "ZigZag",
+					Size = Vector3.new(2.2, 0.05, 0.3),
+					CFrame = CFrame.new(x, 0.025, z) * CFrame.Angles(0, if k % 2 == 0 then 0.35 else -0.35, 0),
+					Color = Color3.fromRGB(245, 245, 240),
+					CastShadow = false,
+				})
+			end
+		end
+	end
+	-- Belisha beacons: striped poles with amber globes, on both pavements
+	for _, z in { Town.RoadZ[1] - 1.6, Town.RoadZ[2] + 1.4 } do
+		for _, side in { -1, 1 } do
+			local x = cx + side * (w / 2 + 0.6)
+			for k = 0, 7 do
+				solid(folder, {
+					Name = "BeaconPole",
+					shape = "Cylinder",
+					Size = Vector3.new(0.75, 0.35, 0.35),
+					CFrame = CFrame.new(x, 0.375 + k * 0.75, z) * CFrame.Angles(0, 0, math.pi / 2),
+					Color = if k % 2 == 0 then Color3.fromRGB(30, 30, 32) else white,
+				})
+			end
+			local globe = solid(folder, {
+				Name = "Beacon",
+				shape = "Ball",
+				Size = Vector3.new(1.1, 1.1, 1.1),
+				CFrame = CFrame.new(x, 6.5, z),
+				Color = Color3.fromRGB(255, 160, 30),
+				Material = Enum.Material.Neon,
+			})
+			CollectionService:AddTag(globe, "Beacon")
+		end
+	end
+end
+
+function Town.build(parent: Instance, length: number, crossings: { number })
 	local folder = Instance.new("Folder")
 	folder.Name = "Town"
 	folder.Parent = parent
 	local r = Random.new(2024)
 
-	-- Road markings: a dashed centre line and kerbs
+	-- Road markings: a dashed centre line (not across the zebras) and kerbs
+	local function onCrossing(x: number, margin: number): boolean
+		for _, cx in crossings do
+			if math.abs(x - cx) < Town.CrossingWidth / 2 + margin then
+				return true
+			end
+		end
+		return false
+	end
 	for x = -length / 2 + 4, length / 2 - 4, 10 do
-		solid(folder, { Name = "RoadLine", Size = Vector3.new(5, 0.05, 0.6), CFrame = CFrame.new(x, 0.02, -60), Color = Color3.fromRGB(245, 245, 240), CastShadow = false })
+		if not onCrossing(x, 4) then
+			solid(folder, { Name = "RoadLine", Size = Vector3.new(5, 0.05, 0.6), CFrame = CFrame.new(x, 0.02, -60), Color = Color3.fromRGB(245, 245, 240), CastShadow = false })
+		end
+	end
+	for _, cx in crossings do
+		zebra(folder, cx)
 	end
 	for _, z in { -40.4, -79.6 } do
 		solid(folder, { Name = "Kerb", Size = Vector3.new(length, 0.5, 0.8), CFrame = CFrame.new(0, 0.2, z), Color = Color3.fromRGB(190, 190, 185), Material = Enum.Material.Concrete })
@@ -8075,6 +8168,7 @@ return Tycoon
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage.Shared.Config)
 local Images = require(ReplicatedStorage.Shared.Images)
 local Build = require(script.Parent.Build)
 local Rigs = require(script.Parent.Rigs)
@@ -8362,6 +8456,8 @@ local function ridePrompt(parent: BasePart, action: string, object: string, kind
 	prompt.Parent = parent
 	return prompt
 end
+
+local spreadOut: (folder: Folder, ctx: Ctx, id: string) -> ()
 
 local builders: { [string]: Builder } = {
 	-- Van ------------------------------------------------------------------
@@ -8992,6 +9088,44 @@ function UpgradeVisuals.has(id: string): boolean
 end
 
 -- Build the look for one upgrade inside its own folder.
+-- Plots are roomier than the layouts were drawn for, so outdoor things
+-- beside the building (tables, the statue, the kids' corner...) are slid
+-- this far further out to the side, away from the walls and each other.
+UpgradeVisuals.SPREAD = 6
+local PIER_IDS: { [string]: boolean } = {}
+for _, u in Config.Upgrades do
+	if u.stage == "Pier" then
+		PIER_IDS[u.id] = true
+	end
+end
+
+spreadOut = function(folder: Folder, ctx: Ctx, id: string)
+	if PIER_IDS[id] then
+		return
+	end
+	local origin = ctx.at(0, 0, 0)
+	local edge = ctx.info.halfWidth + 1.2
+	for _, child in folder:GetChildren() do
+		local pos: Vector3
+		if child:IsA("Model") then
+			pos = child:GetPivot().Position
+		elseif child:IsA("BasePart") then
+			pos = child.Position
+		else
+			continue
+		end
+		local lp = origin:PointToObjectSpace(pos)
+		if math.abs(lp.X) >= edge and lp.Z < 24 then
+			local shift = origin:VectorToWorldSpace(Vector3.new(math.sign(lp.X) * UpgradeVisuals.SPREAD, 0, 0))
+			if child:IsA("Model") then
+				child:PivotTo(child:GetPivot() + shift)
+			else
+				(child :: BasePart).CFrame += shift
+			end
+		end
+	end
+end
+
 function UpgradeVisuals.build(parent: Instance, ctx: Ctx, id: string, name: string): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = id
@@ -9008,6 +9142,7 @@ function UpgradeVisuals.build(parent: Instance, ctx: Ctx, id: string, name: stri
 		})
 		Build.billboard(crate, name, 3, 6, 1.5)
 	end
+	spreadOut(folder, ctx, id)
 	folder.Parent = parent
 	return folder
 end
@@ -9183,8 +9318,8 @@ local Buildings = require(script.Parent.Buildings)
 
 local World = {}
 
-World.PlotSpacing = 64
-World.PlotSize = Vector3.new(48, 1, 40)
+World.PlotSpacing = 88
+World.PlotSize = Vector3.new(64, 1, 40)
 
 -- Plot i (1..6) centre. Plots sit behind the promenade, facing the sea (+Z).
 function World.plotCFrame(i: number): CFrame
@@ -9192,8 +9327,14 @@ function World.plotCFrame(i: number): CFrame
 	return CFrame.new(x, 0, -20)
 end
 
+-- Steps down from the promenade to the beach (world x of each flight's
+-- middle): in the middle, between each pair of plots, and near each end.
+World.StepXs = { -270, -176, -88, 0, 88, 176, 270 }
+World.StepWidth = 8
+
 -- Is the stretch x0..x1 (world) clear of every plot's pier? "walk" checks
--- against the ramp and walkway, "platform" against the wide end.
+-- against the ramp and walkway (and the beach steps), "platform" against
+-- the wide end.
 function World.clearOfPiers(x0: number, x1: number, part: string): boolean
 	local P = Buildings.Pier
 	local a, b = if part == "platform" then P.platX0 else P.x0, if part == "platform" then P.platX1 else P.x1
@@ -9201,6 +9342,13 @@ function World.clearOfPiers(x0: number, x1: number, part: string): boolean
 		local px = World.plotCFrame(i).X
 		if x1 > px + a - 1.5 and x0 < px + b + 1.5 then
 			return false
+		end
+	end
+	if part == "walk" then
+		for _, sx in World.StepXs do
+			if x1 > sx - World.StepWidth / 2 - 1.5 and x0 < sx + World.StepWidth / 2 + 1.5 then
+				return false
+			end
 		end
 	end
 	return true
@@ -9302,22 +9450,49 @@ function World.build(): Folder
 		Material = Enum.Material.Pavement,
 	})
 	Build.texture(prom, "paving", 8, 8, { Enum.NormalId.Top })
-	-- Railings at the front of the promenade
-	Build.part(folder, {
-		Name = "Railing",
-		Size = Vector3.new(length, 0.4, 0.4),
-		CFrame = CFrame.new(0, 3, 16),
-		Color = Color3.fromRGB(40, 150, 140),
-		Material = Enum.Material.Metal,
-	})
+	-- Railings at the front of the promenade, with a gap at each flight of steps
+	do
+		local x = -length / 2
+		local function run(x1: number)
+			Build.part(folder, {
+				Name = "Railing",
+				Size = Vector3.new(x1 - x, 0.4, 0.4),
+				CFrame = CFrame.new((x + x1) / 2, 3, 16),
+				Color = Color3.fromRGB(40, 150, 140),
+				Material = Enum.Material.Metal,
+			})
+		end
+		for _, sx in World.StepXs do
+			run(sx - World.StepWidth / 2)
+			x = sx + World.StepWidth / 2
+			for _, ex in { sx - World.StepWidth / 2, sx + World.StepWidth / 2 } do
+				Build.part(folder, {
+					Name = "RailPost",
+					Size = Vector3.new(0.5, 3.4, 0.5),
+					CFrame = CFrame.new(ex, 1.7, 16),
+					Color = Color3.fromRGB(40, 150, 140),
+					Material = Enum.Material.Metal,
+				})
+			end
+		end
+		run(length / 2)
+	end
 	for x = -length / 2 + 4, length / 2 - 4, 8 do
-		Build.part(folder, {
-			Name = "RailPost",
-			Size = Vector3.new(0.4, 3, 0.4),
-			CFrame = CFrame.new(x, 1.5, 16),
-			Color = Color3.fromRGB(40, 150, 140),
-			Material = Enum.Material.Metal,
-		})
+		local inGap = false
+		for _, sx in World.StepXs do
+			if math.abs(x - sx) < World.StepWidth / 2 + 0.6 then
+				inGap = true
+			end
+		end
+		if not inGap then
+			Build.part(folder, {
+				Name = "RailPost",
+				Size = Vector3.new(0.4, 3, 0.4),
+				CFrame = CFrame.new(x, 1.5, 16),
+				Color = Color3.fromRGB(40, 150, 140),
+				Material = Enum.Material.Metal,
+			})
+		end
 	end
 	-- Beach (slightly lower) with steps down
 	local beach = Build.part(folder, {
@@ -9337,13 +9512,15 @@ function World.build(): Folder
 		Color = Color3.fromRGB(165, 160, 150),
 		Material = Enum.Material.Cobblestone,
 	})
-	for i = 1, 3 do
-		Build.part(folder, {
-			Name = "Step",
-			Size = Vector3.new(12, 1, 2),
-			CFrame = CFrame.new(0, -0.5 - (i * 0.67), 16 + i * 2),
-			Color = Build.rgb(Config.Colours.Promenade),
-		})
+	for _, sx in World.StepXs do
+		for i = 1, 3 do
+			Build.part(folder, {
+				Name = "Step",
+				Size = Vector3.new(World.StepWidth, 1, 2),
+				CFrame = CFrame.new(sx, -0.5 - (i * 0.67), 16 + i * 2),
+				Color = Build.rgb(Config.Colours.Promenade),
+			})
+		end
 	end
 	-- Sea (terrain water with gentle waves) and the sunny-day look
 	Scenery.lighting()
@@ -9373,7 +9550,7 @@ function World.build(): Folder
 	local n = 0
 	for x = -length / 2 + 20, length / 2 - 20, 16 do
 		n += 1
-		if math.abs(x) > 10 then -- leave the steps clear
+		if World.clearOfPiers(x - 4, x + 4, "walk") then -- leave the steps and piers clear
 			beachHut(huts, Vector3.new(x, -2, 52), HUT_COLOURS[(n % #HUT_COLOURS) + 1])
 		end
 	end
@@ -9385,6 +9562,9 @@ function World.build(): Folder
 	local prev: Vector3? = nil
 	local lampXs = {}
 	for x = -length / 2 + 10, length / 2 - 10, 24 do
+		if not World.clearOfPiers(x - 1, x + 1, "walk") then
+			continue -- no lamp in the way of a pier's ramp
+		end
 		table.insert(lampXs, x)
 		Build.part(deco, {
 			Name = "Lamp",
@@ -9422,7 +9602,12 @@ function World.build(): Folder
 	Scenery.beachDetails(folder, length)
 	Scenery.landmarks(folder, length)
 	Scenery.seaLife(folder, length, World.clearOfPiers)
-	Town.build(folder, length)
+	-- zebra crossings in the gaps between the plots
+	local crossings = {}
+	for i = 1, Config.MaxPlayers - 1 do
+		table.insert(crossings, World.plotCFrame(i).X + World.PlotSpacing / 2)
+	end
+	Town.build(folder, length, crossings)
 	Town.welcome(folder)
 
 	-- Puddles: invisible until it drizzles (see Weather)
@@ -9502,6 +9687,7 @@ require(script.ChatTag).start()
 require(script.NpcAnimator).start()
 require(script.Ambience).start()
 require(script.PromptFilter).start()
+task.spawn(require(script.Traffic).start)
 ]]></string>
         </Properties>
         <Item class="ModuleScript" referent="44">
@@ -14019,6 +14205,220 @@ return TestMenu
         </Item>
         <Item class="ModuleScript" referent="65">
           <Properties>
+            <string name="Name">Traffic</string>
+            <string name="Source"><![CDATA[--!strict
+-- Cars driving up and down the back street (on the left, as in Britain),
+-- and the Belisha beacons blinking at the zebra crossings. Every player's
+-- screen runs its own traffic: cars slow down and wait for anyone on the
+-- road ahead of them, and always give way at a zebra crossing when someone
+-- is on it or about to step onto it.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Traffic = {}
+
+local ROAD = { z0 = -79.2, z1 = -40.8 }
+local LANES = { { z = -69.5, dir = 1 }, { z = -50.5, dir = -1 } } -- +x on the far side, -x on the near side
+local CARS_PER_LANE = 5
+local CRUISE = 22 -- studs per second
+local ACCEL = 14
+local BRAKE = 30
+local CAR_LENGTH = 8
+
+local COLOURS = {
+	Color3.fromRGB(210, 50, 50),
+	Color3.fromRGB(40, 110, 210),
+	Color3.fromRGB(245, 245, 240),
+	Color3.fromRGB(250, 200, 40),
+	Color3.fromRGB(60, 170, 90),
+	Color3.fromRGB(40, 40, 46),
+	Color3.fromRGB(150, 160, 175),
+	Color3.fromRGB(240, 140, 170),
+}
+
+type Piece = { part: BasePart, offset: CFrame }
+type Car = { x: number, speed: number, lane: number, pieces: { Piece } }
+
+local cars: { Car } = {}
+local parts: { BasePart } = {}
+local cframes: { CFrame } = {}
+local crossings: { number } = {}
+local halfLength = 300
+
+local function piece(folder: Instance, car: Car, props: { [string]: any }, offset: CFrame)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = props.CanCollide ~= false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = props.Material or Enum.Material.SmoothPlastic
+	p.Size = props.Size
+	p.Color = props.Color
+	p.Transparency = props.Transparency or 0
+	if props.Shape then
+		p.Shape = props.Shape
+	end
+	p.Name = props.Name
+	p.Parent = folder
+	table.insert(car.pieces, { part = p, offset = offset })
+	table.insert(parts, p)
+end
+
+local function makeCar(folder: Instance, lane: number, x: number, colour: Color3, tall: boolean): Car
+	local car: Car = { x = x, speed = CRUISE, lane = lane, pieces = {} }
+	local glass = Color3.fromRGB(150, 200, 230)
+	local h = if tall then 2.6 else 1.6
+	-- body, cabin and windows (the car's front is +x in its own space)
+	piece(folder, car, { Name = "CarBody", Size = Vector3.new(CAR_LENGTH, 1.6, 3.8), Color = colour }, CFrame.new(0, 1.5, 0))
+	piece(folder, car, { Name = "CarCabin", Size = Vector3.new(4.6, h, 3.4), Color = colour }, CFrame.new(-0.6, 2.3 + h / 2, 0))
+	piece(folder, car, { Name = "CarWindows", Size = Vector3.new(4.7, h * 0.7, 3.5), Color = glass, Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false }, CFrame.new(-0.6, 2.3 + h * 0.55, 0))
+	piece(folder, car, { Name = "CarBumper", Size = Vector3.new(0.4, 0.5, 3.9), Color = Color3.fromRGB(60, 60, 64) }, CFrame.new(CAR_LENGTH / 2, 0.9, 0))
+	piece(folder, car, { Name = "CarBumper", Size = Vector3.new(0.4, 0.5, 3.9), Color = Color3.fromRGB(60, 60, 64) }, CFrame.new(-CAR_LENGTH / 2, 0.9, 0))
+	for _, side in { -1, 1 } do
+		piece(folder, car, { Name = "Headlight", Size = Vector3.new(0.2, 0.5, 0.8), Color = Color3.fromRGB(255, 250, 220), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(CAR_LENGTH / 2 + 0.05, 1.7, side * 1.3))
+		piece(folder, car, { Name = "TailLight", Size = Vector3.new(0.2, 0.4, 0.7), Color = Color3.fromRGB(220, 30, 30), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(-CAR_LENGTH / 2 - 0.05, 1.7, side * 1.35))
+		for _, fx in { -2.6, 2.6 } do
+			piece(folder, car, {
+				Name = "Wheel",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.7, 1.5, 1.5),
+				Color = Color3.fromRGB(25, 25, 28),
+				CanCollide = false,
+			}, CFrame.new(fx, 0.75, side * 1.75) * CFrame.Angles(0, math.pi / 2, 0))
+		end
+	end
+	return car
+end
+
+-- Anyone (a player's character) on the road, as {x, z} points.
+local function people(): { Vector3 }
+	local out = {}
+	for _, p in Players:GetPlayers() do
+		local character = p.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local pos = root.Position
+			if pos.Z > ROAD.z0 - 3 and pos.Z < ROAD.z1 + 3 and pos.Y < 12 then
+				table.insert(out, pos)
+			end
+		end
+	end
+	return out
+end
+
+-- How far the car can go before it must stop (math.huge if the road is clear).
+local function room(car: Car, walkers: { Vector3 }): number
+	local lane = LANES[car.lane]
+	local front = car.x + lane.dir * CAR_LENGTH / 2
+	local best = math.huge
+	local function consider(ahead: number)
+		if ahead > -1 and ahead < best then
+			best = ahead
+		end
+	end
+	-- the car in front in the same lane
+	for _, other in cars do
+		if other ~= car and other.lane == car.lane then
+			local back = other.x - lane.dir * CAR_LENGTH / 2
+			consider((back - front) * lane.dir - 2.5)
+		end
+	end
+	for _, pos in walkers do
+		-- someone in this lane in front of the car
+		if math.abs(pos.Z - lane.z) < 4.5 then
+			consider((pos.X - front) * lane.dir - 3)
+		end
+		-- someone on (or stepping onto) a zebra crossing: stop at the line
+		for _, cx in crossings do
+			if math.abs(pos.X - cx) < 4.5 then
+				local line = cx - lane.dir * 4
+				consider((line - front) * lane.dir)
+			end
+		end
+	end
+	return best
+end
+
+local function step(dt: number)
+	local walkers = people()
+	local i = 0
+	for _, car in cars do
+		local lane = LANES[car.lane]
+		local gap = room(car, walkers)
+		-- the speed you could still stop from within the gap
+		local safe = if gap == math.huge then CRUISE else math.sqrt(math.max(0, 2 * BRAKE * math.max(0, gap - 0.5)))
+		local want = math.min(CRUISE, safe)
+		if car.speed < want then
+			car.speed = math.min(want, car.speed + ACCEL * dt)
+		else
+			car.speed = math.max(want, car.speed - BRAKE * 2 * dt)
+		end
+		car.x += lane.dir * car.speed * dt
+		-- round the ends of the town and back in at the other end
+		if car.x > halfLength + 10 then
+			car.x -= 2 * halfLength + 20
+		elseif car.x < -halfLength - 10 then
+			car.x += 2 * halfLength + 20
+		end
+		local base = CFrame.new(car.x, 0, lane.z) * (if lane.dir == 1 then CFrame.identity else CFrame.Angles(0, math.pi, 0))
+		for _, pc in car.pieces do
+			i += 1
+			cframes[i] = base * pc.offset
+		end
+	end
+	workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+local function blinkBeacons()
+	while true do
+		for _, on in { true, false } do
+			for _, b in CollectionService:GetTagged("Beacon") do
+				if b:IsA("BasePart") then
+					b.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+					b.Color = if on then Color3.fromRGB(255, 170, 30) else Color3.fromRGB(190, 110, 30)
+				end
+			end
+			task.wait(0.6)
+		end
+	end
+end
+
+function Traffic.start()
+	local seafront = workspace:WaitForChild("Seafront", 60)
+	local street = seafront and seafront:WaitForChild("Street", 30)
+	if not street or not street:IsA("BasePart") then
+		return
+	end
+	halfLength = street.Size.X / 2
+	for _, m in CollectionService:GetTagged("ZebraCrossing") do
+		if m:IsA("BasePart") then
+			table.insert(crossings, m.Position.X)
+		end
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Traffic"
+	folder.Parent = workspace
+	local r = Random.new(99)
+	for laneIndex = 1, #LANES do
+		for k = 1, CARS_PER_LANE do
+			local x = -halfLength + (k - 0.5 + r:NextNumber(-0.2, 0.2)) * (2 * halfLength / CARS_PER_LANE)
+			table.insert(cars, makeCar(folder, laneIndex, x, COLOURS[r:NextInteger(1, #COLOURS)], r:NextNumber() < 0.3))
+		end
+	end
+	RunService.Heartbeat:Connect(step)
+	task.spawn(blinkBeacons)
+end
+
+return Traffic
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="66">
+          <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
 -- A tutorial under 60 seconds for brand-new players. A glowing line points
@@ -14221,7 +14621,7 @@ return Tutorial
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="66">
+  <Item class="Workspace" referent="67">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>
