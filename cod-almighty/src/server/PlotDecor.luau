@@ -47,8 +47,7 @@ local builders: { [string]: (Folder, At) -> () } = {
 		bit(f, { Name = "FlagPole", Size = Vector3.new(0.4, 14, 0.4), CFrame = at(-21.5, 7, 9.5), Color = WHITE, Material = Enum.Material.Metal, CanCollide = true })
 		bit(f, { Name = "PoleTop", shape = "Ball", Size = Vector3.new(0.8, 0.8, 0.8), CFrame = at(-21.5, 14.2, 9.5), Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Metal })
 		local flag = bit(f, { Name = "Flag", Size = Vector3.new(4, 2.6, 0.1), CFrame = at(-19.3, 12.4, 9.5), Color = Color3.fromRGB(40, 120, 200) })
-		local label = Build.label(flag, Enum.NormalId.Back, "><>", Color3.fromRGB(255, 220, 80))
-		label.Font = Enum.Font.FredokaOne
+		Build.label(flag, Enum.NormalId.Back, "><>", Color3.fromRGB(255, 220, 80))
 	end,
 	lobsterpots = function(f, at)
 		local wood = Color3.fromRGB(160, 110, 65)

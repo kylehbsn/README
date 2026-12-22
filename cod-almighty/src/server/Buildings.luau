@@ -1062,7 +1062,6 @@ local function pier(folder: Instance, at: At)
 	trim({ Name = "PierArchStar", shape = "Ball", Size = Vector3.new(0.5, 0.5, 0.5), CFrame = at(cx, P.y + 15.15, archZ), Color = gilt, Material = Enum.Material.Neon })
 	for _, face in { Enum.NormalId.Back, Enum.NormalId.Front } do
 		local t = Build.label(sign, face, "PIER", cream)
-		t.Font = Enum.Font.Bodoni
 		local pad = Instance.new("UIPadding")
 		pad.PaddingTop = UDim.new(0.12, 0)
 		pad.PaddingBottom = UDim.new(0.12, 0)

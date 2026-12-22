@@ -143,8 +143,7 @@ local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt
 		piece(Vector3.new(0.32, 0.5, 0.14), dark, "UpperTorso", CFrame.new(-ts.X * 0.28, ts.Y * 0.18, -ts.Z * 0.5 - 0.14))
 		piece(Vector3.new(0.05, 0.35, 0.05), dark, "UpperTorso", CFrame.new(-ts.X * 0.33, ts.Y * 0.18 + 0.42, -ts.Z * 0.5 - 0.14))
 		-- SECURITY across the back
-		local tag = Build.label(back, Enum.NormalId.Back, "SECURITY", Color3.fromRGB(20, 20, 25))
-		tag.Font = Enum.Font.GothamBlack
+		Build.label(back, Enum.NormalId.Back, "SECURITY", Color3.fromRGB(20, 20, 25))
 		-- utility belt with pouches
 		local ls = Rigs.size(model, "LowerTorso")
 		for _, px in { -0.32, 0.32 } do
@@ -1227,8 +1226,7 @@ local builders: { [string]: Builder } = {
 		end
 		local function sign(name: string, ax: number, ay: number, az: number, bx: number, by: number, bz: number, text: string, colour: Color3, face: Enum.NormalId?)
 			local p = slab(name, ax, ay, az, bx, by, bz, navy)
-			local l = Build.label(p, face or Enum.NormalId.Front, text, colour)
-			l.Font = Enum.Font.FredokaOne
+			Build.label(p, face or Enum.NormalId.Front, text, colour)
 			return p
 		end
 

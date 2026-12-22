@@ -110,11 +110,9 @@ local function buildVan(at: CFrame): (Model, { BasePart }, TextLabel)
 	smoke.Parent = chimney
 	-- the name board on the roof and a menu on the side
 	local sign = part({ Name = "RivalSign", Size = Vector3.new(6, 1.2, 0.2), Color = MUSTARD, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 6.85, 0.6) * CFrame.Angles(0, math.pi, 0))
-	local signText = Build.label(sign, Enum.NormalId.Front, "GREASY GARY'S", MAROON)
-	signText.Font = Enum.Font.GothamBlack
+	Build.label(sign, Enum.NormalId.Front, "GREASY GARY'S", MAROON)
 	local menu = part({ Name = "RivalMenu", Size = Vector3.new(1.4, 1.6, 0.08), Color = Color3.fromRGB(30, 30, 30), Material = Enum.Material.Slate }, CFrame.new(-1.75, 3.5, 1.92) * CFrame.Angles(0, math.pi, 0))
-	local menuText = Build.label(menu, Enum.NormalId.Front, "CHIPS\nSORT OF\n£££", CREAM)
-	menuText.Font = Enum.Font.PermanentMarker
+	Build.label(menu, Enum.NormalId.Front, "CHIPS\nSORT OF\n£££", CREAM)
 	for _, p in parts do
 		p.Anchored = true
 		p.CanCollide = false

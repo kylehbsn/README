@@ -200,21 +200,170 @@ function Build.groundDecal(parent: Instance, name: string, cf: CFrame, w: number
 end
 
 -- A text label painted on one face of a part.
-function Build.label(part: BasePart, face: Enum.NormalId, text: string, colour: Color3?, bg: Color3?): TextLabel
+-- Sign styles. Each is a typeface plus painted-on effects, picked to suit
+-- what the sign is: gold-leaf sign-writing for shopfronts, chunky circus
+-- letters for the fair, serif lettering for the old civic buildings, glowing
+-- tubes for the arcade, chalk for menu boards, and plain bold for plates.
+--   font: the typeface; weight: its weight
+--   shade: a top-lit gradient on the letters
+--   outline: a dark outline (its thickness as a share of the face height)
+--   shadow: a soft drop shadow
+--   border: a painted pinstripe a little in from the board's edge
+--   glow: letters lit from within (ignore the sun, with a halo)
+--   tilt: hand-lettered wobble, in degrees
+type SignStyle = {
+	font: Enum.Font,
+	weight: Enum.FontWeight?,
+	shade: boolean?,
+	outline: number?,
+	shadow: boolean?,
+	border: boolean?,
+	glow: boolean?,
+	tilt: number?,
+	pad: number?,
+}
+local STYLES: { [string]: SignStyle } = {
+	signwriter = { font = Enum.Font.Merriweather, weight = Enum.FontWeight.Bold, shade = true, outline = 0.035, shadow = true, border = true },
+	fairground = { font = Enum.Font.LuckiestGuy, shade = true, outline = 0.06, shadow = true, border = true },
+	heritage = { font = Enum.Font.Merriweather, weight = Enum.FontWeight.Regular, outline = 0.02, border = true, pad = 0.12 },
+	neon = { font = Enum.Font.Michroma, glow = true, pad = 0.1 },
+	chalk = { font = Enum.Font.PermanentMarker, tilt = -2, pad = 0.1 },
+	civic = { font = Enum.Font.Oswald, weight = Enum.FontWeight.Bold, outline = 0.025, pad = 0.08 },
+	plate = { font = Enum.Font.GothamBlack, pad = 0.06 },
+}
+-- which style each sign in the world gets (anything else: sign-writing,
+-- or plain bold for numbers)
+local STYLE_FOR: { [string]: string } = {}
+local GROUPS: { [string]: { string } } = {
+	fairground = { "FUNFAIR", "DODGEMS", "HELTER SKELTER", "BIG WHEEL", "HOOK-A-DUCK", "COCONUT SHY", "DOUGHNUTS", "CRAZY GOLF", "ICES", "ICES  99p", "GREASY GARY'S", "PLAY!" },
+	neon = { "AMUSEMENTS", "PENNY FALLS", "PENNY\nFALLS", "PRIZES\nGALORE", "PRIZES", "CHANGE", "GRAB A PRIZE", "ARCADE" },
+	heritage = { "LIFEBOAT STATION", "CLIFF WALK", "CLIFF TOP\nVIEWPOINT", "COD ALMIGHTY BAY", "COD ALMIGHTY\nPIER", "PIER", "OUR\nCOD", "SEASIDE TOURS", "B&B", "SEA VIEW", "TEAROOM" },
+	chalk = { "MENU\nChips", "OPEN\nCome in!", "CHIPS\nSORT OF\n£££" },
+	civic = { "LIFEGUARD", "SECURITY", "TELEPHONE", "+", "PLOTS ▶", "◀ PLOTS", "BUS", "OPEN", "Free plot" },
+	plate = { "HIRE", "PEDALO 7", "><>" },
+}
+for style, texts in GROUPS do
+	for _, t in texts do
+		STYLE_FOR[t] = style
+	end
+end
+
+-- the size of one face of a part, in studs (across, up)
+local function faceSize(part: BasePart, face: Enum.NormalId): Vector2
+	local s = part.Size
+	if face == Enum.NormalId.Left or face == Enum.NormalId.Right then
+		return Vector2.new(s.Z, s.Y)
+	elseif face == Enum.NormalId.Top or face == Enum.NormalId.Bottom then
+		return Vector2.new(s.X, s.Z)
+	end
+	return Vector2.new(s.X, s.Y)
+end
+
+-- Text on one face of a part, styled to suit the sign (see STYLES above;
+-- pass a style name to choose one). Returns the text label, so callers can
+-- change its text later (the shadow follows).
+function Build.label(part: BasePart, face: Enum.NormalId, text: string, colour: Color3?, bg: Color3?, styleName: string?): TextLabel
+	local name = styleName or STYLE_FOR[text] or (if tonumber(text) then "plate" else "signwriter")
+	local style = STYLES[name] or STYLES.signwriter
+	local ink = colour or Color3.new(1, 1, 1)
+	local size = faceSize(part, face)
+	local px = 40 -- pixels per stud
+	local isBlock = not part:IsA("Part") or (part :: Part).Shape == Enum.PartType.Block
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	gui.LightInfluence = 0.3
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = if bg then 0 else 1
-	t.BackgroundColor3 = bg or Color3.new(1, 1, 1)
-	t.TextColor3 = colour or Color3.new(1, 1, 1)
-	t.TextScaled = true
-	t.Font = Enum.Font.FredokaOne
-	t.Text = text
-	t.Parent = gui
+	gui.PixelsPerStud = px
+	gui.LightInfluence = if style.glow then 0 else 0.3
+	gui.Brightness = if style.glow then 1.6 else 1
+	local font = Font.fromEnum(style.font)
+	if style.weight then
+		font = Font.new(font.Family, style.weight)
+	end
+	local pad = style.pad or 0.1
+	local function textLabel(z: number): TextLabel
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.TextScaled = true
+		t.FontFace = font
+		t.Text = text
+		t.ZIndex = z
+		t.Rotation = style.tilt or 0
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(pad, 0)
+		padding.PaddingRight = UDim.new(pad, 0)
+		padding.PaddingTop = UDim.new(pad * 1.2, 0)
+		padding.PaddingBottom = UDim.new(pad * 1.2, 0)
+		padding.Parent = t
+		t.Parent = gui
+		return t
+	end
+	if bg then
+		local back = Instance.new("Frame")
+		back.Size = UDim2.fromScale(1, 1)
+		back.BackgroundColor3 = bg
+		back.BorderSizePixel = 0
+		back.Parent = gui
+	end
+	-- a painted pinstripe just in from the edge of the board
+	if style.border and isBlock and size.X >= 1.6 and size.Y >= 0.6 then
+		local inset = math.clamp(math.min(size.X, size.Y) * 0.08, 0.06, 0.25) * px
+		local line = Instance.new("Frame")
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.Position = UDim2.fromScale(0.5, 0.5)
+		line.Size = UDim2.new(1, -2 * inset, 1, -2 * inset)
+		line.BackgroundTransparency = 1
+		line.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, inset * 0.6)
+		corner.Parent = line
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = ink
+		stroke.Transparency = 0.25
+		stroke.Thickness = math.clamp(size.Y * px * 0.018, 1, 3)
+		stroke.Parent = line
+	end
+	local shadow: TextLabel? = nil
+	if style.shadow then
+		local sh = textLabel(1)
+		sh.Position = UDim2.fromOffset(math.max(1, size.Y * px * 0.025), math.max(1, size.Y * px * 0.025))
+		sh.TextColor3 = Color3.new(0, 0, 0)
+		sh.TextTransparency = 0.6
+		shadow = sh
+	end
+	local t = textLabel(2)
+	t.TextColor3 = ink
+	if style.shade then
+		-- lit from above: full colour at the top, a little darker at the foot
+		local g = Instance.new("UIGradient")
+		g.Rotation = 90
+		g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 195, 190))
+		g.Parent = t
+	end
+	if style.outline then
+		local o = Instance.new("UIStroke")
+		o.Color = ink:Lerp(Color3.new(0, 0, 0), 0.8)
+		o.Thickness = math.clamp(size.Y * px * style.outline / math.max(1, #string.split(text, "\n")), 1, 5)
+		o.LineJoinMode = Enum.LineJoinMode.Round
+		o.Parent = t
+	end
+	if style.glow then
+		local halo = Instance.new("UIStroke")
+		halo.Color = ink
+		halo.Transparency = 0.55
+		halo.Thickness = math.clamp(size.Y * px * 0.04, 1.5, 6)
+		halo.Parent = t
+	end
+	if shadow then
+		-- keep the shadow matching if the caller changes the words or font
+		local sh = shadow
+		t:GetPropertyChangedSignal("Text"):Connect(function()
+			sh.Text = t.Text
+		end)
+		t:GetPropertyChangedSignal("FontFace"):Connect(function()
+			sh.FontFace = t.FontFace
+		end)
+	end
 	gui.Parent = part
 	return t
 end
@@ -232,9 +381,13 @@ function Build.billboard(adornee: BasePart, text: string, height: number, sizeX:
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
 	t.TextScaled = true
-	t.Font = Enum.Font.FredokaOne
+	t.FontFace = Font.new(Font.fromEnum(Enum.Font.FredokaOne).Family, Enum.FontWeight.Bold)
 	t.TextColor3 = Color3.new(1, 1, 1)
-	t.TextStrokeTransparency = 0.2
+	local o = Instance.new("UIStroke")
+	o.Color = Color3.fromRGB(25, 30, 45)
+	o.Thickness = 2.5
+	o.LineJoinMode = Enum.LineJoinMode.Round
+	o.Parent = t
 	t.Text = text
 	t.Parent = bb
 	bb.Parent = adornee

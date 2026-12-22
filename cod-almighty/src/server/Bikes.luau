@@ -787,7 +787,7 @@ local function buildSea(parent: Instance)
 	Build.part(folder, { Name = "Lifebuoy", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 1.3, 1.3), CFrame = CFrame.new(jx - 1.2, 1.2, 78.8) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(255, 120, 40), CanCollide = false })
 	-- the sign at the beach end, with its own hire prompt
 	local sign = Build.part(folder, { Name = "PedaloSign", Size = Vector3.new(2.4, 1.1, 0.2), CFrame = CFrame.new(jx + 2.9, 0.8, 45), Color = Color3.fromRGB(250, 245, 230) })
-	Build.label(sign, Enum.NormalId.Front, "PEDALOS", Color3.fromRGB(30, 110, 110)).Font = Enum.Font.GothamBlack
+	Build.label(sign, Enum.NormalId.Front, "PEDALOS", Color3.fromRGB(30, 110, 110))
 	Build.part(folder, { Name = "PedaloSignPost", Size = Vector3.new(0.25, 2.8, 0.25), CFrame = CFrame.new(jx + 2.9, -0.8, 45.2), Color = wood, Material = Enum.Material.Wood })
 	return sign
 end
@@ -853,11 +853,9 @@ local function buildStand(parent: Instance): { ProximityPrompt }
 	end
 	-- price board on the hut
 	local board = part({ Name = "HireSign", Size = Vector3.new(4.6, 1.2, 0.2), CFrame = at * CFrame.new(hutX, 8.1, 1.1) * CFrame.Angles(0, math.pi, 0), Color = Color3.fromRGB(250, 245, 230) })
-	local title = Build.label(board, Enum.NormalId.Front, "BIKE HIRE", Color3.fromRGB(30, 110, 110))
-	title.Font = Enum.Font.GothamBlack
+	Build.label(board, Enum.NormalId.Front, "BIKE HIRE", Color3.fromRGB(30, 110, 110))
 	local post = part({ Name = "HirePriceSign", Size = Vector3.new(2.6, 1.6, 0.15), CFrame = at * CFrame.new(hutX - 3.6, 2.2, 1.4) * CFrame.Angles(math.rad(-10), math.pi, 0), Color = Color3.fromRGB(30, 30, 30), Material = Enum.Material.Slate })
-	local chalk = Build.label(post, Enum.NormalId.Front, "Bikes · Tandems\nScooters · Pedalos", Color3.fromRGB(245, 245, 235))
-	chalk.Font = Enum.Font.PermanentMarker
+	Build.label(post, Enum.NormalId.Front, "Bikes · Tandems\nScooters · Pedalos", Color3.fromRGB(245, 245, 235), nil, "chalk")
 	-- rack: a low steel rail with hoops, bikes parked with front wheels in it
 	part({ Name = "RackRail", Size = Vector3.new(11, 0.15, 0.15), CFrame = at * CFrame.new(-1, 0.4, -2.4), Color = CHROME, Material = Enum.Material.Metal })
 	for i = 0, 4 do
