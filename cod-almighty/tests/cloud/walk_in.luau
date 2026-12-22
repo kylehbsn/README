@@ -258,7 +258,7 @@ step("walk into the funfair and up the cliff walk", function()
 end)
 step("walk to the harbour, the shops and the golf", function()
 	walkWorld({ { 318, 0, 8 }, { 330, 0, 8 }, { 346, 0, 18 }, { 380, 0, 40 }, { 400, 0, 52 }, { 420, 0, 62 } })
-	walkWorld({ { 330, 0, 8 }, { 334, 0, 14 }, { 376, 0, -26 } })
+	walkWorld({ { 330, 0, 8 }, { 340, 0, 8 }, { 376, 0, -26 } })
 end)
 step("no walking off the ends into the sea", function()
 	for _, x in { -400, 400 } do

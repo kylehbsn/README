@@ -9095,11 +9095,11 @@ end
 -- about 3.3 m).
 local function bandstand(parent: Instance, at: Vector3)
 	local teal = Color3.fromRGB(40, 150, 140)
-	solid(parent, { Name = "BandstandBase", shape = "Cylinder", Size = Vector3.new(1.4, 22, 22), CFrame = CFrame.new(at + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(225, 220, 205), Material = Enum.Material.Concrete })
+	solid(parent, { CanCollide = true, Name = "BandstandBase", shape = "Cylinder", Size = Vector3.new(1.4, 22, 22), CFrame = CFrame.new(at + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(225, 220, 205), Material = Enum.Material.Concrete })
 	for k = 0, 7 do
 		local a = k / 8 * math.pi * 2
 		local off = Vector3.new(math.cos(a) * 9.9, 0, math.sin(a) * 9.9)
-		solid(parent, { Name = "BandstandPost", shape = "Cylinder", Size = Vector3.new(9.6, 0.5, 0.5), CFrame = CFrame.new(at + off + Vector3.new(0, 6, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.new(1, 1, 1), Material = Enum.Material.Metal })
+		solid(parent, { CanCollide = true, Name = "BandstandPost", shape = "Cylinder", Size = Vector3.new(9.6, 0.5, 0.5), CFrame = CFrame.new(at + off + Vector3.new(0, 6, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.new(1, 1, 1), Material = Enum.Material.Metal })
 	end
 	solid(parent, { Name = "BandstandRail", shape = "Cylinder", Size = Vector3.new(0.3, 20, 20), CFrame = CFrame.new(at + Vector3.new(0, 4.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.new(1, 1, 1), Transparency = 0.5 })
 	for k = 0, 3 do
@@ -9290,7 +9290,9 @@ function Town.build(parent: Instance, length: number, crossings: { number })
 	-- Parks at both ends of the seafront, so the edges aren't bare
 	for side = -1, 1, 2 do
 		local cx = side * (length / 2 + 60)
-		local park = solid(folder, { Name = "Park", Size = Vector3.new(120, 1, 100), CFrame = CFrame.new(cx, -0.5, -32), Color = Color3.fromRGB(115, 185, 90), Material = Enum.Material.Grass })
+		-- (you can walk into the parks from the promenade, so the grass is solid)
+		local park = solid(folder, { Name = "Park", Size = Vector3.new(120, 1, 100), CFrame = CFrame.new(cx, -0.5, -32), Color = Color3.fromRGB(115, 185, 90), Material = Enum.Material.Grass, CanCollide = true })
+		park.CanQuery = true
 		Build.texture(park, "grass", 12, 12, { Enum.NormalId.Top }, Color3.fromRGB(160, 215, 130))
 		-- a stone path in a cross, a bandstand in the middle, flower beds and hedges
 		local band = Vector3.new(cx + side * 8, 0, -32)
