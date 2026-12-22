@@ -65,10 +65,10 @@ local function buildVan(at: CFrame): (Model, { BasePart }, TextLabel)
 		return p
 	end
 	-- body and cab
-	local body = part({ Name = "VanBody", Size = Vector3.new(7, 4.2, 3.8), Color = MAROON, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 3.1, 0))
+	local body = part({ Name = "VanBody", Size = Vector3.new(7, 4.9, 3.8), Color = MAROON, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 3.45, 0))
 	Build.texture(body, "metal", 6, 6)
 	part({ Name = "VanStripe", Size = Vector3.new(7.02, 0.5, 3.82), Color = MUSTARD, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 1.6, 0))
-	part({ Name = "VanRoof", Size = Vector3.new(7.2, 0.3, 4), Color = CREAM, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 5.35, 0))
+	part({ Name = "VanRoof", Size = Vector3.new(7.2, 0.3, 4), Color = CREAM, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 6.05, 0))
 	part({ Name = "VanCab", Size = Vector3.new(2.6, 3, 3.7), Color = MAROON, Material = Enum.Material.SmoothPlastic }, CFrame.new(-4, 2.5, 0))
 	part({ Name = "VanBonnet", Size = Vector3.new(1, 1.4, 3.7), Color = MAROON, Material = Enum.Material.SmoothPlastic }, CFrame.new(-5.75, 1.7, 0))
 	part({ Name = "Windscreen", Size = Vector3.new(0.1, 1.3, 3.3), Color = Color3.fromRGB(150, 190, 210), Material = Enum.Material.Glass, Transparency = 0.35 }, CFrame.new(-5.2, 3.4, 0) * CFrame.Angles(0, 0, math.rad(-18)))
@@ -87,7 +87,7 @@ local function buildVan(at: CFrame): (Model, { BasePart }, TextLabel)
 		end
 	end
 	-- the serving hatch on the promenade side, its awning and counter
-	part({ Name = "Hatch", Size = Vector3.new(4, 1.8, 0.1), Color = Color3.fromRGB(30, 25, 25), Material = Enum.Material.SmoothPlastic }, CFrame.new(1.2, 3.6, 1.91))
+	part({ Name = "Hatch", Size = Vector3.new(4, 2.2, 0.1), Color = Color3.fromRGB(30, 25, 25), Material = Enum.Material.SmoothPlastic }, CFrame.new(1.2, 3.9, 1.91))
 	part({ Name = "HatchCounter", Size = Vector3.new(4.2, 0.18, 0.8), Color = CHROME, Material = Enum.Material.Metal }, CFrame.new(1.2, 2.65, 2.3))
 	for i = 0, 5 do
 		part({
@@ -95,10 +95,10 @@ local function buildVan(at: CFrame): (Model, { BasePart }, TextLabel)
 			Size = Vector3.new(4.4 / 6, 0.08, 1.3),
 			Color = if i % 2 == 0 then MUSTARD else CREAM,
 			Material = Enum.Material.Fabric,
-		}, CFrame.new(1.2 - 2.2 + 4.4 / 12 + i * 4.4 / 6, 4.85, 2.45) * CFrame.Angles(math.rad(-22), 0, 0))
+		}, CFrame.new(1.2 - 2.2 + 4.4 / 12 + i * 4.4 / 6, 5.3, 2.45) * CFrame.Angles(math.rad(-22), 0, 0))
 	end
 	-- a chimney with greasy smoke
-	local chimney = part({ Name = "Chimney", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 0.35, 0.35), Color = CHROME, Material = Enum.Material.Metal }, CFrame.new(3, 6, -1) * CFrame.Angles(0, 0, math.pi / 2))
+	local chimney = part({ Name = "Chimney", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 0.35, 0.35), Color = CHROME, Material = Enum.Material.Metal }, CFrame.new(3, 6.7, -1) * CFrame.Angles(0, 0, math.pi / 2))
 	local smoke = Instance.new("ParticleEmitter")
 	smoke.Rate = 4
 	smoke.Lifetime = NumberRange.new(2, 3)
@@ -109,7 +109,7 @@ local function buildVan(at: CFrame): (Model, { BasePart }, TextLabel)
 	smoke.EmissionDirection = Enum.NormalId.Right
 	smoke.Parent = chimney
 	-- the name board on the roof and a menu on the side
-	local sign = part({ Name = "RivalSign", Size = Vector3.new(6, 1.2, 0.2), Color = MUSTARD, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 6.15, 0.6) * CFrame.Angles(0, math.pi, 0))
+	local sign = part({ Name = "RivalSign", Size = Vector3.new(6, 1.2, 0.2), Color = MUSTARD, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 6.85, 0.6) * CFrame.Angles(0, math.pi, 0))
 	local signText = Build.label(sign, Enum.NormalId.Front, "GREASY GARY'S", MAROON)
 	signText.Font = Enum.Font.GothamBlack
 	local menu = part({ Name = "RivalMenu", Size = Vector3.new(1.4, 1.6, 0.08), Color = Color3.fromRGB(30, 30, 30), Material = Enum.Material.Slate }, CFrame.new(-1.75, 3.5, 1.92) * CFrame.Angles(0, math.pi, 0))
@@ -168,9 +168,9 @@ local function people(van: Model, at: CFrame)
 		rig.Parent = van
 	end
 	-- Gary, behind the counter (stood on a crate inside), facing the promenade
-	place({ skin = Color3.fromRGB(240, 200, 170), shirt = Color3.fromRGB(240, 240, 235), trousers = Color3.fromRGB(40, 40, 50), build = 3 }, at * CFrame.new(1.2, 1.1, 1.0), "Gary")
-	place({ skin = Color3.fromRGB(200, 150, 110), shirt = Color3.fromRGB(60, 130, 200), trousers = Color3.fromRGB(50, 55, 70) }, at * CFrame.new(0.2, 0, 3.1) * CFrame.Angles(0, math.pi, 0), "GaryCustomer")
-	place({ skin = Color3.fromRGB(250, 215, 190), shirt = Color3.fromRGB(230, 120, 160), trousers = Color3.fromRGB(70, 60, 50) }, at * CFrame.new(2.4, 0, 3.2) * CFrame.Angles(0, math.pi * 0.92, 0), "GaryCustomer")
+	place({ skin = Color3.fromRGB(240, 200, 170), shirt = Color3.fromRGB(240, 240, 235), trousers = Color3.fromRGB(40, 40, 50), build = 3 }, at * CFrame.new(1.2, 0.55, 0.9), "Gary")
+	place({ skin = Color3.fromRGB(200, 150, 110), shirt = Color3.fromRGB(60, 130, 200), trousers = Color3.fromRGB(50, 55, 70) }, at * CFrame.new(-0.3, 0, 3.2) * CFrame.Angles(0, math.rad(10), 0), "GaryCustomer")
+	place({ skin = Color3.fromRGB(250, 215, 190), shirt = Color3.fromRGB(230, 120, 160), trousers = Color3.fromRGB(70, 60, 50) }, at * CFrame.new(2.7, 0, 3.4) * CFrame.Angles(0, math.rad(-15), 0), "GaryCustomer")
 end
 
 local function clock(seconds: number): string

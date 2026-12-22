@@ -32,7 +32,7 @@ step("hire stand with prompt and parked bikes", function()
 	local stand = workspace.Seafront:FindFirstChild("BikeHire")
 	assert(stand, "no stand")
 	local prompts = CollectionService:GetTagged("BikeHirePrompt")
-	assert(#prompts == 1, "prompts " .. #prompts)
+	assert(#prompts == 5, "prompts " .. #prompts)
 	local parked = 0
 	for _, c in stand:GetChildren() do
 		if c.Name == "ParkedBike" then
@@ -68,6 +68,8 @@ step("rider gets a bike on the ground", function()
 	assert(Bikes.mountCharacter(dummy, dummy), "mount failed")
 	local bike = dummy:FindFirstChild("HireBike")
 	assert(bike, "no bike")
+	-- the test rig is anchored: settle it to its riding hip height, as a real character does
+	dummy:PivotTo(CFrame.new(0, 500 + hum.HipHeight + root.Size.Y / 2, 0))
 	task.wait(0.2)
 	local lowest = math.huge
 	for _, p in bike:GetDescendants() do

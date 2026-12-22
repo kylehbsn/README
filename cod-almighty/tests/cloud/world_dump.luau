@@ -90,6 +90,43 @@ if rider then
 	end
 	task.wait(0.3)
 end
+-- someone on each of the other hires
+for _, demo in { { "tandem", Vector3.new(-246, 0, 10), -90 }, { "scooter", Vector3.new(-262, 0, 12.5), 160 }, { "pedalo", Vector3.new(0, 0, 0), 0 } } do
+	local r = Rigs.rig({ skin = Color3.fromRGB(200, 150, 110), shirt = Color3.fromRGB(60, 160, 120), trousers = Color3.fromRGB(60, 60, 70), build = 2 })
+	if r then
+		local hum = r:FindFirstChildOfClass("Humanoid")
+		local root = r:FindFirstChild("HumanoidRootPart")
+		r:PivotTo(CFrame.new(demo[2] + Vector3.new(0, hum.HipHeight + root.Size.Y / 2, 0)) * CFrame.Angles(0, math.rad(demo[3]), 0))
+		r.Name = "RiderDemo_" .. demo[1]
+		r.Parent = workspace
+		root.Anchored = true
+		Bikes.mountCharacter(r, r, demo[1])
+		local at = root.CFrame
+		-- settle to the riding hip height (the test rig is anchored)
+		local floorY = if demo[1] == "pedalo" then -2.3 else 0
+		r:PivotTo(CFrame.new(at.X, floorY + hum.HipHeight + root.Size.Y / 2, at.Z) * at.Rotation)
+	end
+end
+-- Greasy Gary parked outside plot 2, and the rating board on plot 1
+local Rival = require(S.Rival)
+local fake = { Name = "Fake", DisplayName = "Fake", Parent = game, UserId = -2 }
+Rival.start({
+	candidates = function()
+		return {}
+	end,
+	plotCFrame = function()
+		return World.plotCFrame(2)
+	end,
+	interval = function()
+		return 3
+	end,
+	finished = function() end,
+	notify = function() end,
+})
+Rival.visit(fake)
+plots[1]:assign({ DisplayName = "Kyle", UserId = 1 })
+plots[1]:setRating(4.3, "Best chips on the coast!")
+task.wait(6.5)
 task.wait(1)
 
 local function hex(c)
@@ -164,7 +201,7 @@ end
 local floating = {}
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
-local HOVER = { "Bunting", "Pennant", "Leaf", "Bloom", "Fountain", "Flag", "Cloud", "Gull", "Beam", "Light", "Glow", "Sign", "Wire", "Lamp", "Rope", "Sky", "Balloon", "Kite", "Bird" }
+local HOVER = { "Buoy", "Bunting", "Pennant", "Leaf", "Bloom", "Fountain", "Flag", "Cloud", "Gull", "Beam", "Light", "Glow", "Sign", "Wire", "Lamp", "Rope", "Sky", "Balloon", "Kite", "Bird" }
 local checked = 0
 for _, d in workspace:GetDescendants() do
 	if d:IsA("BasePart") and d.Anchored and d.Transparency < 0.5 and d.Size.Magnitude > 1.5 and checked < 6000 then

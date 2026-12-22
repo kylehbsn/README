@@ -418,8 +418,8 @@ Bikes.KINDS = { "bike", "tandem", "scooter", "pedalo" }
 -- The sea for pedalos: where you launch (beside the jetty, facing out to
 -- sea) and where you come back to on the sand.
 local WATER_DECK = -2.3 -- a little above the water, so the floats sit in it
-local LAUNCH = CFrame.new(-255.5, WATER_DECK, 76) * CFrame.Angles(0, math.pi, 0)
-local LANDING = Vector3.new(-261, -2, 52)
+local LAUNCH = CFrame.new(-258.5, WATER_DECK, 76) * CFrame.Angles(0, math.pi, 0)
+local LANDING = Vector3.new(-264, -2, 52) -- on the sand between two beach huts
 local SEA_X = 320
 local SEA_NEAR, SEA_FAR = 67.5, 205
 
@@ -430,6 +430,7 @@ type Ride = {
 	hip: number,
 	jump: number,
 	ground: number,
+	group: string, -- the character's collision group before a pedalo
 	conns: { RBXScriptConnection },
 }
 local riding: { [any]: Ride } = {}
@@ -439,8 +440,9 @@ function Bikes.isRiding(player: Player): boolean
 end
 
 local function setGroup(character: Model, group: string)
+	local vehicle = character:FindFirstChild("HireBike")
 	for _, p in character:GetDescendants() do
-		if p:IsA("BasePart") and not p:IsDescendantOf(character:FindFirstChild("HireBike") or game) then
+		if p:IsA("BasePart") and (vehicle == nil or not p:IsDescendantOf(vehicle)) then
 			p.CollisionGroup = group
 		end
 	end
@@ -470,7 +472,7 @@ function Bikes.hopOff(player: Player | Model)
 		end
 		if ride.kind == "pedalo" then
 			-- back to the beach by the jetty
-			setGroup(character, "Default")
+			setGroup(character, ride.group)
 			if humanoid and humanoid.Health > 0 and character:IsDescendantOf(workspace) then
 				character:PivotTo(CFrame.new(LANDING + Vector3.new(0, ride.ground, 0)) * CFrame.Angles(0, math.pi, 0))
 			end
@@ -503,6 +505,7 @@ function Bikes.mountCharacter(player: Player | Model, character: Model?, kind: s
 		hip = humanoid.HipHeight,
 		jump = humanoid.JumpPower,
 		ground = 0,
+		group = root.CollisionGroup,
 		conns = {},
 	}
 	local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
@@ -702,9 +705,9 @@ local function buildSea(parent: Instance)
 	local _ = post
 	Build.part(folder, { Name = "Lifebuoy", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 1.3, 1.3), CFrame = CFrame.new(jx - 1.2, 1.2, 78.8) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(255, 120, 40), CanCollide = false })
 	-- the sign at the beach end, with its own hire prompt
-	local sign = Build.part(folder, { Name = "PedaloSign", Size = Vector3.new(3.2, 1.3, 0.2), CFrame = CFrame.new(jx + 2.6, 0.8, 46) * CFrame.Angles(0, math.pi, 0), Color = Color3.fromRGB(250, 245, 230) })
+	local sign = Build.part(folder, { Name = "PedaloSign", Size = Vector3.new(2.4, 1.1, 0.2), CFrame = CFrame.new(jx + 2.9, 0.8, 45), Color = Color3.fromRGB(250, 245, 230) })
 	Build.label(sign, Enum.NormalId.Front, "PEDALOS", Color3.fromRGB(30, 110, 110)).Font = Enum.Font.GothamBlack
-	Build.part(folder, { Name = "PedaloSignPost", Size = Vector3.new(0.25, 2.8, 0.25), CFrame = CFrame.new(jx + 2.6, -0.8, 46.2), Color = wood, Material = Enum.Material.Wood })
+	Build.part(folder, { Name = "PedaloSignPost", Size = Vector3.new(0.25, 2.8, 0.25), CFrame = CFrame.new(jx + 2.9, -0.8, 45.2), Color = wood, Material = Enum.Material.Wood })
 	return sign
 end
 

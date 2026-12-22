@@ -43,6 +43,7 @@ type Session = {
 	nextVipAt: number,
 	dailyOffer: { today: number, amount: number }?,
 	lastAutoCollect: number,
+	ratingNoteAt: number?, -- when we last told them their stars changed
 	connections: { RBXScriptConnection },
 }
 
@@ -232,10 +233,15 @@ local function rate(s: Session, what: string)
 	local before = Economy.stars(s.state)
 	Economy.rate(s.state, what)
 	local after = Economy.stars(s.state)
-	if after > before then
-		notify(s.player, "buy", "⭐ Customers now rate your chippy " .. after .. " stars! +" .. math.floor(Config.Rating.CashPerStar * 100 + 0.5) .. "% cash per star over 3.")
-	elseif after < before then
-		notify(s.player, "warn", "Your rating slipped to " .. after .. " stars. Perfect chips and quick service win them back!")
+	-- tell them when it crosses a whole star (not more than once a minute)
+	local noted = s.ratingNoteAt
+	if after ~= before and (noted == nil or os.clock() - noted >= 60) then
+		s.ratingNoteAt = os.clock()
+		if after > before then
+			notify(s.player, "buy", "⭐ Customers now rate your chippy " .. after .. " stars! +" .. math.floor(Config.Rating.CashPerStar * 100 + 0.5) .. "% cash per star over 3.")
+		else
+			notify(s.player, "warn", "Your rating slipped to " .. after .. " stars. Perfect chips and quick service win them back!")
+		end
 	end
 	s.plot:setRating(s.state.rating)
 	publish(s)
