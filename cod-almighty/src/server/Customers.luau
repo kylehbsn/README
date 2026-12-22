@@ -498,6 +498,8 @@ export type Queue = {
 	onPay: () -> number,
 	-- a VIP was served by `player`; returns the tip shown above their head
 	onVip: ((player: Player, name: string) -> number)?,
+	onVipLost: (() -> ())?,
+	review: (() -> string?)?, -- a review to show over a customer's head, sometimes
 	pendingVip: string?,
 	callVip: (self: Queue, name: string) -> (),
 	stop: (self: Queue) -> (),
@@ -535,6 +537,9 @@ local function waitForService(q: Queue, npc: Npc)
 	if not served then
 		npc.tag.Text = "Hmph! Too slow."
 		npc.tag.TextColor3 = Color3.fromRGB(255, 140, 120)
+		if q.onVipLost then
+			q.onVipLost()
+		end
 	end
 end
 
@@ -570,6 +575,16 @@ local function runCustomer(q: Queue, npc: Npc)
 			if paid > 0 and not npc.vip then
 				npc.tag.Text = "+£" .. paid;
 				(npc.tag.Parent :: BillboardGui).Enabled = true
+				-- some leave a review as they go
+				local said = if q.review then q.review() else nil
+				if said then
+					local tag = npc.tag
+					task.delay(1.3, function()
+						if tag.Parent then
+							tag.Text = "“" .. said .. "”"
+						end
+					end)
+				end
 			end
 			table.remove(q.line, 1)
 			break

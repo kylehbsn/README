@@ -1,6 +1,6 @@
 --!strict
--- Hired bikes, on this player's screen:
---  * the "Rent a bike" prompt shows your price
+-- Hired bikes, tandems, scooters and pedalos, on this player's screen:
+--  * each "Rent a ..." prompt shows your price
 --  * while you ride: your walk animation is paused, and a "Hop off" button
 --    sits above the jump button (getting on a ride hops you off too)
 --  * every rider's legs pedal and wheels turn as fast as they're going
@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Ctx = require(script.Parent.Ctx)
 local Style = require(script.Parent.Style)
@@ -20,17 +21,64 @@ local Responsive = require(script.Parent.Responsive)
 local Bikes = {}
 
 local player = Players.LocalPlayer
-local WHEEL_CIRCUMFERENCE = 2.2 * math.pi
+-- how far one turn of the wheels carries you, by what you're on
+local ROLL: { [string]: number } = { bike = 2.2 * math.pi, tandem = 2.2 * math.pi, passenger = 2.2 * math.pi, scooter = math.pi, pedalo = 2.5 }
 
 type Rider = { wheel: number, crank: number }
+type Pose = { { any } }
 
--- the riding pose (R15): lean in and reach for the bars
-local POSE = {
-	{ "UpperTorso", "Waist", CFrame.Angles(math.rad(-12), 0, 0) },
-	{ "RightUpperArm", "RightShoulder", CFrame.Angles(math.rad(50), 0, math.rad(8)) },
-	{ "LeftUpperArm", "LeftShoulder", CFrame.Angles(math.rad(50), 0, math.rad(-8)) },
-	{ "RightLowerArm", "RightElbow", CFrame.Angles(math.rad(15), 0, 0) },
-	{ "LeftLowerArm", "LeftElbow", CFrame.Angles(math.rad(15), 0, 0) },
+local function r(x: number, y: number?, z: number?): CFrame
+	return CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
+end
+
+-- poses (R15), by what you're on: bikes lean in and reach for the bars,
+-- the scooter sits up straight, the pedalo leans back
+local LEAN: Pose = {
+	{ "UpperTorso", "Waist", r(-12) },
+	{ "RightUpperArm", "RightShoulder", r(50, 0, 8) },
+	{ "LeftUpperArm", "LeftShoulder", r(50, 0, -8) },
+	{ "RightLowerArm", "RightElbow", r(15) },
+	{ "LeftLowerArm", "LeftElbow", r(15) },
+}
+local POSES: { [string]: Pose } = {
+	bike = LEAN,
+	tandem = LEAN,
+	passenger = {
+		{ "UpperTorso", "Waist", r(-10) },
+		{ "RightUpperArm", "RightShoulder", r(42, 0, 6) },
+		{ "LeftUpperArm", "LeftShoulder", r(42, 0, -6) },
+		{ "RightLowerArm", "RightElbow", r(25) },
+		{ "LeftLowerArm", "LeftElbow", r(25) },
+	},
+	scooter = {
+		{ "RightUpperArm", "RightShoulder", r(40, 0, 6) },
+		{ "LeftUpperArm", "LeftShoulder", r(40, 0, -6) },
+		{ "RightLowerArm", "RightElbow", r(30) },
+		{ "LeftLowerArm", "LeftElbow", r(30) },
+		{ "RightUpperLeg", "RightHip", r(85, 0, -4) },
+		{ "LeftUpperLeg", "LeftHip", r(85, 0, 4) },
+		{ "RightLowerLeg", "RightKnee", r(-85) },
+		{ "LeftLowerLeg", "LeftKnee", r(-85) },
+	},
+	pedalo = {
+		{ "UpperTorso", "Waist", r(8) },
+		{ "RightUpperArm", "RightShoulder", r(20, 0, 10) },
+		{ "LeftUpperArm", "LeftShoulder", r(10, 0, -12) },
+		{ "RightLowerArm", "RightElbow", r(30) },
+		{ "LeftLowerArm", "LeftElbow", r(20) },
+	},
+}
+-- every joint any pose touches (to stand back up afterwards)
+local JOINTS = {
+	{ "UpperTorso", "Waist" },
+	{ "RightUpperArm", "RightShoulder" },
+	{ "LeftUpperArm", "LeftShoulder" },
+	{ "RightLowerArm", "RightElbow" },
+	{ "LeftLowerArm", "LeftElbow" },
+	{ "RightUpperLeg", "RightHip" },
+	{ "LeftUpperLeg", "LeftHip" },
+	{ "RightLowerLeg", "RightKnee" },
+	{ "LeftLowerLeg", "LeftKnee" },
 }
 local riders: { [Model]: Rider } = {}
 
@@ -40,39 +88,57 @@ local function motor(model: Instance, partName: string, jointName: string): Moto
 	return if j and j:IsA("Motor6D") then j else nil
 end
 
+-- the vehicle: your own, or the tandem you're sat on the back of
+local function vehicleOf(character: Model): Instance?
+	local own = character:FindFirstChild("HireBike")
+	if own then
+		return own
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	return seat and seat.Parent
+end
+
 local function animate(dt: number)
-	for character, r in riders do
+	for character, rider in riders do
 		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local bike = character:FindFirstChild("HireBike")
-		if not root or not bike or not character.Parent then
-			riders[character] = nil
+		local kind = character:GetAttribute("Riding")
+		local vehicle = vehicleOf(character)
+		if not root or not vehicle or not character.Parent or type(kind) ~= "string" then
 			continue
 		end
 		local v = root.AssemblyLinearVelocity
 		local speed = Vector3.new(v.X, 0, v.Z).Magnitude
-		r.wheel += speed * dt / WHEEL_CIRCUMFERENCE * math.pi * 2
-		r.crank += speed * dt / WHEEL_CIRCUMFERENCE * math.pi * 2 * 0.45
-		for _, d in bike:GetDescendants() do
-			if d:IsA("Motor6D") then
-				d.Transform = CFrame.Angles(if d.Name == "CrankMotor" then -r.crank else -r.wheel, 0, 0)
+		local turn = speed * dt / (ROLL[kind :: string] or ROLL.bike) * math.pi * 2
+		rider.wheel += turn
+		rider.crank += turn * (if kind == "pedalo" then 1 else 0.45)
+		if kind ~= "passenger" then
+			for _, d in vehicle:GetDescendants() do
+				if d:IsA("Motor6D") then
+					d.Transform = CFrame.Angles(if d.Name == "CrankMotor" then -rider.crank else -rider.wheel, 0, 0)
+				end
 			end
 		end
-		for _, pose in POSE do
+		for _, pose in POSES[kind] or LEAN do
 			local j = motor(character, pose[1] :: string, pose[2] :: string)
 			if j then
 				j.Transform = pose[3] :: CFrame
 			end
 		end
+		if kind == "scooter" then
+			continue
+		end
 		-- legs follow the pedals: thighs forward, knees bending in turn
+		local reclined = kind == "pedalo"
 		for _, side in { "Right", "Left" } do
-			local a = r.crank + (if side == "Left" then math.pi else 0)
+			local a = rider.crank + (if side == "Left" then math.pi else 0)
 			local hip = motor(character, side .. "UpperLeg", side .. "Hip")
 			local knee = motor(character, side .. "LowerLeg", side .. "Knee")
 			if hip then
-				hip.Transform = CFrame.Angles(math.rad(38 + 18 * math.sin(a)), 0, 0)
+				hip.Transform = if reclined then r(62 + 16 * math.sin(a)) else r(38 + 18 * math.sin(a))
 			end
 			if knee then
-				knee.Transform = CFrame.Angles(math.rad(-50 - 28 * math.sin(a + 1.2)), 0, 0)
+				knee.Transform = if reclined then r(-30 - 26 * math.sin(a + 1.2)) else r(-50 - 28 * math.sin(a + 1.2))
 			end
 		end
 	end
@@ -88,16 +154,8 @@ local function stopRider(character: Instance)
 	if character:IsA("Model") then
 		riders[character] = nil
 		-- stand back up
-		for _, side in { "Right", "Left" } do
-			for _, pair in { { "UpperLeg", "Hip" }, { "LowerLeg", "Knee" } } do
-				local j = motor(character, side .. pair[1], side .. pair[2])
-				if j then
-					j.Transform = CFrame.identity
-				end
-			end
-		end
-		for _, pose in POSE do
-			local j = motor(character, pose[1] :: string, pose[2] :: string)
+		for _, pair in JOINTS do
+			local j = motor(character, pair[1], pair[2])
 			if j then
 				j.Transform = CFrame.identity
 			end
@@ -159,7 +217,7 @@ function Bikes.start(root: GuiObject)
 	-- your own ride: pause the walk animation while you pedal
 	local function onCharacter(character: Model)
 		local function update()
-			local on = character:GetAttribute("Riding") == true
+			local on = character:GetAttribute("Riding") ~= nil
 			button.Visible = on
 			local walker = character:FindFirstChild("Animate")
 			if walker and walker:IsA("LocalScript") then
@@ -192,11 +250,14 @@ function Bikes.start(root: GuiObject)
 		end
 	end)
 
-	-- the prompt shows your price
+	-- each prompt shows your price
 	local function price()
+		local base = Ctx.number("BikePrice")
 		for _, prompt in CollectionService:GetTagged("BikeHirePrompt") do
-			if prompt:IsA("ProximityPrompt") then
-				prompt.ActionText = "Rent a bike (" .. Economy.formatCash(Ctx.number("BikePrice")) .. ")"
+			local kind = prompt:GetAttribute("Vehicle")
+			local k = if type(kind) == "string" then Config.Bikes.Kinds[kind] else nil
+			if prompt:IsA("ProximityPrompt") and k then
+				prompt.ActionText = "Rent a " .. k.Label .. " (" .. Economy.formatCash(Economy.hirePrice(base, kind :: string)) .. ")"
 			end
 		end
 	end

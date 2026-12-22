@@ -691,6 +691,13 @@ Config.Bikes = {
 	MinPrice = 25, -- ...but at least £25
 	MaxPrice = 50000, -- and never a silly amount
 	RideSpeed = 30, -- walking is 16
+	-- what's on offer at the stand: price (times a bike's) and top speed
+	Kinds = {
+		bike = { Label = "bike", Price = 1, Speed = 30 },
+		tandem = { Label = "tandem", Price = 1.5, Speed = 28, DuoSpeed = 36 }, -- faster with a friend pedalling too
+		scooter = { Label = "mobility scooter", Price = 0.6, Speed = 21 },
+		pedalo = { Label = "pedalo", Price = 2, Speed = 15 },
+	} :: { [string]: { Label: string, Price: number, Speed: number, DuoSpeed: number? } },
 }
 
 -- Seagulls -------------------------------------------------------------------
@@ -971,10 +978,81 @@ Config.Save = {
 Config.Ambience = {
 	DayNightEnabled = true,
 	CycleSeconds = 20 * 60, -- one full day; most of it is sunny daytime
-	DrizzleEnabled = true,
-	DrizzleMinGap = 8 * 60, -- seconds between drizzles (random in this range)
-	DrizzleMaxGap = 16 * 60,
-	DrizzleSeconds = 75,
+}
+
+-- Weather: it changes every few minutes and it matters.
+--   sunny   more people out: customers come faster, +10% cash
+--   fair    normal
+--   drizzle everyone wants hot chips: +15% cash, customers a bit faster
+--   storm   big waves, gulls stay away (no raids), fewer people out
+export type WeatherKind = "sunny" | "fair" | "drizzle" | "storm"
+Config.Weather = {
+	Enabled = true,
+	MinSeconds = 3 * 60, -- how long each spell lasts (random in this range)
+	MaxSeconds = 6 * 60,
+	Chance = { sunny = 0.35, fair = 0.33, drizzle = 0.22, storm = 0.1 } :: { [string]: number },
+	Cash = { sunny = 1.1, fair = 1, drizzle = 1.15, storm = 1 } :: { [string]: number },
+	Customers = { sunny = 1.3, fair = 1, drizzle = 1.15, storm = 0.75 } :: { [string]: number },
+	Label = { sunny = "Sunny", fair = "Fair", drizzle = "Drizzle", storm = "Storm" } :: { [string]: string },
+	Effect = {
+		sunny = "Busy beach: +10% cash",
+		fair = "",
+		drizzle = "Hot chip weather: +15% cash",
+		storm = "No gull raids",
+	} :: { [string]: string },
+}
+
+-- The rival van (Greasy Gary's): parks outside someone's chippy now and
+-- then and races them for customers.
+Config.Rival = {
+	Enabled = true,
+	FirstMin = 6 * 60, -- first visit in the server (random in this range)
+	FirstMax = 10 * 60,
+	MinGap = 9 * 60, -- then this long between visits
+	MaxGap = 15 * 60,
+	MinPlaySeconds = 8 * 60, -- leave brand-new players alone
+	Seconds = 120, -- how long he stays if nobody sees him off
+	Slowdown = 1.6, -- your customers come this many times slower meanwhile
+	GaryPace = 1.15, -- Gary sells one every (your customer interval x this)
+	WinLead = 8, -- get this far ahead and he gives up early
+	PrizeSeconds = 60, -- beating him pays this many seconds of earnings
+	PrizeMin = 100,
+	ParkX = 24, -- where he parks: right of the plot's middle...
+	ParkZ = 2.3, -- ...on the cycle lane in front
+	Points = { customer = 1, perfect = 2, vip = 3 } :: { [string]: number },
+}
+
+-- Star rating: how customers rate your chippy, 1 to 5 stars. Good service
+-- raises it, slip-ups lower it, and it slowly settles back towards 3 stars.
+-- Each star above 3 is +5% cash; each below is -5%.
+Config.Rating = {
+	Start = 3,
+	Settle = 3, -- where it drifts back to when nothing happens
+	SettlePerMinute = 0.04, -- how fast it drifts there
+	CashPerStar = 0.05,
+	CustomersPerStar = 0.06, -- and customers come 6% faster per star over 3
+	ReviewChance = 0.3, -- share of customers who leave a review
+	-- what moves it
+	Change = {
+		perfect = 0.12, -- a perfect basket of chips
+		good = 0.04,
+		soggy = -0.06,
+		burnt = -0.1,
+		vip = 0.2, -- served a VIP in time
+		vipLost = -0.25, -- a VIP gave up waiting
+		gullStole = -0.06,
+		gullShooed = 0.02,
+		rivalBeaten = 0.35,
+		rivalWon = -0.3,
+	} :: { [string]: number },
+	-- what customers write, by star level (1..5)
+	Reviews = {
+		{ "Gull pinched my chips. Never again.", "Soggy batter. Sad.", "Waited ages, chips were cold." },
+		{ "Chips were okay, batter was floppy.", "A bit slow today.", "Bit greasy for my liking." },
+		{ "Decent fish supper.", "Nice enough. Good view of the sea.", "Proper chips, fair price." },
+		{ "Crispy batter, lovely and hot!", "Friendly staff and quick service.", "Best curry sauce in town." },
+		{ "Best chips on the coast!", "Perfect batter, worth the queue!", "Five stars. Would fight a gull for these." },
+	} :: { { string } },
 }
 
 Config.TestMenu = {
@@ -1009,6 +1087,9 @@ Config.Sounds = {
 	TownLoop = 129571613379678, -- birdsong and a far-off town hum, by the houses and parks
 	HarbourLoop = 89592429722909, -- water on the quay and rigging clinks, at the harbour
 	ArcadeLoop = 78175605101014, -- bleeps and coins inside the pier arcades
+	RainLoop = 118765370731176, -- drizzle pattering on the prom
+	StormLoop = 75152291866444, -- heavy rain and gusting wind
+	Thunder = 83131044317872, -- a crack and a long rumble
 }
 
 -- Colours (bright seaside palette), as { red, green, blue } from 0 to 255
@@ -1251,6 +1332,7 @@ export type State = {
 	lastSeen: number, -- os.time() of the last tick (0 = never), for offline earnings
 	look: Look, -- how the chippy is decorated
 	likesGiven: LikesGiven, -- who this player liked today
+	rating: number, -- customers' star rating, 1..5 (kept through branches)
 }
 
 export type Look = {
@@ -1323,7 +1405,45 @@ function Economy.newState(): State
 		lastSeen = 0,
 		look = { tiles = "white", floor = "classic", awning = "classic", items = {} },
 		likesGiven = { day = -1, ids = {} },
+		rating = Config.Rating.Start,
 	}
+end
+
+-- Star rating ------------------------------------------------------------------
+
+-- Something happened that customers notice (a key of Config.Rating.Change).
+-- Returns the new rating.
+function Economy.rate(state: State, what: string): number
+	local change = Config.Rating.Change[what] or 0
+	state.rating = math.clamp(state.rating + change, 1, 5)
+	return state.rating
+end
+
+-- Time passes: the rating drifts back towards its resting level.
+function Economy.settleRating(state: State, dt: number)
+	local r = Config.Rating
+	local step = r.SettlePerMinute * dt / 60
+	if state.rating > r.Settle then
+		state.rating = math.max(r.Settle, state.rating - step)
+	elseif state.rating < r.Settle then
+		state.rating = math.min(r.Settle, state.rating + step)
+	end
+end
+
+-- Cash multiplier from the rating (3 stars = 1).
+function Economy.ratingMultiplier(state: State): number
+	return 1 + Config.Rating.CashPerStar * (state.rating - 3)
+end
+
+-- Whole stars to show (1..5), rounded to the nearest half for the label.
+function Economy.stars(state: State): number
+	return math.clamp(math.floor(state.rating + 0.5), 1, 5)
+end
+
+-- A review a customer might write for this rating.
+function Economy.review(state: State, roll: number): string
+	local list = Config.Rating.Reviews[Economy.stars(state)]
+	return list[math.clamp(math.floor(roll * #list) + 1, 1, #list)]
 end
 
 -- Earnings for time away: a share of normal income, capped. Returns the
@@ -1472,10 +1592,18 @@ function Economy.available(state: State): { Config.Upgrade }
 	return list
 end
 
--- What a bike costs to hire right now.
-function Economy.bikePrice(state: State): number
+-- What a bike (or another hire, by kind) costs right now.
+function Economy.bikePrice(state: State, kind: string?): number
 	local b = Config.Bikes
-	return math.clamp(math.floor(Economy.incomePerSecond(state) * b.PriceSeconds), b.MinPrice, b.MaxPrice)
+	local base = math.clamp(math.floor(Economy.incomePerSecond(state) * b.PriceSeconds), b.MinPrice, b.MaxPrice)
+	return Economy.hirePrice(base, kind)
+end
+
+-- A hire's price from the bike price (the client shows these from the
+-- "BikePrice" attribute, so both sides must work it out the same way).
+function Economy.hirePrice(bikePrice: number, kind: string?): number
+	local k = Config.Bikes.Kinds[kind or "bike"]
+	return math.floor(bikePrice * (if k then k.Price else 1))
 end
 
 function Economy.isAvailable(state: State, id: string): boolean
@@ -1807,6 +1935,7 @@ Images.textures = {
 } :: { [string]: number }
 
 Images.ui = {
+	bike = 129044422565234,
 	bolt = 81775262864241,
 	brush = 102377278281157,
 	cart = 106667084785462,
@@ -1814,6 +1943,7 @@ Images.ui = {
 	check = 75867005985074,
 	clock = 120572249668680,
 	close = 110579461252117,
+	cloud = 90451370773997,
 	coin = 71226771716453,
 	crown = 128526264867213,
 	flame = 124082091430727,
@@ -1825,13 +1955,17 @@ Images.ui = {
 	home = 103087605941337,
 	lock = 110036880459997,
 	music = 139057724002865,
+	rain = 129473437186547,
 	shield = 107350211294634,
 	shop = 133844568756936,
 	sound = 81666035789127,
 	star = 72175984519973,
+	storm = 112956307961468,
+	sun = 105292144550127,
 	target = 91029979909442,
 	till = 86051106692732,
 	trophy = 119153392090877,
+	van = 98674305196618,
 } :: { [string]: number }
 
 Images.upgrades = {
@@ -2117,6 +2251,7 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			items = items,
 		},
 		likesGiven = { day = state.likesGiven.day, ids = table.clone(state.likesGiven.ids) },
+		rating = math.floor(state.rating * 100 + 0.5) / 100,
 	}
 end
 
@@ -2171,6 +2306,7 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 	state.stats.perfectFries = math.floor(num(stats.perfectFries, 0))
 	state.stats.likes = math.floor(num(stats.likes, 0))
 	state.lastSeen = num(data.lastSeen, 0)
+	state.rating = math.clamp(num(data.rating, Config.Rating.Start), 1, 5)
 	local look: { [string]: any } = if type(data.look) == "table" then data.look :: any else {}
 	for _, slot in { "tiles", "floor", "awning" } do
 		if type(look[slot]) == "string" and #look[slot] <= 30 then
@@ -2576,17 +2712,22 @@ return Badges
         <Properties>
           <string name="Name">Bikes</string>
           <string name="Source"><![CDATA[--!strict
--- Bike hire on the promenade. A little stand with a hire hut and a rack of
--- seaside bikes. "Rent a bike" costs a few seconds of your earnings
--- (Economy.bikePrice); you then ride a bike of your own anywhere on the map,
--- faster than walking, until you tap "Hop off", sit down, get on a ride or
--- reset.
+-- Hire on the promenade. A little stand with a hire hut, a rack of seaside
+-- bikes, a tandem, a mobility scooter and a swan pedalo. Hiring costs a few
+-- seconds of your earnings (Economy.bikePrice); you then ride anywhere until
+-- you tap "Hop off", sit down, get on a ride or reset.
+--   bike     quick, anywhere on land
+--   tandem   a friend can hop on the back; with two pedalling it's faster
+--   scooter  a comfy mobility scooter (a gentle cruise)
+--   pedalo   out on the sea, between the beach and the buoys
 --
--- The bike is welded under the character (no physics vehicle to tip over),
--- and every player's screen poses the rider (leaning in, hands on the bars),
--- pedals the legs and turns the wheels (see client/Bikes).
+-- The vehicle is welded under the character (no physics vehicle to tip
+-- over), and every player's screen poses the rider and turns the wheels
+-- (see client/Bikes). Out on the sea, pedalo riders float on an invisible
+-- deck that only they touch (collision group "Pedalo").
 
 local CollectionService = game:GetService("CollectionService")
+local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -2621,10 +2762,10 @@ type Kit = {
 	block: (name: string, size: Vector3, cf: CFrame, colour: Color3, material: Enum.Material?, shape: string?) -> BasePart,
 }
 
--- Builds one bike. Returns the model, its root (an invisible part at the
--- bike's origin) and the spinning bits (wheels and cranks), each still
--- unattached so the caller can anchor or weld them.
-local function makeBike(at: CFrame, colour: Color3): (Model, BasePart, { BasePart }, { BasePart })
+-- A new vehicle model with a kit of part makers (positions in the vehicle's
+-- own space, placed relative to `at`) and its root: an invisible part at the
+-- origin that everything else is welded to.
+local function newKit(at: CFrame): (Model, Kit, BasePart)
 	local model = Instance.new("Model")
 	model.Name = "HireBike"
 	local function add(p: BasePart): BasePart
@@ -2671,10 +2812,17 @@ local function makeBike(at: CFrame, colour: Color3): (Model, BasePart, { BasePar
 			return add(p)
 		end,
 	}
-	local root = kit.block("BikeRoot", Vector3.new(0.2, 0.2, 0.2), CFrame.identity, colour)
+	local root = kit.block("BikeRoot", Vector3.new(0.2, 0.2, 0.2), CFrame.identity, Color3.new(1, 1, 1))
 	root.Transparency = 1
 	model.PrimaryPart = root
+	return model, kit, root
+end
 
+-- Builds one bike. Returns the model, its root (an invisible part at the
+-- bike's origin) and the spinning bits (wheels and cranks), each still
+-- unattached so the caller can anchor or weld them.
+local function makeBike(at: CFrame, colour: Color3): (Model, BasePart, { BasePart }, { BasePart })
+	local model, kit, root = newKit(at)
 	-- frame: a step-through hire bike
 	kit.tube("Frame", HEAD, CRANK + Vector3.new(0, 0.1, -0.1), 0.24, colour)
 	kit.tube("Frame", HEAD + Vector3.new(0, -0.35, 0), CRANK + Vector3.new(0, 0.45, -0.35), 0.2, colour)
@@ -2749,15 +2897,266 @@ local function makeBike(at: CFrame, colour: Color3): (Model, BasePart, { BasePar
 	return model, root, spinners, cranks
 end
 
+-- A turning wheel: tyre, rim and spokes around `centre`, axle along X.
+local function wheel(kit: Kit, centre: Vector3, size: number, width: number, hubColour: Color3, spinners: { BasePart })
+	local tyre = kit.block("Wheel", Vector3.new(width, size, size), CFrame.new(centre), BLACK, Enum.Material.Rubber, "Cylinder")
+	tyre:SetAttribute("Centre", centre)
+	table.insert(spinners, tyre)
+	local rim = kit.block("Rim", Vector3.new(width + 0.02, size * 0.62, size * 0.62), CFrame.new(centre), hubColour, Enum.Material.Metal, "Cylinder")
+	rim:SetAttribute("Centre", centre)
+	table.insert(spinners, rim)
+	for k = 0, 2 do
+		local spoke = kit.block("Spoke", Vector3.new(width + 0.04, size * 0.55, 0.06), CFrame.new(centre) * CFrame.Angles(k * math.pi / 3, 0, 0), CHROME, Enum.Material.Metal)
+		spoke:SetAttribute("Centre", centre)
+		table.insert(spinners, spoke)
+	end
+end
+
+-- Pedals and a chain ring turning about `centre`.
+local function cranks(kit: Kit, centre: Vector3, list: { BasePart })
+	local ring = kit.block("ChainRing", Vector3.new(0.08, 0.7, 0.7), CFrame.new(centre + Vector3.new(0.22, 0, 0)), CHROME, Enum.Material.Metal, "Cylinder")
+	ring:SetAttribute("Centre", centre)
+	table.insert(list, ring)
+	for _, side in { -1, 1 } do
+		local arm = kit.block("Crank", Vector3.new(0.08, 0.75, 0.12), CFrame.new(centre + Vector3.new(side * 0.3, side * 0.3, 0)), CHROME, Enum.Material.Metal)
+		arm:SetAttribute("Centre", centre)
+		table.insert(list, arm)
+		local pedal = kit.block("Pedal", Vector3.new(0.4, 0.08, 0.25), CFrame.new(centre + Vector3.new(side * 0.48, side * 0.62, 0)), BLACK, Enum.Material.Rubber)
+		pedal:SetAttribute("Centre", centre)
+		table.insert(list, pedal)
+	end
+end
+
+local LEATHER = Color3.fromRGB(70, 45, 30)
+local WICKER = Color3.fromRGB(180, 135, 80)
+
+-- A tandem: the hirer pedals at the front; a friend can hop on the back
+-- (the back saddle is a Seat). Front is -Z.
+local T_FRONT = Vector3.new(0, WHEEL / 2, -3.0)
+local T_BACK = Vector3.new(0, WHEEL / 2, 2.6)
+local T_SEAT = Vector3.new(0, 2.45, -0.9)
+local T_SEAT2 = Vector3.new(0, 2.45, 1.5)
+local T_CRANK = Vector3.new(0, 0.85, -1.5)
+local T_CRANK2 = Vector3.new(0, 0.85, 0.9)
+local T_HEAD = Vector3.new(0, 2.35, -2.55)
+local T_BAR = Vector3.new(0, 3.3, -2.4)
+local function makeTandem(at: CFrame, colour: Color3): (Model, BasePart, { BasePart }, { BasePart })
+	local model, kit, root = newKit(at)
+	model:SetAttribute("Kind", "tandem")
+	local up = Vector3.new(0, 1, 0)
+	kit.tube("Frame", T_HEAD, T_CRANK + Vector3.new(0, 0.1, -0.1), 0.24, colour)
+	kit.tube("Frame", T_HEAD - up * 0.35, T_SEAT - up * 0.35, 0.2, colour)
+	kit.tube("Frame", T_SEAT - up * 0.35, T_SEAT2 - up * 0.35, 0.2, colour)
+	kit.tube("Frame", T_CRANK, T_SEAT - up * 0.25, 0.24, colour)
+	kit.tube("Frame", T_CRANK, T_CRANK2, 0.2, colour)
+	kit.tube("Frame", T_CRANK2, T_SEAT2 - up * 0.25, 0.24, colour)
+	kit.tube("Frame", T_CRANK2, T_BACK, 0.14, colour)
+	kit.tube("Frame", T_SEAT2 - up * 0.35, T_BACK, 0.13, colour)
+	kit.tube("HeadTube", T_HEAD + Vector3.new(0, -0.3, 0.05), T_HEAD + Vector3.new(0, 0.3, -0.05), 0.28, colour)
+	for _, side in { -1, 1 } do
+		kit.tube("Fork", T_HEAD + Vector3.new(side * 0.18, -0.2, 0), T_FRONT + Vector3.new(side * 0.18, 0, 0), 0.1, CHROME)
+	end
+	-- front saddle and bars
+	kit.tube("SeatPost", T_SEAT - up * 0.3, T_SEAT, 0.1, CHROME)
+	kit.block("Saddle", Vector3.new(0.6, 0.18, 0.95), CFrame.new(T_SEAT + Vector3.new(0, 0.1, 0.05)), LEATHER, Enum.Material.Leather)
+	kit.tube("Stem", T_HEAD + up * 0.25, T_BAR, 0.12, CHROME)
+	for _, side in { -1, 1 } do
+		kit.tube("Bars", T_BAR, T_BAR + Vector3.new(side * 0.75, 0.05, 0.3), 0.1, CHROME)
+		kit.tube("Grip", T_BAR + Vector3.new(side * 0.75, 0.05, 0.3), T_BAR + Vector3.new(side * 0.95, 0.05, 0.5), 0.14, BLACK, Enum.Material.Rubber)
+	end
+	kit.block("Bell", Vector3.new(0.2, 0.2, 0.2), CFrame.new(T_BAR + Vector3.new(0.35, 0.12, 0.12)), CHROME, Enum.Material.Metal, "Ball")
+	-- the back rider's bars hang off the front seat post
+	local stoker = T_SEAT + Vector3.new(0, 0.55, 0.55)
+	kit.tube("StokerStem", T_SEAT + Vector3.new(0, -0.1, 0.2), stoker, 0.1, CHROME)
+	kit.tube("StokerBars", stoker + Vector3.new(-0.5, 0, 0.1), stoker + Vector3.new(0.5, 0, 0.1), 0.1, CHROME)
+	for _, side in { -1, 1 } do
+		kit.tube("Grip", stoker + Vector3.new(side * 0.4, 0, 0.1), stoker + Vector3.new(side * 0.55, 0, 0.1), 0.14, BLACK, Enum.Material.Rubber)
+	end
+	-- the back saddle is a real Seat (touching it does nothing; the prompt sits you down)
+	kit.tube("SeatPost", T_SEAT2 - up * 0.3, T_SEAT2, 0.1, CHROME)
+	local seat = Instance.new("Seat")
+	seat.Name = "BackSeat"
+	seat.Size = Vector3.new(0.6, 0.18, 0.95)
+	seat.CFrame = at * CFrame.new(T_SEAT2 + Vector3.new(0, 0.1, 0.05))
+	seat.Color = LEATHER
+	seat.Material = Enum.Material.Leather
+	seat.CanCollide = false
+	seat.CanTouch = false
+	seat.Massless = true
+	seat.TopSurface = Enum.SurfaceType.Smooth
+	seat.BottomSurface = Enum.SurfaceType.Smooth
+	seat.Parent = model
+	-- basket, rack and plate
+	kit.block("Basket", Vector3.new(1.1, 0.75, 0.8), CFrame.new(T_HEAD + Vector3.new(0, 0.55, -0.6)), WICKER, Enum.Material.Wood)
+	kit.block("BasketRim", Vector3.new(1.18, 0.08, 0.88), CFrame.new(T_HEAD + Vector3.new(0, 0.94, -0.6)), WICKER:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Wood)
+	kit.block("Rack", Vector3.new(0.7, 0.08, 1.0), CFrame.new(T_BACK + Vector3.new(0, WHEEL / 2 + 0.2, 0.1)), BLACK, Enum.Material.Metal)
+	local plate = kit.block("HirePlate", Vector3.new(0.8, 0.45, 0.04), CFrame.new(T_BACK + Vector3.new(0, WHEEL / 2 + 0.05, 0.62)), Color3.fromRGB(250, 250, 245))
+	Build.label(plate, Enum.NormalId.Back, "HIRE", Color3.fromRGB(30, 30, 35)).Font = Enum.Font.GothamBlack
+	local spinners: { BasePart } = {}
+	wheel(kit, T_FRONT, WHEEL, 0.2, CHROME, spinners)
+	wheel(kit, T_BACK, WHEEL, 0.2, CHROME, spinners)
+	local turning: { BasePart } = {}
+	cranks(kit, T_CRANK, turning)
+	cranks(kit, T_CRANK2, turning)
+	kit.tube("Chain", T_CRANK + Vector3.new(0.22, 0.3, 0), T_CRANK2 + Vector3.new(0.22, 0.3, 0), 0.05, Color3.fromRGB(60, 60, 65))
+	kit.tube("Chain", T_CRANK2 + Vector3.new(0.22, 0.3, 0), T_BACK + Vector3.new(0.22, 0.15, 0), 0.05, Color3.fromRGB(60, 60, 65))
+	return model, root, spinners, turning
+end
+
+-- A mobility scooter: four little wheels, a comfy seat with arms, a tiller
+-- with a basket, and the tall orange flag. Front is -Z.
+local S_SEAT = Vector3.new(0, 1.9, 0.6)
+local function makeScooter(at: CFrame, colour: Color3): (Model, BasePart, { BasePart }, { BasePart })
+	local model, kit, root = newKit(at)
+	model:SetAttribute("Kind", "scooter")
+	local spinners: { BasePart } = {}
+	for _, w in { Vector3.new(0.72, 0.5, -1.35), Vector3.new(-0.72, 0.5, -1.35), Vector3.new(0.8, 0.5, 1.35), Vector3.new(-0.8, 0.5, 1.35) } do
+		wheel(kit, w, 1, 0.34, Color3.fromRGB(150, 155, 160), spinners)
+	end
+	local trim = Color3.fromRGB(40, 40, 45)
+	kit.block("Deck", Vector3.new(1.3, 0.25, 3.3), CFrame.new(0, 0.72, 0), trim, Enum.Material.Rubber)
+	kit.block("Shroud", Vector3.new(1.75, 0.75, 0.95), CFrame.new(0, 1.0, -1.45), colour, Enum.Material.SmoothPlastic)
+	kit.block("ShroudNose", Vector3.new(1.75, 0.5, 0.5), CFrame.new(0, 1.12, -2.1) * CFrame.Angles(0, math.pi, 0), colour, Enum.Material.SmoothPlastic, "Wedge")
+	kit.block("Bumper", Vector3.new(1.6, 0.22, 0.2), CFrame.new(0, 0.55, -2.4), trim, Enum.Material.Rubber)
+	kit.block("Headlight", Vector3.new(0.4, 0.3, 0.1), CFrame.new(0, 1.25, -1.96), Color3.fromRGB(255, 250, 220), Enum.Material.Neon)
+	kit.block("RearBody", Vector3.new(1.85, 0.85, 1.05), CFrame.new(0, 1.1, 1.4), colour, Enum.Material.SmoothPlastic)
+	for _, side in { -1, 1 } do
+		kit.block("Reflector", Vector3.new(0.3, 0.18, 0.06), CFrame.new(side * 0.6, 1.2, 1.94), Color3.fromRGB(220, 40, 30), Enum.Material.Neon)
+	end
+	-- the seat: a padded cushion and back on a post, with armrests
+	kit.tube("SeatPost", Vector3.new(0, 0.8, S_SEAT.Z), Vector3.new(0, S_SEAT.Y - 0.2, S_SEAT.Z), 0.25, CHROME)
+	local cushion = Color3.fromRGB(45, 50, 60)
+	kit.block("Saddle", Vector3.new(1.4, 0.32, 1.15), CFrame.new(S_SEAT - Vector3.new(0, 0.12, 0)), cushion, Enum.Material.Leather)
+	kit.block("Backrest", Vector3.new(1.35, 1.25, 0.28), CFrame.new(0, S_SEAT.Y + 0.6, S_SEAT.Z + 0.62) * CFrame.Angles(math.rad(-8), 0, 0), cushion, Enum.Material.Leather)
+	for _, side in { -1, 1 } do
+		kit.block("Armrest", Vector3.new(0.16, 0.14, 0.95), CFrame.new(side * 0.74, S_SEAT.Y + 0.38, S_SEAT.Z - 0.05), cushion, Enum.Material.Leather)
+		kit.tube("ArmPost", Vector3.new(side * 0.74, S_SEAT.Y - 0.1, S_SEAT.Z + 0.35), Vector3.new(side * 0.74, S_SEAT.Y + 0.32, S_SEAT.Z + 0.35), 0.08, CHROME)
+	end
+	-- tiller, handlebar, dashboard, mirrors
+	local top = Vector3.new(0, 2.7, -1.15)
+	kit.tube("Tiller", Vector3.new(0, 1.2, -1.6), top, 0.22, colour)
+	kit.tube("Handlebar", top + Vector3.new(-0.65, 0.05, 0.1), top + Vector3.new(0.65, 0.05, 0.1), 0.12, trim)
+	for _, side in { -1, 1 } do
+		kit.tube("Grip", top + Vector3.new(side * 0.5, 0.05, 0.1), top + Vector3.new(side * 0.68, 0.05, 0.1), 0.17, BLACK, Enum.Material.Rubber)
+		kit.tube("MirrorArm", top + Vector3.new(side * 0.55, 0.05, 0.1), top + Vector3.new(side * 0.8, 0.45, 0), 0.05, trim)
+		kit.block("Mirror", Vector3.new(0.3, 0.2, 0.06), CFrame.new(top + Vector3.new(side * 0.82, 0.52, 0)), CHROME, Enum.Material.Glass)
+	end
+	kit.block("Dashboard", Vector3.new(0.55, 0.22, 0.4), CFrame.new(top + Vector3.new(0, 0.12, -0.05)), trim, Enum.Material.SmoothPlastic)
+	kit.block("BatteryLight", Vector3.new(0.3, 0.05, 0.12), CFrame.new(top + Vector3.new(0, 0.24, -0.05)), Color3.fromRGB(80, 255, 120), Enum.Material.Neon)
+	kit.block("Basket", Vector3.new(1.0, 0.55, 0.6), CFrame.new(0, 2.15, -1.8), WICKER, Enum.Material.Wood)
+	kit.block("BasketRim", Vector3.new(1.06, 0.07, 0.66), CFrame.new(0, 2.44, -1.8), WICKER:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Wood)
+	-- the tall flag, so everyone can see you coming
+	kit.tube("FlagPole", Vector3.new(0.72, 1.5, 1.8), Vector3.new(0.72, 5, 1.8), 0.06, Color3.fromRGB(240, 240, 240))
+	kit.block("Flag", Vector3.new(0.04, 0.55, 0.8), CFrame.new(0.72, 4.68, 2.22), Color3.fromRGB(255, 120, 30), Enum.Material.Fabric)
+	local plate = kit.block("HirePlate", Vector3.new(0.7, 0.3, 0.04), CFrame.new(0, 0.95, 1.95), Color3.fromRGB(250, 250, 245))
+	Build.label(plate, Enum.NormalId.Back, "HIRE", Color3.fromRGB(30, 30, 35)).Font = Enum.Font.GothamBlack
+	return model, root, spinners, {}
+end
+
+-- A swan pedalo: two floats under a white swan, a bench seat and a paddle
+-- wheel under the tail. Its origin is the waterline deck; front is -Z.
+local P_SEAT = Vector3.new(0, 1.0, 0.4)
+local P_CRANK = Vector3.new(0, 0.75, -0.95)
+local P_PADDLE = Vector3.new(0, -0.05, 2.25)
+local function makePedalo(at: CFrame, colour: Color3): (Model, BasePart, { BasePart }, { BasePart })
+	local model, kit, root = newKit(at)
+	model:SetAttribute("Kind", "pedalo")
+	local white = Color3.fromRGB(248, 248, 245)
+	local along = CFrame.Angles(0, math.pi / 2, 0) -- cylinders along Z
+	for _, x in { -1.15, 1.15 } do
+		kit.block("Float", Vector3.new(4.4, 0.9, 0.9), CFrame.new(x, -0.25, 0.1) * along, colour, Enum.Material.SmoothPlastic, "Cylinder")
+		kit.block("FloatNose", Vector3.new(0.9, 0.9, 0.9), CFrame.new(x, -0.25, -2.1), colour, Enum.Material.SmoothPlastic, "Ball")
+		kit.block("FloatStripe", Vector3.new(4.41, 0.18, 0.18), CFrame.new(x, -0.05, 0.1) * along * CFrame.new(0, 0, 0), white, Enum.Material.SmoothPlastic)
+	end
+	-- the swan's body: a tub with raised wings either side
+	kit.block("Body", Vector3.new(2.6, 0.55, 3.6), CFrame.new(0, 0.32, 0.25), white, Enum.Material.SmoothPlastic)
+	kit.block("Footwell", Vector3.new(1.8, 0.1, 1.2), CFrame.new(0, 0.62, -0.85), Color3.fromRGB(70, 140, 190), Enum.Material.Rubber)
+	for _, side in { -1, 1 } do
+		kit.block("Wing", Vector3.new(0.3, 0.95, 2.9), CFrame.new(side * 1.3, 0.95, 0.45) * CFrame.Angles(0, 0, math.rad(side * -8)), white, Enum.Material.SmoothPlastic)
+		kit.block("WingTip", Vector3.new(0.3, 0.6, 0.9), CFrame.new(side * 1.3, 1.25, 2.1) * CFrame.Angles(math.rad(-25), 0, math.rad(side * -8)), white, Enum.Material.SmoothPlastic)
+		for k = 0, 2 do
+			kit.block("Feather", Vector3.new(0.05, 0.12, 0.7), CFrame.new(side * 1.47, 1.1 - k * 0.22, 0.6 + k * 0.4) * CFrame.Angles(math.rad(-12), 0, math.rad(side * -8)), Color3.fromRGB(225, 228, 232))
+		end
+	end
+	kit.block("Tail", Vector3.new(1.8, 0.9, 0.8), CFrame.new(0, 0.95, 2.35), white, Enum.Material.SmoothPlastic, "Wedge")
+	-- neck and head, curving up from the front
+	local neck = { Vector3.new(0, 0.6, -1.65), Vector3.new(0, 1.35, -2.2), Vector3.new(0, 2.2, -2.4), Vector3.new(0, 2.95, -2.2) }
+	for i = 1, #neck - 1 do
+		kit.tube("Neck", neck[i], neck[i + 1], 0.55 - i * 0.05, white, Enum.Material.SmoothPlastic)
+		kit.block("NeckJoint", Vector3.new(0.55 - i * 0.05, 0.55 - i * 0.05, 0.55 - i * 0.05), CFrame.new(neck[i + 1]), white, Enum.Material.SmoothPlastic, "Ball")
+	end
+	local head = Vector3.new(0, 3.15, -2.35)
+	kit.block("Head", Vector3.new(0.62, 0.55, 0.75), CFrame.new(head), white, Enum.Material.SmoothPlastic, "Ball")
+	kit.block("BeakBase", Vector3.new(0.3, 0.25, 0.2), CFrame.new(head + Vector3.new(0, -0.05, -0.38)), Color3.fromRGB(30, 30, 30))
+	kit.block("Beak", Vector3.new(0.26, 0.2, 0.5), CFrame.new(head + Vector3.new(0, -0.08, -0.7)) * CFrame.Angles(math.rad(10), math.pi, 0), Color3.fromRGB(255, 140, 40), Enum.Material.SmoothPlastic, "Wedge")
+	for _, side in { -1, 1 } do
+		kit.block("Eye", Vector3.new(0.1, 0.1, 0.1), CFrame.new(head + Vector3.new(side * 0.27, 0.08, -0.15)), Color3.fromRGB(20, 20, 20), Enum.Material.SmoothPlastic, "Ball")
+	end
+	-- bench seat and backrest
+	kit.block("Saddle", Vector3.new(2.1, 0.25, 0.85), CFrame.new(P_SEAT - Vector3.new(0, 0.12, 0)), Color3.fromRGB(60, 120, 200), Enum.Material.Leather)
+	kit.block("Backrest", Vector3.new(2.1, 0.9, 0.2), CFrame.new(0, P_SEAT.Y + 0.4, P_SEAT.Z + 0.5) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(60, 120, 200), Enum.Material.Leather)
+	-- a steering lever beside the seat
+	kit.tube("Lever", Vector3.new(0.85, 0.7, -0.1), Vector3.new(0.85, 1.55, -0.3), 0.08, CHROME)
+	kit.block("LeverKnob", Vector3.new(0.18, 0.18, 0.18), CFrame.new(0.85, 1.58, -0.31), Color3.fromRGB(220, 50, 40), Enum.Material.SmoothPlastic, "Ball")
+	local plate = kit.block("HirePlate", Vector3.new(0.9, 0.35, 0.04), CFrame.new(0, 0.55, 2.08), Color3.fromRGB(250, 250, 245))
+	Build.label(plate, Enum.NormalId.Back, "PEDALO 7", Color3.fromRGB(30, 30, 35)).Font = Enum.Font.GothamBlack
+	-- pedals in the footwell and the paddle wheel under the tail: these turn
+	local turning: { BasePart } = {}
+	for _, side in { -1, 1 } do
+		local arm = kit.block("Crank", Vector3.new(0.08, 0.6, 0.12), CFrame.new(P_CRANK + Vector3.new(side * 0.3, side * 0.25, 0)), CHROME, Enum.Material.Metal)
+		arm:SetAttribute("Centre", P_CRANK)
+		table.insert(turning, arm)
+		local pedal = kit.block("Pedal", Vector3.new(0.4, 0.08, 0.25), CFrame.new(P_CRANK + Vector3.new(side * 0.45, side * 0.5, 0)), BLACK, Enum.Material.Rubber)
+		pedal:SetAttribute("Centre", P_CRANK)
+		table.insert(turning, pedal)
+	end
+	local spinners: { BasePart } = {}
+	for k = 0, 3 do
+		local blade = kit.block("Paddle", Vector3.new(1.2, 1.2, 0.08), CFrame.new(P_PADDLE) * CFrame.Angles(k * math.pi / 4, 0, 0), Color3.fromRGB(230, 70, 60), Enum.Material.SmoothPlastic)
+		blade:SetAttribute("Centre", P_PADDLE)
+		table.insert(spinners, blade)
+	end
+	return model, root, spinners, turning
+end
+
+type Maker = (at: CFrame, colour: Color3) -> (Model, BasePart, { BasePart }, { BasePart })
+local KINDS: { [string]: { make: Maker, seat: Vector3 } } = {
+	bike = { make = makeBike, seat = SEAT },
+	tandem = { make = makeTandem, seat = T_SEAT },
+	scooter = { make = makeScooter, seat = S_SEAT },
+	pedalo = { make = makePedalo, seat = P_SEAT },
+}
+Bikes.KINDS = { "bike", "tandem", "scooter", "pedalo" }
+
+-- The sea for pedalos: where you launch (beside the jetty, facing out to
+-- sea) and where you come back to on the sand.
+local WATER_DECK = -2.3 -- a little above the water, so the floats sit in it
+local LAUNCH = CFrame.new(-255.5, WATER_DECK, 76) * CFrame.Angles(0, math.pi, 0)
+local LANDING = Vector3.new(-261, -2, 52)
+local SEA_X = 320
+local SEA_NEAR, SEA_FAR = 67.5, 205
+
 type Ride = {
 	bike: Model,
+	kind: string,
 	speed: number,
+	hip: number,
+	jump: number,
+	ground: number,
 	conns: { RBXScriptConnection },
 }
 local riding: { [any]: Ride } = {}
 
 function Bikes.isRiding(player: Player): boolean
 	return riding[player] ~= nil
+end
+
+local function setGroup(character: Model, group: string)
+	for _, p in character:GetDescendants() do
+		if p:IsA("BasePart") and not p:IsDescendantOf(character:FindFirstChild("HireBike") or game) then
+			p.CollisionGroup = group
+		end
+	end
 end
 
 function Bikes.hopOff(player: Player | Model)
@@ -2777,18 +3176,32 @@ function Bikes.hopOff(player: Player | Model)
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			humanoid.WalkSpeed = ride.speed
+			humanoid.JumpPower = ride.jump
+			if humanoid.RigType == Enum.HumanoidRigType.R15 then
+				humanoid.HipHeight = ride.hip
+			end
+		end
+		if ride.kind == "pedalo" then
+			-- back to the beach by the jetty
+			setGroup(character, "Default")
+			if humanoid and humanoid.Health > 0 and character:IsDescendantOf(workspace) then
+				character:PivotTo(CFrame.new(LANDING + Vector3.new(0, ride.ground, 0)) * CFrame.Angles(0, math.pi, 0))
+			end
 		end
 	end
 end
 
--- Puts this player on a bike. Returns false if they can't ride just now.
-function Bikes.mount(player: Player): boolean
-	return Bikes.mountCharacter(player, player.Character)
+-- Puts this player on a hire (a bike unless `kind` says). Returns false if
+-- they can't ride just now.
+function Bikes.mount(player: Player, kind: string?): boolean
+	return Bikes.mountCharacter(player, player.Character, kind)
 end
 
 -- (`key` is the player, or the character itself for a test dummy)
-function Bikes.mountCharacter(player: Player | Model, character: Model?): boolean
-	if riding[player] then
+function Bikes.mountCharacter(player: Player | Model, character: Model?, kind: string?): boolean
+	local k = kind or "bike"
+	local spec = KINDS[k]
+	if riding[player] or not spec then
 		return false
 	end
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -2796,20 +3209,41 @@ function Bikes.mountCharacter(player: Player | Model, character: Model?): boolea
 	if not character or not humanoid or humanoid.Health <= 0 or humanoid.Sit or not root or not root:IsA("BasePart") then
 		return false
 	end
+	local ride: Ride = {
+		bike = nil :: any,
+		kind = k,
+		speed = humanoid.WalkSpeed,
+		hip = humanoid.HipHeight,
+		jump = humanoid.JumpPower,
+		ground = 0,
+		conns = {},
+	}
+	local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
 	-- how far the root is above the ground when standing
-	local ground = if humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight + root.Size.Y / 2 else root.Size.Y / 2 + 2
+	local ground = if r15 then humanoid.HipHeight + root.Size.Y / 2 else root.Size.Y / 2 + 2
+	ride.ground = ground
+	-- low seats (scooter, pedalo): sit the rider lower down
+	local seatGround = spec.seat.Y + 0.55
+	if r15 and seatGround < ground then
+		humanoid.HipHeight = seatGround - root.Size.Y / 2
+		ground = seatGround
+	end
+	if k == "pedalo" then
+		setGroup(character, "Pedalo")
+		character:PivotTo(LAUNCH * CFrame.new(0, ground + 0.1, spec.seat.Z))
+	end
 	local colour = COLOURS[math.random(1, #COLOURS)]
-	-- saddle under the hips: the bike's origin is `ground` below, a little forward
-	local at = root.CFrame * CFrame.new(0, -ground, -SEAT.Z)
-	local bike, bikeRoot, spinners, cranks = makeBike(at, colour)
+	-- seat under the hips: the vehicle's origin is `ground` below, a little forward
+	local at = root.CFrame * CFrame.new(0, -ground, -spec.seat.Z)
+	local bike, bikeRoot, spinners, turning = spec.make(at, colour)
 	for _, p in bike:GetDescendants() do
 		if p:IsA("BasePart") and p ~= bikeRoot then
-			local isSpinner = table.find(spinners, p) ~= nil or table.find(cranks, p) ~= nil
+			local isSpinner = table.find(spinners, p) ~= nil or table.find(turning, p) ~= nil
 			if isSpinner then
 				-- a Motor6D about the axle, so screens can spin it
 				local centre = p:GetAttribute("Centre") :: Vector3
 				local m = Instance.new("Motor6D")
-				m.Name = if table.find(cranks, p) then "CrankMotor" else "WheelMotor"
+				m.Name = if table.find(turning, p) then "CrankMotor" else "WheelMotor"
 				m.Part0 = bikeRoot
 				m.Part1 = p
 				m.C0 = CFrame.new(centre)
@@ -2829,13 +3263,17 @@ function Bikes.mountCharacter(player: Player | Model, character: Model?): boolea
 	weld.Name = "BikeWeld"
 	weld.Part0 = root
 	weld.Part1 = bikeRoot
-	weld.C0 = CFrame.new(0, -ground, -SEAT.Z)
+	weld.C0 = CFrame.new(0, -ground, -spec.seat.Z)
 	weld.Parent = bikeRoot
 	bike.Parent = character
+	ride.bike = bike
 
-	local ride: Ride = { bike = bike, speed = humanoid.WalkSpeed, conns = {} }
-	humanoid.WalkSpeed = Config.Bikes.RideSpeed
-	character:SetAttribute("Riding", true)
+	local kinds = Config.Bikes.Kinds
+	humanoid.WalkSpeed = kinds[k].Speed
+	if k == "scooter" or k == "pedalo" then
+		humanoid.JumpPower = 0 -- no hopping about in a scooter or a boat
+	end
+	character:SetAttribute("Riding", k)
 	CollectionService:AddTag(character, "BikeRider")
 	riding[player] = ride
 	table.insert(
@@ -2860,11 +3298,164 @@ function Bikes.mountCharacter(player: Player | Model, character: Model?): boolea
 			end
 		end)
 	)
+	-- a tandem: a friend can hop on the back (and you both go faster)
+	local back = bike:FindFirstChild("BackSeat")
+	if back and back:IsA("Seat") then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "HopOnBack"
+		prompt.ActionText = "Hop on the back"
+		prompt.ObjectText = "Tandem"
+		prompt.HoldDuration = 0.2
+		prompt.MaxActivationDistance = 8
+		prompt.RequiresLineOfSight = false
+		prompt:SetAttribute("PromptKind", "tandem")
+		prompt.Parent = back
+		local passenger: Model? = nil
+		table.insert(
+			ride.conns,
+			prompt.Triggered:Connect(function(who)
+				local c = who.Character
+				local h = c and c:FindFirstChildOfClass("Humanoid")
+				if (who :: any) == player or riding[who] or back.Occupant or not h or h.Health <= 0 or h.Sit then
+					return
+				end
+				back:Sit(h)
+			end)
+		)
+		table.insert(
+			ride.conns,
+			back:GetPropertyChangedSignal("Occupant"):Connect(function()
+				local occupant = back.Occupant
+				if passenger then
+					CollectionService:RemoveTag(passenger, "BikeRider")
+					passenger:SetAttribute("Riding", nil)
+					passenger = nil
+				end
+				local sat = occupant and occupant.Parent
+				if sat and sat:IsA("Model") then
+					passenger = sat
+					sat:SetAttribute("Riding", "passenger")
+					CollectionService:AddTag(sat, "BikeRider")
+				end
+				prompt.Enabled = occupant == nil
+				humanoid.WalkSpeed = if occupant then kinds.tandem.DuoSpeed or kinds.tandem.Speed else kinds.tandem.Speed
+			end)
+		)
+		table.insert(ride.conns, {
+			Disconnect = function()
+				if passenger then
+					CollectionService:RemoveTag(passenger, "BikeRider")
+					passenger:SetAttribute("Riding", nil)
+				end
+			end,
+		} :: any)
+	end
 	return true
 end
 
--- The hire stand: a hut with a counter, a sign and a rack of bikes.
-local function buildStand(parent: Instance): ProximityPrompt
+-- Off the back of a tandem (the passenger tapped Hop off).
+local function leaveBackSeat(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	if humanoid and seat and seat.Name == "BackSeat" then
+		local w = seat:FindFirstChild("SeatWeld")
+		if w then
+			w:Destroy()
+		end
+		humanoid.Sit = false
+	end
+end
+
+-- The sea for pedalos: an invisible floor on the water that only pedalo
+-- riders touch, fenced in between the beach and a line of buoys.
+local function buildSea(parent: Instance)
+	if not PhysicsService:IsCollisionGroupRegistered("Pedalo") then
+		PhysicsService:RegisterCollisionGroup("Pedalo")
+	end
+	if not PhysicsService:IsCollisionGroupRegistered("PedaloDeck") then
+		PhysicsService:RegisterCollisionGroup("PedaloDeck")
+	end
+	PhysicsService:CollisionGroupSetCollidable("PedaloDeck", "Default", false)
+	PhysicsService:CollisionGroupSetCollidable("PedaloDeck", "Pedalo", true)
+	local folder = Instance.new("Folder")
+	folder.Name = "PedaloSea"
+	folder.Parent = parent
+	local function invisible(name: string, size: Vector3, cf: CFrame)
+		local p = Build.part(folder, { Name = name, Size = size, CFrame = cf, Transparency = 1, CastShadow = false })
+		p.CollisionGroup = "PedaloDeck"
+		p.CanTouch = false
+	end
+	local mid = (SEA_NEAR + SEA_FAR) / 2
+	local depth = SEA_FAR - SEA_NEAR
+	invisible("PedaloWater", Vector3.new(SEA_X * 2, 1, depth), CFrame.new(0, WATER_DECK - 0.5, mid))
+	invisible("PedaloFence", Vector3.new(SEA_X * 2, 14, 1), CFrame.new(0, WATER_DECK + 6, SEA_NEAR - 0.5))
+	invisible("PedaloFence", Vector3.new(SEA_X * 2, 14, 1), CFrame.new(0, WATER_DECK + 6, SEA_FAR + 0.5))
+	invisible("PedaloFence", Vector3.new(1, 14, depth), CFrame.new(-SEA_X - 0.5, WATER_DECK + 6, mid))
+	invisible("PedaloFence", Vector3.new(1, 14, depth), CFrame.new(SEA_X + 0.5, WATER_DECK + 6, mid))
+	-- the buoys along the far edge, red and white
+	for x = -SEA_X + 10, SEA_X - 10, 40 do
+		local at = CFrame.new(x, -2.55, SEA_FAR)
+		Build.part(folder, { Name = "Buoy", Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.6, 1.6), CFrame = at, Color = if (x // 40) % 2 == 0 then Color3.fromRGB(230, 60, 50) else Color3.fromRGB(250, 250, 245), CanCollide = false })
+		Build.part(folder, { Name = "BuoyTop", Size = Vector3.new(0.15, 1.2, 0.15), CFrame = at * CFrame.new(0, 1.2, 0), Color = Color3.fromRGB(40, 40, 40), Material = Enum.Material.Metal, CanCollide = false })
+	end
+	-- a wooden jetty from the beach out past the shallows
+	local wood = Color3.fromRGB(125, 95, 70)
+	local jx = LANDING.X
+	local deck = Build.part(folder, { Name = "JettyDeck", Size = Vector3.new(3, 0.3, 36), CFrame = CFrame.new(jx, -1.15, 62), Color = wood, Material = Enum.Material.WoodPlanks })
+	Build.texture(deck, "planks", 3, 3, { Enum.NormalId.Top })
+	for z = 45, 79, 4 do
+		for _, side in { -1, 1 } do
+			Build.part(folder, { Name = "JettyPost", Shape = Enum.PartType.Cylinder, Size = Vector3.new(5, 0.4, 0.4), CFrame = CFrame.new(jx + side * 1.45, -3.2, z) * CFrame.Angles(0, 0, math.pi / 2), Color = wood:Lerp(Color3.new(0, 0, 0), 0.25), Material = Enum.Material.Wood })
+		end
+	end
+	Build.part(folder, { Name = "JettyStep", Size = Vector3.new(3, 0.8, 1.4), CFrame = CFrame.new(jx, -1.7, 43.4), Color = wood, Material = Enum.Material.WoodPlanks })
+	-- a mooring ring and a lifebuoy on a post at the end
+	local post = Build.part(folder, { Name = "LifebuoyPost", Size = Vector3.new(0.3, 3, 0.3), CFrame = CFrame.new(jx - 1.2, 0.5, 79), Color = wood, Material = Enum.Material.Wood })
+	local _ = post
+	Build.part(folder, { Name = "Lifebuoy", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 1.3, 1.3), CFrame = CFrame.new(jx - 1.2, 1.2, 78.8) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(255, 120, 40), CanCollide = false })
+	-- the sign at the beach end, with its own hire prompt
+	local sign = Build.part(folder, { Name = "PedaloSign", Size = Vector3.new(3.2, 1.3, 0.2), CFrame = CFrame.new(jx + 2.6, 0.8, 46) * CFrame.Angles(0, math.pi, 0), Color = Color3.fromRGB(250, 245, 230) })
+	Build.label(sign, Enum.NormalId.Front, "PEDALOS", Color3.fromRGB(30, 110, 110)).Font = Enum.Font.GothamBlack
+	Build.part(folder, { Name = "PedaloSignPost", Size = Vector3.new(0.25, 2.8, 0.25), CFrame = CFrame.new(jx + 2.6, -0.8, 46.2), Color = wood, Material = Enum.Material.Wood })
+	return sign
+end
+
+local function hirePrompt(parent: BasePart, kind: string, distance: number): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Rent_" .. kind
+	prompt.ActionText = "Rent a " .. Config.Bikes.Kinds[kind].Label
+	prompt.ObjectText = "Seaside Hire"
+	prompt.HoldDuration = 0.3
+	prompt.MaxActivationDistance = distance
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("PromptKind", "bike")
+	prompt:SetAttribute("Vehicle", kind)
+	prompt.Parent = parent
+	CollectionService:AddTag(prompt, "BikeHirePrompt")
+	return prompt
+end
+
+-- A parked one to look at (anchored, no prompt of its own).
+local function parked(folder: Instance, name: string, kind: string, at: CFrame, colour: Color3): Model
+	local model = KINDS[kind].make(at, colour)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+		end
+	end
+	local seat = model:FindFirstChild("BackSeat")
+	if seat and seat:IsA("Seat") then
+		seat.Disabled = true
+	end
+	model.Name = name
+	model.Parent = folder
+	return model
+end
+
+-- The hire stand: a hut with a counter, a sign, a rack of bikes, a tandem,
+-- a scooter and a pedalo on its trailer. Returns the prompts.
+local function buildStand(parent: Instance): { ProximityPrompt }
 	local folder = Instance.new("Folder")
 	folder.Name = "BikeHire"
 	folder.Parent = parent
@@ -2894,7 +3485,7 @@ local function buildStand(parent: Instance): ProximityPrompt
 	local title = Build.label(board, Enum.NormalId.Front, "BIKE HIRE", Color3.fromRGB(30, 110, 110))
 	title.Font = Enum.Font.GothamBlack
 	local post = part({ Name = "HirePriceSign", Size = Vector3.new(2.6, 1.6, 0.15), CFrame = at * CFrame.new(hutX - 3.6, 2.2, 1.4) * CFrame.Angles(math.rad(-10), math.pi, 0), Color = Color3.fromRGB(30, 30, 30), Material = Enum.Material.Slate })
-	local chalk = Build.label(post, Enum.NormalId.Front, "Ride anywhere!\nHop off any time", Color3.fromRGB(245, 245, 235))
+	local chalk = Build.label(post, Enum.NormalId.Front, "Bikes · Tandems\nScooters · Pedalos", Color3.fromRGB(245, 245, 235))
 	chalk.Font = Enum.Font.PermanentMarker
 	-- rack: a low steel rail with hoops, bikes parked with front wheels in it
 	part({ Name = "RackRail", Size = Vector3.new(11, 0.15, 0.15), CFrame = at * CFrame.new(-1, 0.4, -2.4), Color = CHROME, Material = Enum.Material.Metal })
@@ -2902,61 +3493,84 @@ local function buildStand(parent: Instance): ProximityPrompt
 		local x = -5.5 + i * 2.2
 		part({ Name = "RackHoop", Size = Vector3.new(0.12, 1.4, 0.12), CFrame = at * CFrame.new(x, 0.7, -2.4), Color = CHROME, Material = Enum.Material.Metal })
 		if i < 4 then
-			local model = makeBike(at * CFrame.new(x + 1.1, 0, -0.65) * CFrame.Angles(0, math.rad(if i % 2 == 0 then 3 else -3), 0), COLOURS[i + 1])
-			for _, p in model:GetDescendants() do
-				if p:IsA("BasePart") then
-					p.Anchored = true
-				end
-			end
-			model.Name = "ParkedBike"
-			model.Parent = folder
+			parked(folder, "ParkedBike", "bike", at * CFrame.new(x + 1.1, 0, -0.65) * CFrame.Angles(0, math.rad(if i % 2 == 0 then 3 else -3), 0), COLOURS[i + 1])
 		end
 	end
-	-- the prompt lives on the counter
+	-- a tandem along the front of the rack, the scooter by the hut, and a
+	-- pedalo on its trailer at the far end
+	local tandem = parked(folder, "ParkedTandem", "tandem", at * CFrame.new(-10.5, 0, 0.6) * CFrame.Angles(0, math.rad(90), 0), COLOURS[2])
+	local scooter = parked(folder, "ParkedScooter", "scooter", at * CFrame.new(13.6, 0, 0.2) * CFrame.Angles(0, math.rad(200), 0), Color3.fromRGB(170, 30, 45))
+	local trailerAt = at * CFrame.new(-18.5, 0, -0.4)
+	local steel = Color3.fromRGB(90, 95, 100)
+	part({ Name = "TrailerBed", Size = Vector3.new(3.2, 0.2, 5.4), CFrame = trailerAt * CFrame.new(0, 1.05, 0), Color = steel, Material = Enum.Material.DiamondPlate })
+	part({ Name = "TrailerBar", Size = Vector3.new(0.2, 0.2, 2.2), CFrame = trailerAt * CFrame.new(0, 0.9, -3.6), Color = steel, Material = Enum.Material.Metal })
+	part({ Name = "TrailerJockey", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 0.6, 0.25), CFrame = trailerAt * CFrame.new(0, 0.3, -4.5), Color = Color3.fromRGB(25, 25, 28), Material = Enum.Material.Rubber })
+	part({ Name = "TrailerLeg", Size = Vector3.new(0.12, 0.6, 0.12), CFrame = trailerAt * CFrame.new(0, 0.6, -4.5), Color = steel, Material = Enum.Material.Metal })
+	for _, side in { -1, 1 } do
+		part({ Name = "TrailerWheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 1.4, 1.4), CFrame = trailerAt * CFrame.new(side * 1.75, 0.7, 0.4), Color = Color3.fromRGB(25, 25, 28), Material = Enum.Material.Rubber })
+		part({ Name = "TrailerGuard", Size = Vector3.new(0.5, 0.1, 1.8), CFrame = trailerAt * CFrame.new(side * 1.75, 1.5, 0.4), Color = steel, Material = Enum.Material.Metal })
+	end
+	local pedalo = parked(folder, "ParkedPedalo", "pedalo", trailerAt * CFrame.new(0, 1.85, 0.2), COLOURS[1])
+	-- prompts: one on each, and the counter for bikes
+	local prompts: { ProximityPrompt } = {}
+	local function anchorAt(name: string, model: Model, height: number): BasePart
+		local cf = model:GetPivot()
+		return part({ Name = name, Size = Vector3.new(1, 1, 1), CFrame = cf * CFrame.new(0, height, 0), Transparency = 1, CanCollide = false })
+	end
+	table.insert(prompts, hirePrompt(anchorAt("TandemPrompt", tandem, 2.5), "tandem", 7))
+	table.insert(prompts, hirePrompt(anchorAt("ScooterPrompt", scooter, 2.5), "scooter", 7))
+	table.insert(prompts, hirePrompt(anchorAt("PedaloPrompt", pedalo, 1.5), "pedalo", 7))
 	local counter = folder:FindFirstChild("HireCounter") :: BasePart
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "RentBike"
-	prompt.ActionText = "Rent a bike"
-	prompt.ObjectText = "Bike Hire"
-	prompt.HoldDuration = 0.3
-	prompt.MaxActivationDistance = 12
-	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("PromptKind", "bike")
-	prompt.Parent = counter
-	CollectionService:AddTag(prompt, "BikeHirePrompt")
-	return prompt
+	table.insert(prompts, hirePrompt(counter, "bike", 10))
+	return prompts
 end
 
 export type Hooks = {
 	-- takes the price if the player can afford it; returns the price paid, or nil
-	pay: (player: Player) -> number?,
+	pay: (player: Player, kind: string) -> number?,
 	notify: (player: Player, kind: string, text: string) -> (),
 }
 
 function Bikes.start(parent: Instance, remote: RemoteEvent, hooks: Hooks)
-	local prompt = buildStand(parent)
-	prompt.Triggered:Connect(function(player)
-		if riding[player] then
-			hooks.notify(player, "info", "You're already on a bike!")
-			return
-		end
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if not humanoid or humanoid.Health <= 0 or humanoid.Sit then
-			return
-		end
-		local paid = hooks.pay(player)
-		if not paid then
-			hooks.notify(player, "warn", "Not enough cash to hire a bike yet.")
-			return
-		end
-		if Bikes.mount(player) then
-			hooks.notify(player, "buy", "Enjoy the ride! Tap Hop off when you're done.")
-		end
-	end)
+	local prompts = buildStand(parent)
+	local sign = buildSea(parent)
+	table.insert(prompts, hirePrompt(sign, "pedalo", 8))
+	for _, prompt in prompts do
+		local kind = prompt:GetAttribute("Vehicle") :: string
+		prompt.Triggered:Connect(function(player)
+			if riding[player] then
+				hooks.notify(player, "info", "Hop off first, then hire another.")
+				return
+			end
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if not humanoid or humanoid.Health <= 0 or humanoid.Sit then
+				return
+			end
+			local label = Config.Bikes.Kinds[kind].Label
+			local paid = hooks.pay(player, kind)
+			if not paid then
+				hooks.notify(player, "warn", "Not enough cash to hire a " .. label .. " yet.")
+				return
+			end
+			if Bikes.mount(player, kind) then
+				local tips = {
+					bike = "Enjoy the ride! Tap Hop off when you're done.",
+					tandem = "Tandem time! A friend can hop on the back to go faster.",
+					scooter = "Off you pootle! Tap Hop off when you're done.",
+					pedalo = "Pedal away! Stay inside the buoys. Hop off to come ashore.",
+				}
+				hooks.notify(player, "buy", tips[kind])
+			end
+		end)
+	end
 	remote.OnServerEvent:Connect(function(player, what)
 		if what == "off" then
-			Bikes.hopOff(player)
+			if riding[player] then
+				Bikes.hopOff(player)
+			else
+				leaveBackSeat(player)
+			end
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
@@ -5147,6 +5761,8 @@ export type Queue = {
 	onPay: () -> number,
 	-- a VIP was served by `player`; returns the tip shown above their head
 	onVip: ((player: Player, name: string) -> number)?,
+	onVipLost: (() -> ())?,
+	review: (() -> string?)?, -- a review to show over a customer's head, sometimes
 	pendingVip: string?,
 	callVip: (self: Queue, name: string) -> (),
 	stop: (self: Queue) -> (),
@@ -5184,6 +5800,9 @@ local function waitForService(q: Queue, npc: Npc)
 	if not served then
 		npc.tag.Text = "Hmph! Too slow."
 		npc.tag.TextColor3 = Color3.fromRGB(255, 140, 120)
+		if q.onVipLost then
+			q.onVipLost()
+		end
 	end
 end
 
@@ -5219,6 +5838,16 @@ local function runCustomer(q: Queue, npc: Npc)
 			if paid > 0 and not npc.vip then
 				npc.tag.Text = "+£" .. paid;
 				(npc.tag.Parent :: BillboardGui).Enabled = true
+				-- some leave a review as they go
+				local said = if q.review then q.review() else nil
+				if said then
+					local tag = npc.tag
+					task.delay(1.3, function()
+						if tag.Parent then
+							tag.Text = "“" .. said .. "”"
+						end
+					end)
+				end
 			end
 			table.remove(q.line, 1)
 			break
@@ -5377,6 +6006,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
 local Remotes = require(script.Parent.Remotes)
+local Weather = require(script.Parent.Weather)
 
 export type Hooks = {
 	isRushActive: () -> boolean,
@@ -5513,6 +6143,7 @@ function Events.start(kind: string): boolean
 		driveCoach(true)
 		tell("🚌 A coach party has arrived! Busy queues and +50% cash for " .. seconds .. "s!")
 	else
+		Weather.set("sunny", seconds, true) -- clear skies to go with it
 		tell("☀️ Sunny spell! Everyone earns +25% for " .. math.floor(seconds / 60) .. " minutes!")
 	end
 	local myEnd = endsAt
@@ -6438,6 +7069,8 @@ export type Plot = typeof(setmetatable(
 		tillPad: BasePart,
 		tillLabel: TextLabel,
 		ownerLabel: TextLabel,
+		ratingLabel: TextLabel,
+		reviewLabel: TextLabel,
 		menuLabel: TextLabel,
 		onButton: ((Player, string) -> ())?,
 		onTill: ((Player) -> ())?,
@@ -6721,6 +7354,28 @@ function Plot.new(index: number): Plot
 		Color = Color3.fromRGB(40, 150, 140),
 	})
 	self.ownerLabel = Build.label(post, Enum.NormalId.Front, "Free plot", Color3.fromRGB(30, 90, 170))
+	-- the star rating hangs under the name, with the latest review below it
+	local starBoard = Build.part(model, {
+		Name = "RatingBoard",
+		Size = Vector3.new(6.4, 1.1, 0.25),
+		CFrame = self:at(-17, 3.05, 19.2) * CFrame.Angles(0, math.pi, 0),
+		Color = Color3.fromRGB(25, 60, 55),
+		Material = Enum.Material.Wood,
+	})
+	self.ratingLabel = Build.label(starBoard, Enum.NormalId.Front, "", Color3.fromRGB(255, 205, 60))
+	self.ratingLabel.Font = Enum.Font.GothamBlack
+	local card = Build.part(model, {
+		Name = "ReviewCard",
+		Size = Vector3.new(6.4, 0.9, 0.2),
+		CFrame = self:at(-17, 1.95, 19.2) * CFrame.Angles(0, math.pi, 0),
+		Color = Color3.fromRGB(250, 246, 235),
+		Material = Enum.Material.SmoothPlastic,
+	})
+	self.reviewLabel = Build.label(card, Enum.NormalId.Front, "", Color3.fromRGB(60, 60, 70))
+	self.reviewLabel.Font = Enum.Font.GothamMedium
+	for _, x in { -19.8, -14.2 } do
+		Build.part(model, { Name = "RatingChain", Size = Vector3.new(0.08, 0.25, 0.08), CFrame = self:at(x, 2.47, 19.2), Color = Color3.fromRGB(150, 150, 155), Material = Enum.Material.Metal })
+	end
 	-- other players like this chippy here (the client hides it from the owner)
 	local like = Instance.new("ProximityPrompt")
 	like.Name = "LikePrompt"
@@ -6794,10 +7449,24 @@ function Plot.setLikes(self: Plot, likes: number)
 	end
 end
 
+-- Show the star rating (1..5) and, if given, a customer's latest review.
+function Plot.setRating(self: Plot, rating: number, review: string?)
+	if not self.owner then
+		return
+	end
+	local whole = math.clamp(math.floor(rating + 0.5), 1, 5)
+	self.ratingLabel.Text = string.rep("★", whole) .. string.rep("☆", 5 - whole) .. string.format("  %.1f", rating)
+	if review then
+		self.reviewLabel.Text = "“" .. review .. "”"
+	end
+end
+
 -- Clear everything the last owner bought so the plot is fresh.
 function Plot.release(self: Plot)
 	self.owner = nil
 	self.ownerLabel.Text = "Free plot"
+	self.ratingLabel.Text = ""
+	self.reviewLabel.Text = ""
 	self.likePrompt.Enabled = false
 	self.model:SetAttribute("OwnerUserId", nil)
 	for id, folder in self.built do
@@ -7627,6 +8296,386 @@ return Rigs
       </Item>
       <Item class="ModuleScript" referent="53">
         <Properties>
+          <string name="Name">Rival</string>
+          <string name="Source"><![CDATA[--!strict
+-- The rival chippy van. Every so often Greasy Gary's van drives along the
+-- cycle lane and parks in front of someone's chippy. While it's there it
+-- pinches customers (yours come more slowly) and sells its own chips.
+--
+-- It's a race: every customer you serve scores 1, a perfect basket 2 and a
+-- VIP 3, while Gary scores one sale every so often. Get far enough ahead and
+-- Gary gives up and drives off early (a cash prize and a boost to your star
+-- rating); if time runs out, whoever sold more wins.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Build = require(script.Parent.Build)
+local Rigs = require(script.Parent.Rigs)
+
+local Rival = {}
+
+export type Hooks = {
+	-- players who could get a visit (settled in, not new)
+	candidates: () -> { Player },
+	-- where their chippy is (the plot's CFrame: front faces +Z)
+	plotCFrame: (player: Player) -> CFrame?,
+	-- their customer interval right now, in seconds
+	interval: (player: Player) -> number,
+	-- the visit is over: `won` if the player out-sold Gary
+	finished: (player: Player, won: boolean, yours: number, gary: number) -> (),
+	notify: (player: Player, kind: string, text: string) -> (),
+}
+
+type Visit = {
+	player: Player,
+	van: Model,
+	yours: number,
+	gary: number, -- whole sales
+	garySales: number, -- running total, with the part-made sale
+	endsAt: number,
+	startedAt: number,
+	label: TextLabel,
+	leaving: boolean,
+	led: boolean,
+}
+
+local visits: { [Player]: Visit } = {}
+local hooks: Hooks? = nil
+
+local MAROON = Color3.fromRGB(120, 30, 45)
+local MUSTARD = Color3.fromRGB(235, 180, 40)
+local CREAM = Color3.fromRGB(245, 236, 210)
+local BLACK = Color3.fromRGB(25, 25, 28)
+local CHROME = Color3.fromRGB(200, 205, 210)
+
+-- Gary's van, in its own space: ground at y = 0, the hatch on the +Z side,
+-- the cab at -X.
+local function buildVan(at: CFrame): (Model, { BasePart }, TextLabel)
+	local model = Instance.new("Model")
+	model.Name = "RivalVan"
+	local parts: { BasePart } = {}
+	local function part(props: { [string]: any }, local_: CFrame): BasePart
+		props.CFrame = at * local_
+		local p = Build.part(model, props :: any)
+		table.insert(parts, p)
+		return p
+	end
+	-- body and cab
+	local body = part({ Name = "VanBody", Size = Vector3.new(7, 4.2, 3.8), Color = MAROON, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 3.1, 0))
+	Build.texture(body, "metal", 6, 6)
+	part({ Name = "VanStripe", Size = Vector3.new(7.02, 0.5, 3.82), Color = MUSTARD, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 1.6, 0))
+	part({ Name = "VanRoof", Size = Vector3.new(7.2, 0.3, 4), Color = CREAM, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 5.35, 0))
+	part({ Name = "VanCab", Size = Vector3.new(2.6, 3, 3.7), Color = MAROON, Material = Enum.Material.SmoothPlastic }, CFrame.new(-4, 2.5, 0))
+	part({ Name = "VanBonnet", Size = Vector3.new(1, 1.4, 3.7), Color = MAROON, Material = Enum.Material.SmoothPlastic }, CFrame.new(-5.75, 1.7, 0))
+	part({ Name = "Windscreen", Size = Vector3.new(0.1, 1.3, 3.3), Color = Color3.fromRGB(150, 190, 210), Material = Enum.Material.Glass, Transparency = 0.35 }, CFrame.new(-5.2, 3.4, 0) * CFrame.Angles(0, 0, math.rad(-18)))
+	for _, side in { -1, 1 } do
+		part({ Name = "CabWindow", Size = Vector3.new(1.6, 1.2, 0.08), Color = Color3.fromRGB(150, 190, 210), Material = Enum.Material.Glass, Transparency = 0.35 }, CFrame.new(-4, 3.3, side * 1.86))
+		part({ Name = "Headlight", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 0.5, 0.5), Color = Color3.fromRGB(255, 250, 220), Material = Enum.Material.Neon }, CFrame.new(-6.27, 1.9, side * 1.3))
+	end
+	part({ Name = "Grille", Size = Vector3.new(0.08, 0.6, 1.6), Color = CHROME, Material = Enum.Material.Metal }, CFrame.new(-6.27, 1.6, 0))
+	part({ Name = "Bumper", Size = Vector3.new(0.3, 0.35, 3.9), Color = CHROME, Material = Enum.Material.Metal }, CFrame.new(-6.35, 0.95, 0))
+	part({ Name = "Bumper", Size = Vector3.new(0.3, 0.35, 3.9), Color = CHROME, Material = Enum.Material.Metal }, CFrame.new(4.2, 0.95, 0))
+	-- wheels
+	for _, x in { -4.6, 2.8 } do
+		for _, side in { -1, 1 } do
+			part({ Name = "VanWheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 1.7, 1.7), Color = BLACK, Material = Enum.Material.Rubber }, CFrame.new(x, 0.85, side * 1.75) * CFrame.Angles(0, math.pi / 2, 0))
+			part({ Name = "Hubcap", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.62, 0.8, 0.8), Color = CHROME, Material = Enum.Material.Metal }, CFrame.new(x, 0.85, side * 1.75) * CFrame.Angles(0, math.pi / 2, 0))
+		end
+	end
+	-- the serving hatch on the promenade side, its awning and counter
+	part({ Name = "Hatch", Size = Vector3.new(4, 1.8, 0.1), Color = Color3.fromRGB(30, 25, 25), Material = Enum.Material.SmoothPlastic }, CFrame.new(1.2, 3.6, 1.91))
+	part({ Name = "HatchCounter", Size = Vector3.new(4.2, 0.18, 0.8), Color = CHROME, Material = Enum.Material.Metal }, CFrame.new(1.2, 2.65, 2.3))
+	for i = 0, 5 do
+		part({
+			Name = "VanAwning",
+			Size = Vector3.new(4.4 / 6, 0.08, 1.3),
+			Color = if i % 2 == 0 then MUSTARD else CREAM,
+			Material = Enum.Material.Fabric,
+		}, CFrame.new(1.2 - 2.2 + 4.4 / 12 + i * 4.4 / 6, 4.85, 2.45) * CFrame.Angles(math.rad(-22), 0, 0))
+	end
+	-- a chimney with greasy smoke
+	local chimney = part({ Name = "Chimney", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 0.35, 0.35), Color = CHROME, Material = Enum.Material.Metal }, CFrame.new(3, 6, -1) * CFrame.Angles(0, 0, math.pi / 2))
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Rate = 4
+	smoke.Lifetime = NumberRange.new(2, 3)
+	smoke.Speed = NumberRange.new(2, 3)
+	smoke.Size = NumberSequence.new(0.4, 1.8)
+	smoke.Transparency = NumberSequence.new(0.5, 1)
+	smoke.Color = ColorSequence.new(Color3.fromRGB(150, 145, 140))
+	smoke.EmissionDirection = Enum.NormalId.Right
+	smoke.Parent = chimney
+	-- the name board on the roof and a menu on the side
+	local sign = part({ Name = "RivalSign", Size = Vector3.new(6, 1.2, 0.2), Color = MUSTARD, Material = Enum.Material.SmoothPlastic }, CFrame.new(0.6, 6.15, 0.6) * CFrame.Angles(0, math.pi, 0))
+	local signText = Build.label(sign, Enum.NormalId.Front, "GREASY GARY'S", MAROON)
+	signText.Font = Enum.Font.GothamBlack
+	local menu = part({ Name = "RivalMenu", Size = Vector3.new(1.4, 1.6, 0.08), Color = Color3.fromRGB(30, 30, 30), Material = Enum.Material.Slate }, CFrame.new(-1.75, 3.5, 1.92) * CFrame.Angles(0, math.pi, 0))
+	local menuText = Build.label(menu, Enum.NormalId.Front, "CHIPS\nSORT OF\n£££", CREAM)
+	menuText.Font = Enum.Font.PermanentMarker
+	for _, p in parts do
+		p.Anchored = true
+		p.CanCollide = false
+	end
+	-- the score, above the van
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "RivalScore"
+	billboard.Size = UDim2.fromScale(12, 2.6)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
+	billboard.MaxDistance = 220
+	billboard.LightInfluence = 0
+	billboard.Parent = sign
+	local label = Instance.new("TextLabel")
+	label.BackgroundColor3 = Color3.fromRGB(25, 20, 30)
+	label.BackgroundTransparency = 0.25
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.RichText = true
+	label.Text = ""
+	label.Parent = billboard
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.25, 0)
+	corner.Parent = label
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.04, 0)
+	pad.PaddingRight = UDim.new(0.04, 0)
+	pad.PaddingTop = UDim.new(0.08, 0)
+	pad.PaddingBottom = UDim.new(0.08, 0)
+	pad.Parent = label
+	model.PrimaryPart = body
+	return model, parts, label
+end
+
+-- Gary at the hatch and a couple of his customers (if rigs are ready).
+local function people(van: Model, at: CFrame)
+	local function place(look: Rigs.Look, cf: CFrame, name: string)
+		local rig = Rigs.rig(look)
+		if not rig then
+			return
+		end
+		rig.Name = name
+		rig:PivotTo(cf * CFrame.new(0, Rigs.rootHeight(rig), 0))
+		for _, p in rig:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Anchored = true
+				p.CanCollide = false
+			end
+		end
+		rig.Parent = van
+	end
+	-- Gary, behind the counter (stood on a crate inside), facing the promenade
+	place({ skin = Color3.fromRGB(240, 200, 170), shirt = Color3.fromRGB(240, 240, 235), trousers = Color3.fromRGB(40, 40, 50), build = 3 }, at * CFrame.new(1.2, 1.1, 1.0), "Gary")
+	place({ skin = Color3.fromRGB(200, 150, 110), shirt = Color3.fromRGB(60, 130, 200), trousers = Color3.fromRGB(50, 55, 70) }, at * CFrame.new(0.2, 0, 3.1) * CFrame.Angles(0, math.pi, 0), "GaryCustomer")
+	place({ skin = Color3.fromRGB(250, 215, 190), shirt = Color3.fromRGB(230, 120, 160), trousers = Color3.fromRGB(70, 60, 50) }, at * CFrame.new(2.4, 0, 3.2) * CFrame.Angles(0, math.pi * 0.92, 0), "GaryCustomer")
+end
+
+local function clock(seconds: number): string
+	seconds = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+local function refresh(v: Visit)
+	local ahead = v.yours >= v.gary
+	local you = if ahead then "#7CFF8A" else "#FFFFFF"
+	local gary = if ahead then "#FFFFFF" else "#FF8A7C"
+	v.label.Text = string.format(
+		'<font color="%s">YOU %d</font>  –  <font color="%s">%d GARY</font>\n<font size="18">%s  ·  get %d ahead to see him off</font>',
+		you,
+		v.yours,
+		gary,
+		v.gary,
+		clock(v.endsAt - os.clock()),
+		Config.Rival.WinLead
+	)
+end
+
+-- Where the van parks for this plot: on the cycle lane in front of the
+-- right-hand lawn, facing along the promenade.
+function Rival.parkingSpot(plotCF: CFrame): CFrame
+	local p = plotCF.Position
+	return CFrame.new(p.X + Config.Rival.ParkX, 0, Config.Rival.ParkZ)
+end
+
+local function driveAway(v: Visit)
+	if v.leaving then
+		return
+	end
+	v.leaving = true
+	visits[v.player] = nil
+	local van = v.van
+	local from = van:GetPivot()
+	local goal = from * CFrame.new(-90, 0, 0)
+	local t = 0
+	task.spawn(function()
+		while t < 1 and van.Parent do
+			t += task.wait() / 5
+			local e = t * t
+			van:PivotTo(from:Lerp(goal, math.min(1, e)))
+		end
+		van:Destroy()
+	end)
+end
+
+local function finish(v: Visit, won: boolean)
+	if v.leaving then
+		return
+	end
+	local h = hooks
+	driveAway(v)
+	if h then
+		h.finished(v.player, won, v.yours, v.gary)
+	end
+end
+
+-- Send Gary to this player's chippy now. Returns false if he can't go.
+function Rival.visit(player: Player): boolean
+	local h = hooks
+	if not h or visits[player] then
+		return false
+	end
+	local plotCF = h.plotCFrame(player)
+	if not plotCF then
+		return false
+	end
+	local spot = Rival.parkingSpot(plotCF)
+	local start = spot * CFrame.new(90, 0, 0)
+	local van, _, label = buildVan(start)
+	local pivot = Instance.new("Part")
+	pivot.Name = "RivalPivot"
+	pivot.Anchored = true
+	pivot.CanCollide = false
+	pivot.Transparency = 1
+	pivot.Size = Vector3.new(0.2, 0.2, 0.2)
+	pivot.CFrame = start
+	pivot.Parent = van
+	van.PrimaryPart = pivot
+	van.Parent = workspace
+	CollectionService:AddTag(van, "RivalVan")
+	local v: Visit = {
+		player = player,
+		van = van,
+		yours = 0,
+		gary = 0,
+		garySales = 0,
+		endsAt = os.clock() + Config.Rival.Seconds + 6,
+		startedAt = os.clock(),
+		label = label,
+		leaving = false,
+		led = false,
+	}
+	visits[player] = v
+	h.notify(player, "warn", "🚐 Greasy Gary's van has parked outside and is pinching your customers! Out-serve him: perfect chips count double.")
+	-- drive in and slow to a stop
+	task.spawn(function()
+		local t = 0
+		while t < 1 and van.Parent do
+			t += task.wait() / 5
+			local e = 1 - (1 - math.min(1, t)) ^ 2
+			van:PivotTo(start:Lerp(spot, e))
+		end
+		if van.Parent then
+			van:PivotTo(spot)
+			people(van, spot)
+			for _, p in van:GetChildren() do
+				if p:IsA("BasePart") and p.Name ~= "RivalPivot" then
+					p.CanCollide = true
+				end
+			end
+		end
+	end)
+	refresh(v)
+	return true
+end
+
+-- Points for the player (a customer served, perfect chips, a VIP).
+function Rival.score(player: Player, points: number)
+	local v = visits[player]
+	if not v or v.leaving then
+		return
+	end
+	v.yours += points
+	if not v.led and v.yours > v.gary then
+		v.led = true
+		if hooks then
+			(hooks :: Hooks).notify(player, "cash", "You're ahead of Gary! Keep serving!")
+		end
+	end
+	refresh(v)
+	if v.yours - v.gary >= Config.Rival.WinLead then
+		finish(v, true)
+	end
+end
+
+-- How much slower this player's customers come while Gary is here.
+function Rival.slowdown(player: Player): number
+	local v = visits[player]
+	return if v and not v.leaving then Config.Rival.Slowdown else 1
+end
+
+function Rival.isVisiting(player: Player): boolean
+	return visits[player] ~= nil
+end
+
+function Rival.start(h: Hooks)
+	hooks = h
+	local rng = Random.new()
+	local nextAt = os.clock() + rng:NextNumber(Config.Rival.FirstMin, Config.Rival.FirstMax)
+	local last = os.clock()
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			local now = os.clock()
+			local dt = now - last
+			last = now
+			-- Gary sells a little slower than your customers come
+			for player, v in visits do
+				if not player.Parent then
+					v.van:Destroy()
+					visits[player] = nil
+					continue
+				end
+				if now - v.startedAt > 6 then
+					v.garySales += dt / (h.interval(player) * Config.Rival.GaryPace)
+					v.gary = math.floor(v.garySales)
+				end
+				if now >= v.endsAt then
+					finish(v, v.yours > v.gary)
+				else
+					refresh(v)
+				end
+			end
+			if Config.Rival.Enabled and now >= nextAt then
+				nextAt = now + rng:NextNumber(Config.Rival.MinGap, Config.Rival.MaxGap)
+				local pool = {}
+				for _, p in h.candidates() do
+					if not visits[p] then
+						table.insert(pool, p)
+					end
+				end
+				if #pool > 0 then
+					Rival.visit(pool[rng:NextInteger(1, #pool)])
+				end
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		local v = visits[player]
+		if v then
+			v.van:Destroy()
+			visits[player] = nil
+		end
+	end)
+end
+
+return Rival
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="54">
+        <Properties>
           <string name="Name">Rush</string>
           <string name="Source"><![CDATA[--!strict
 -- Friday Night Rush: the whole server earns double for a few minutes.
@@ -7704,7 +8753,7 @@ return Rush
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="54">
+      <Item class="ModuleScript" referent="55">
         <Properties>
           <string name="Name">Saves</string>
           <string name="Source"><![CDATA[--!strict
@@ -7897,7 +8946,7 @@ return Saves
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="55">
+      <Item class="ModuleScript" referent="56">
         <Properties>
           <string name="Name">Scenery</string>
           <string name="Source"><![CDATA[--!strict
@@ -8468,7 +9517,7 @@ return Scenery
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="56">
+      <Item class="ModuleScript" referent="57">
         <Properties>
           <string name="Name">Seaside</string>
           <string name="Source"><![CDATA[--!strict
@@ -9397,7 +10446,7 @@ return Seaside
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="57">
+      <Item class="ModuleScript" referent="58">
         <Properties>
           <string name="Name">Shop</string>
           <string name="Source"><![CDATA[--!strict
@@ -9650,7 +10699,7 @@ return Shop
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="58">
+      <Item class="ModuleScript" referent="59">
         <Properties>
           <string name="Name">TestMenu</string>
           <string name="Source"><![CDATA[--!strict
@@ -9675,6 +10724,8 @@ export type Hooks = {
 	cyclePasses: (player: Player) -> string, -- returns the new mode
 	toggleNight: () -> boolean, -- returns true if it's now night
 	drizzle: () -> (),
+	nextWeather: () -> string, -- returns the new weather
+	rival: (player: Player) -> boolean,
 	startEvent: (player: Player, kind: string) -> boolean, -- "coach" | "sunny" | "boss"
 }
 
@@ -9742,6 +10793,12 @@ function TestMenu.start(hooks: Hooks)
 			Remotes.Notify:FireClient(player, "info", if isNight then "TEST: skipping to nightfall..." else "TEST: back to a sunny afternoon.")
 		elseif action == "drizzle" then
 			hooks.drizzle()
+		elseif action == "weather" then
+			Remotes.Notify:FireClient(player, "info", "TEST: weather is now " .. hooks.nextWeather() .. ".")
+		elseif action == "rival" then
+			if not hooks.rival(player) then
+				Remotes.Notify:FireClient(player, "warn", "TEST: Gary's already here (or you have no chippy).")
+			end
 		elseif action == "event" then
 			if arg ~= "coach" and arg ~= "sunny" and arg ~= "boss" then
 				return
@@ -9759,7 +10816,7 @@ return TestMenu
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="59">
+      <Item class="ModuleScript" referent="60">
         <Properties>
           <string name="Name">Town</string>
           <string name="Source"><![CDATA[--!strict
@@ -10902,7 +11959,7 @@ return Town
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="60">
+      <Item class="ModuleScript" referent="61">
         <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
@@ -10934,6 +11991,7 @@ local Likes = require(script.Parent.Likes)
 local Events = require(script.Parent.Events)
 local Arcade = require(script.Parent.Arcade)
 local Bikes = require(script.Parent.Bikes)
+local Rival = require(script.Parent.Rival)
 local Badges = require(script.Parent.Badges)
 local Decor = require(ReplicatedStorage.Shared.Decor)
 
@@ -10971,7 +12029,11 @@ end
 
 -- Everything that multiplies this player's cooking right now.
 local function boostFor(player: Player): number
-	local b = Rush.multiplier() * Events.multiplier()
+	local b = Rush.multiplier() * Events.multiplier() * Weather.cash()
+	local s = sessions[player]
+	if s then
+		b *= Economy.ratingMultiplier(s.state)
+	end
 	if Shop.has(player, "DoubleCash") then
 		b *= Config.PassEffects.DoubleCashMultiplier
 	end
@@ -10984,6 +12046,7 @@ local function publish(s: Session)
 	p:SetAttribute("Till", math.floor(s.state.till))
 	p:SetAttribute("Income", Economy.incomePerSecond(s.state, boostFor(p)))
 	p:SetAttribute("BikePrice", Economy.bikePrice(s.state))
+	p:SetAttribute("Rating", math.floor(s.state.rating * 10 + 0.5) / 10)
 	p:SetAttribute("Stage", Economy.currentStage(s.state))
 	local owned, total, nextStage = Economy.stageProgress(s.state)
 	p:SetAttribute("StageOwned", owned)
@@ -11114,6 +12177,34 @@ local function placeCharacter(plot: Plot.Plot, character: Model)
 	end)
 end
 
+-- Customers noticed something (a key of Config.Rating.Change): move the
+-- star rating, and say so when it crosses a whole star.
+-- Customers come a bit faster to a well-rated chippy (and slower to a poor one).
+local function ratingSpeedUp(s: Session): number
+	return 1 + Config.Rating.CustomersPerStar * (s.state.rating - 3)
+end
+
+-- Seconds between customers for this chippy right now.
+local function customerInterval(s: Session): number
+	local interval = Config.Customers.SpawnInterval[Economy.currentStage(s.state)] or Config.Customers.SpawnInterval.Van
+	interval /= Events.customerSpeedUp() * Weather.customers() * ratingSpeedUp(s)
+	interval *= Rival.slowdown(s.player)
+	return if Rush.isActive() then interval / Config.Rush.CustomerSpeedUp else interval
+end
+
+local function rate(s: Session, what: string)
+	local before = Economy.stars(s.state)
+	Economy.rate(s.state, what)
+	local after = Economy.stars(s.state)
+	if after > before then
+		notify(s.player, "buy", "⭐ Customers now rate your chippy " .. after .. " stars! +" .. math.floor(Config.Rating.CashPerStar * 100 + 0.5) .. "% cash per star over 3.")
+	elseif after < before then
+		notify(s.player, "warn", "Your rating slipped to " .. after .. " stars. Perfect chips and quick service win them back!")
+	end
+	s.plot:setRating(s.state.rating)
+	publish(s)
+end
+
 -- Someone served a VIP on `owner`'s plot. A helper splits the tip.
 local function vipServed(owner: Player, server: Player, name: string): number
 	local o = sessions[owner]
@@ -11121,6 +12212,8 @@ local function vipServed(owner: Player, server: Player, name: string): number
 		return 0
 	end
 	local tip = Economy.vipTip(o.state)
+	rate(o, "vip")
+	Rival.score(owner, Config.Rival.Points.vip)
 	local helper = if server ~= owner then sessions[server] else nil
 	if helper then
 		local helperShare = math.floor(tip * Config.Vip.HelperShare)
@@ -11237,19 +12330,30 @@ local function onPlayerAdded(player: Player)
 		s.lastPay = os.clock()
 		s.plot:refreshTill(s.state)
 		publish(s)
+		Rival.score(player, Config.Rival.Points.customer)
 		return paid
 	end, function()
-		local interval = Config.Customers.SpawnInterval[Economy.currentStage(s.state)]
-			or Config.Customers.SpawnInterval.Van
-		interval /= Events.customerSpeedUp()
-		return if Rush.isActive() then interval / Config.Rush.CustomerSpeedUp else interval
+		return customerInterval(s)
 	end)
 
 	if s.queue then
 		s.queue.onVip = function(server: Player, name: string): number
 			return vipServed(player, server, name)
 		end
+		s.queue.onVipLost = function()
+			rate(s, "vipLost")
+		end
+		-- now and then a customer leaves a review on the way out
+		s.queue.review = function(): string?
+			if Random.new():NextNumber() > Config.Rating.ReviewChance then
+				return nil
+			end
+			local text = Economy.review(s.state, Random.new():NextNumber())
+			s.plot:setRating(s.state.rating, text)
+			return text
+		end
 	end
+	s.plot:setRating(s.state.rating)
 
 	table.insert(
 		s.connections,
@@ -11310,9 +12414,10 @@ local function tick(dt: number)
 	local now = os.clock()
 	for _, s in sessions do
 		Economy.cook(s.state, dt, boostFor(s.player))
+		Economy.settleRating(s.state, dt)
 		if now >= s.nextRaidAt then
 			s.nextRaidAt = now + nextRaidDelay()
-			if s.state.stats.playSeconds >= Config.Gulls.NewPlayerGraceSeconds then
+			if s.state.stats.playSeconds >= Config.Gulls.NewPlayerGraceSeconds and not Weather.gullsAway() then
 				Gulls.raid(s.player, s.plot, Economy.currentStage(s.state))
 			end
 		end
@@ -11362,6 +12467,7 @@ local function gullSteal(owner: Player, factor: number): number
 		took += Economy.gullSteal(s.state)
 	end
 	if took > 0 then
+		rate(s, "gullStole")
 		s.plot:refreshTill(s.state)
 		publish(s)
 		notify(owner, "warn", "A gull nicked " .. Economy.formatCash(took) .. " from your till!")
@@ -11376,6 +12482,7 @@ local function gullShooed(shooer: Player, owner: Player, factor: number)
 		return
 	end
 	local bonus = Economy.shooBonus(os_.state) * factor
+	rate(os_, "gullShooed")
 	local helper = if shooer ~= owner then sessions[shooer] else nil
 	if helper then
 		local helperShare = math.floor(bonus * Config.Gulls.HelperShare)
@@ -11493,7 +12600,9 @@ local function cooked(player: Player, quality: string, where: Vector3)
 	local reward = Economy.cookReward(s.state, quality)
 	if quality == "perfect" then
 		s.state.stats.perfectFries += 1
+		Rival.score(player, Config.Rival.Points.perfect)
 	end
+	rate(s, quality)
 	if reward > 0 then
 		s.state.cash += reward
 		s.state.totalEarned += reward
@@ -11583,6 +12692,8 @@ function Tycoon.start()
 	TestMenu.start({
 		toggleNight = Weather.toggleNight,
 		drizzle = Weather.drizzle,
+		nextWeather = Weather.next,
+		rival = Rival.visit,
 		giveCash = giveCash,
 		resetSave = resetSave,
 		startRaid = function(player: Player): boolean
@@ -11672,12 +12783,12 @@ function Tycoon.start()
 		end,
 	})
 	Bikes.start(workspace:WaitForChild("Seafront"), Remotes.Bike, {
-		pay = function(player: Player): number?
+		pay = function(player: Player, kind: string): number?
 			local s = sessions[player]
 			if not s then
 				return nil
 			end
-			local price = Economy.bikePrice(s.state)
+			local price = Economy.bikePrice(s.state, kind)
 			if s.state.cash < price then
 				return nil
 			end
@@ -11685,6 +12796,44 @@ function Tycoon.start()
 			s.plot:refreshButtons(s.state)
 			publish(s)
 			return price
+		end,
+		notify = notify,
+	})
+	Rival.start({
+		candidates = function(): { Player }
+			local list = {}
+			for p, s in sessions do
+				if s.state.stats.playSeconds >= Config.Rival.MinPlaySeconds then
+					table.insert(list, p)
+				end
+			end
+			return list
+		end,
+		plotCFrame = function(player: Player): CFrame?
+			local s = sessions[player]
+			return if s then s.plot.cf else nil
+		end,
+		interval = function(player: Player): number
+			local s = sessions[player]
+			-- Gary's pace ignores his own slowdown on you
+			return if s then customerInterval(s) / Rival.slowdown(player) else 4
+		end,
+		finished = function(player: Player, won: boolean, yours: number, gary: number)
+			local s = sessions[player]
+			if not s then
+				return
+			end
+			if won then
+				local prize = math.max(Config.Rival.PrizeMin, math.floor(Economy.incomePerSecond(s.state) * Config.Rival.PrizeSeconds))
+				s.state.cash += prize
+				s.state.totalEarned += prize
+				s.plot:refreshButtons(s.state)
+				rate(s, "rivalBeaten")
+				notify(player, "buy", string.format("🏆 You out-served Greasy Gary %d to %d! He's driven off in a huff. +%s", yours, gary, Economy.formatCash(prize)))
+			else
+				rate(s, "rivalWon")
+				notify(player, "warn", string.format("Gary out-sold you %d to %d and drove off smug. Perfect chips count double next time!", gary, yours))
+			end
 		end,
 		notify = notify,
 	})
@@ -11766,7 +12915,7 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="61">
+      <Item class="ModuleScript" referent="62">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
@@ -13361,13 +14510,14 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="62">
+      <Item class="ModuleScript" referent="63">
         <Properties>
           <string name="Name">Weather</string>
           <string name="Source"><![CDATA[--!strict
--- Day and night, and the odd British drizzle. Looks only: nothing here
--- touches money. Clocks and flags are shared with every device through
--- Lighting and workspace attributes ("Night", "Raining").
+-- Day and night, and the weather (sunny, fair, drizzle, storm). Day and
+-- night are looks only; the weather also changes cash and customers (see
+-- Weather.cash/customers). Clocks and flags are shared with every device
+-- through Lighting and workspace attributes ("Night", "Weather", "Raining").
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -13453,9 +14603,39 @@ local function updateMist(cycle: number, clock: number)
 	end
 end
 
--- The odd drizzle ------------------------------------------------------------
-local raining = false
-local nextDrizzleAt = 0
+-- Weather spells -------------------------------------------------------------
+-- Sunny, fair, drizzle or storm, a few minutes each. Shared through
+-- workspace attributes: "Weather" (the kind), "WeatherEndsAt", "Raining"
+-- (drizzle or storm) and "Lightning" (server time of the latest flash).
+-- Each kind changes cash and how fast customers come (Config.Weather).
+local current: string = "fair"
+local endsAt = 0
+local rng = Random.new()
+
+local CLOUDS = {
+	sunny = { Cover = 0.3, Density = 0.45, Color = Color3.new(1, 1, 1) },
+	fair = { Cover = 0.5, Density = 0.6, Color = Color3.fromRGB(245, 245, 248) },
+	drizzle = { Cover = 0.85, Density = 0.8, Color = Color3.fromRGB(190, 195, 205) },
+	storm = { Cover = 0.97, Density = 1, Color = Color3.fromRGB(120, 125, 138) },
+}
+local SEA = {
+	sunny = { WaterWaveSize = 0.18, WaterWaveSpeed = 9 },
+	fair = { WaterWaveSize = 0.22, WaterWaveSpeed = 11 },
+	drizzle = { WaterWaveSize = 0.3, WaterWaveSpeed = 13 },
+	storm = { WaterWaveSize = 0.75, WaterWaveSpeed = 22 },
+}
+local WIND = {
+	sunny = Vector3.new(3, 0, 1),
+	fair = Vector3.new(5, 0, 2),
+	drizzle = Vector3.new(8, 0, 3),
+	storm = Vector3.new(30, 0, 12),
+}
+local NEWS = {
+	sunny = "☀️ The sun's out! The beach is packed: +10% cash.",
+	fair = "⛅ Clouds rolling in. Nice enough for a stroll.",
+	drizzle = "☔ Typical British summer! Everyone wants hot chips: +15% cash.",
+	storm = "⛈️ A storm's blowing in! The gulls are hiding: no raids till it passes.",
+}
 
 local function fadePuddles(on: boolean)
 	for _, p in CollectionService:GetTagged("Puddle") do
@@ -13465,32 +14645,85 @@ local function fadePuddles(on: boolean)
 	end
 end
 
-function Weather.drizzle()
-	if raining then
+function Weather.current(): string
+	return current
+end
+
+-- Cash multiplier for the weather right now.
+function Weather.cash(): number
+	return Config.Weather.Cash[current] or 1
+end
+
+-- How much faster customers come (more than 1 = faster).
+function Weather.customers(): number
+	return Config.Weather.Customers[current] or 1
+end
+
+function Weather.gullsAway(): boolean
+	return current == "storm"
+end
+
+function Weather.set(kind: string, seconds: number?, quiet: boolean?)
+	if not CLOUDS[kind] then
 		return
 	end
-	raining = true
-	workspace:SetAttribute("Raining", true)
+	local was = current
+	current = kind
+	endsAt = workspace:GetServerTimeNow() + (seconds or rng:NextNumber(Config.Weather.MinSeconds, Config.Weather.MaxSeconds))
+	workspace:SetAttribute("Weather", kind)
+	workspace:SetAttribute("WeatherEndsAt", endsAt)
+	local wet = kind == "drizzle" or kind == "storm"
+	workspace:SetAttribute("Raining", wet)
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	if clouds then
-		TweenService:Create(clouds, TweenInfo.new(8), { Cover = 0.85, Density = 0.8, Color = Color3.fromRGB(190, 195, 205) }):Play()
+		TweenService:Create(clouds, TweenInfo.new(10), CLOUDS[kind]):Play()
 	end
-	fadePuddles(true)
-	for _, player in Players:GetPlayers() do
-		Remotes.Notify:FireClient(player, "info", "☔ Typical British summer! Just a drizzle...")
-	end
-	task.delay(Config.Ambience.DrizzleSeconds, function()
-		raining = false
-		workspace:SetAttribute("Raining", false)
-		if clouds then
-			TweenService:Create(clouds, TweenInfo.new(10), { Cover = 0.45, Density = 0.6, Color = Color3.new(1, 1, 1) }):Play()
-		end
+	TweenService:Create(workspace.Terrain, TweenInfo.new(12), SEA[kind]):Play()
+	workspace.GlobalWind = WIND[kind]
+	if wet then
+		fadePuddles(true)
+	elseif was == "drizzle" or was == "storm" then
 		task.delay(20, function()
-			if not raining then
+			if current ~= "drizzle" and current ~= "storm" then
 				fadePuddles(false)
 			end
 		end)
-	end)
+	end
+	if not quiet and was ~= kind then
+		for _, player in Players:GetPlayers() do
+			Remotes.Notify:FireClient(player, "info", NEWS[kind])
+		end
+	end
+end
+
+local function pick(): string
+	local roll = rng:NextNumber()
+	local total = 0
+	for _, kind in { "sunny", "fair", "drizzle", "storm" } do
+		total += Config.Weather.Chance[kind] or 0
+		if roll < total then
+			-- no two storms in a row, and don't repeat the same weather
+			if kind == current then
+				return if kind == "sunny" then "fair" else "sunny"
+			end
+			return kind
+		end
+	end
+	return "fair"
+end
+
+-- Test menu: on to the next kind of weather (sunny, fair, drizzle, storm).
+function Weather.next(): string
+	local order = { "sunny", "fair", "drizzle", "storm" }
+	local i = table.find(order, current) or 0
+	local kind = order[i % #order + 1]
+	Weather.set(kind, 150)
+	return Config.Weather.Label[kind]
+end
+
+-- Test menu: start a drizzle (or a storm if already wet).
+function Weather.drizzle()
+	Weather.set(if current == "drizzle" then "storm" else "drizzle", 120)
 end
 
 -- Test menu: jump the clock to the evening (or back to midday).
@@ -13508,13 +14741,11 @@ end
 
 function Weather.start()
 	workspace:SetAttribute("Night", false)
-	workspace:SetAttribute("Raining", false)
 	workspace:SetAttribute("Mist", false)
+	Weather.set("sunny", rng:NextNumber(Config.Weather.MinSeconds, Config.Weather.MaxSeconds), true)
 	for _, tag in { "NightLight", "NightGlow" } do
 		CollectionService:GetInstanceAddedSignal(tag):Connect(applyNight)
 	end
-	local rng = Random.new()
-	nextDrizzleAt = os.clock() + rng:NextNumber(Config.Ambience.DrizzleMinGap, Config.Ambience.DrizzleMaxGap)
 	task.spawn(function()
 		while true do
 			if Config.Ambience.DayNightEnabled then
@@ -13526,9 +14757,13 @@ function Weather.start()
 				-- follows the night before it
 				updateMist(math.floor(t + 0.2), clock)
 			end
-			if Config.Ambience.DrizzleEnabled and os.clock() >= nextDrizzleAt then
-				nextDrizzleAt = os.clock() + Config.Ambience.DrizzleSeconds + rng:NextNumber(Config.Ambience.DrizzleMinGap, Config.Ambience.DrizzleMaxGap)
-				Weather.drizzle()
+			local now = workspace:GetServerTimeNow()
+			if Config.Weather.Enabled and now >= endsAt then
+				Weather.set(pick())
+			end
+			-- lightning now and then in a storm (screens flash, then thunder)
+			if current == "storm" and rng:NextNumber() < 0.5 * 0.08 then
+				workspace:SetAttribute("Lightning", now)
 			end
 			task.wait(0.5)
 		end
@@ -13539,7 +14774,7 @@ return Weather
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="63">
+      <Item class="ModuleScript" referent="64">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -13870,15 +15105,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="64">
+  <Item class="StarterPlayer" referent="65">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="65">
+    <Item class="StarterPlayerScripts" referent="66">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="66">
+      <Item class="LocalScript" referent="67">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -13910,7 +15145,7 @@ task.spawn(require(script.Life).start)
 task.spawn(require(script.Sky).start)
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="67">
+        <Item class="ModuleScript" referent="68">
           <Properties>
             <string name="Name">Ambience</string>
             <string name="Source"><![CDATA[--!strict
@@ -13928,6 +15163,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Sounds = require(script.Parent.Sounds)
 
 local Ambience = {}
 
@@ -14063,12 +15299,36 @@ local function startRain()
 		end
 	end)
 	local function update()
+		local weather = workspace:GetAttribute("Weather")
+		local storm = weather == "storm"
 		local on = workspace:GetAttribute("Raining") == true
-		rain.Rate = if on then 260 else 0
-		TweenService:Create(tint, TweenInfo.new(6), { Saturation = if on then -0.25 else 0, Brightness = if on then -0.05 else 0 }):Play()
+		-- a storm: heavy rain, slanting in the wind
+		rain.Rate = if storm then 900 elseif on then 260 else 0
+		rain.Speed = if storm then NumberRange.new(80, 95) else NumberRange.new(60, 70)
+		rain.Acceleration = if storm then Vector3.new(45, 0, 18) else Vector3.zero
+		rain.Transparency = NumberSequence.new(if storm then 0.3 else 0.45)
+		local saturation = if storm then -0.4 elseif on then -0.25 elseif weather == "sunny" then 0.06 else 0
+		local brightness = if storm then -0.1 elseif on then -0.05 elseif weather == "sunny" then 0.02 else 0
+		TweenService:Create(tint, TweenInfo.new(6), { Saturation = saturation, Brightness = brightness }):Play()
 	end
 	workspace:GetAttributeChangedSignal("Raining"):Connect(update)
+	workspace:GetAttributeChangedSignal("Weather"):Connect(update)
 	update()
+
+	-- lightning: two quick flashes, then thunder a moment later (sound
+	-- travels slower than light)
+	local flash = Instance.new("ColorCorrectionEffect")
+	flash.Name = "LightningFlash"
+	flash.Parent = Lighting
+	workspace:GetAttributeChangedSignal("Lightning"):Connect(function()
+		task.spawn(function()
+			for _, b in { 0.55, 0, 0.35, 0 } do
+				flash.Brightness = b
+				task.wait(if b > 0 then 0.06 else 0.09)
+			end
+		end)
+		task.delay(0.6 + math.random() * 1.6, Sounds.play, "Thunder")
+	end)
 end
 
 -- Friday Night Rush sparkle --------------------------------------------------
@@ -14278,12 +15538,12 @@ return Ambience
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="68">
+        <Item class="ModuleScript" referent="69">
           <Properties>
             <string name="Name">Bikes</string>
             <string name="Source"><![CDATA[--!strict
--- Hired bikes, on this player's screen:
---  * the "Rent a bike" prompt shows your price
+-- Hired bikes, tandems, scooters and pedalos, on this player's screen:
+--  * each "Rent a ..." prompt shows your price
 --  * while you ride: your walk animation is paused, and a "Hop off" button
 --    sits above the jump button (getting on a ride hops you off too)
 --  * every rider's legs pedal and wheels turn as fast as they're going
@@ -14295,6 +15555,7 @@ local RunService = game:GetService("RunService")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Ctx = require(script.Parent.Ctx)
 local Style = require(script.Parent.Style)
@@ -14303,17 +15564,64 @@ local Responsive = require(script.Parent.Responsive)
 local Bikes = {}
 
 local player = Players.LocalPlayer
-local WHEEL_CIRCUMFERENCE = 2.2 * math.pi
+-- how far one turn of the wheels carries you, by what you're on
+local ROLL: { [string]: number } = { bike = 2.2 * math.pi, tandem = 2.2 * math.pi, passenger = 2.2 * math.pi, scooter = math.pi, pedalo = 2.5 }
 
 type Rider = { wheel: number, crank: number }
+type Pose = { { any } }
 
--- the riding pose (R15): lean in and reach for the bars
-local POSE = {
-	{ "UpperTorso", "Waist", CFrame.Angles(math.rad(-12), 0, 0) },
-	{ "RightUpperArm", "RightShoulder", CFrame.Angles(math.rad(50), 0, math.rad(8)) },
-	{ "LeftUpperArm", "LeftShoulder", CFrame.Angles(math.rad(50), 0, math.rad(-8)) },
-	{ "RightLowerArm", "RightElbow", CFrame.Angles(math.rad(15), 0, 0) },
-	{ "LeftLowerArm", "LeftElbow", CFrame.Angles(math.rad(15), 0, 0) },
+local function r(x: number, y: number?, z: number?): CFrame
+	return CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
+end
+
+-- poses (R15), by what you're on: bikes lean in and reach for the bars,
+-- the scooter sits up straight, the pedalo leans back
+local LEAN: Pose = {
+	{ "UpperTorso", "Waist", r(-12) },
+	{ "RightUpperArm", "RightShoulder", r(50, 0, 8) },
+	{ "LeftUpperArm", "LeftShoulder", r(50, 0, -8) },
+	{ "RightLowerArm", "RightElbow", r(15) },
+	{ "LeftLowerArm", "LeftElbow", r(15) },
+}
+local POSES: { [string]: Pose } = {
+	bike = LEAN,
+	tandem = LEAN,
+	passenger = {
+		{ "UpperTorso", "Waist", r(-10) },
+		{ "RightUpperArm", "RightShoulder", r(42, 0, 6) },
+		{ "LeftUpperArm", "LeftShoulder", r(42, 0, -6) },
+		{ "RightLowerArm", "RightElbow", r(25) },
+		{ "LeftLowerArm", "LeftElbow", r(25) },
+	},
+	scooter = {
+		{ "RightUpperArm", "RightShoulder", r(40, 0, 6) },
+		{ "LeftUpperArm", "LeftShoulder", r(40, 0, -6) },
+		{ "RightLowerArm", "RightElbow", r(30) },
+		{ "LeftLowerArm", "LeftElbow", r(30) },
+		{ "RightUpperLeg", "RightHip", r(85, 0, -4) },
+		{ "LeftUpperLeg", "LeftHip", r(85, 0, 4) },
+		{ "RightLowerLeg", "RightKnee", r(-85) },
+		{ "LeftLowerLeg", "LeftKnee", r(-85) },
+	},
+	pedalo = {
+		{ "UpperTorso", "Waist", r(8) },
+		{ "RightUpperArm", "RightShoulder", r(20, 0, 10) },
+		{ "LeftUpperArm", "LeftShoulder", r(10, 0, -12) },
+		{ "RightLowerArm", "RightElbow", r(30) },
+		{ "LeftLowerArm", "LeftElbow", r(20) },
+	},
+}
+-- every joint any pose touches (to stand back up afterwards)
+local JOINTS = {
+	{ "UpperTorso", "Waist" },
+	{ "RightUpperArm", "RightShoulder" },
+	{ "LeftUpperArm", "LeftShoulder" },
+	{ "RightLowerArm", "RightElbow" },
+	{ "LeftLowerArm", "LeftElbow" },
+	{ "RightUpperLeg", "RightHip" },
+	{ "LeftUpperLeg", "LeftHip" },
+	{ "RightLowerLeg", "RightKnee" },
+	{ "LeftLowerLeg", "LeftKnee" },
 }
 local riders: { [Model]: Rider } = {}
 
@@ -14323,39 +15631,57 @@ local function motor(model: Instance, partName: string, jointName: string): Moto
 	return if j and j:IsA("Motor6D") then j else nil
 end
 
+-- the vehicle: your own, or the tandem you're sat on the back of
+local function vehicleOf(character: Model): Instance?
+	local own = character:FindFirstChild("HireBike")
+	if own then
+		return own
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local seat = humanoid and humanoid.SeatPart
+	return seat and seat.Parent
+end
+
 local function animate(dt: number)
-	for character, r in riders do
+	for character, rider in riders do
 		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local bike = character:FindFirstChild("HireBike")
-		if not root or not bike or not character.Parent then
-			riders[character] = nil
+		local kind = character:GetAttribute("Riding")
+		local vehicle = vehicleOf(character)
+		if not root or not vehicle or not character.Parent or type(kind) ~= "string" then
 			continue
 		end
 		local v = root.AssemblyLinearVelocity
 		local speed = Vector3.new(v.X, 0, v.Z).Magnitude
-		r.wheel += speed * dt / WHEEL_CIRCUMFERENCE * math.pi * 2
-		r.crank += speed * dt / WHEEL_CIRCUMFERENCE * math.pi * 2 * 0.45
-		for _, d in bike:GetDescendants() do
-			if d:IsA("Motor6D") then
-				d.Transform = CFrame.Angles(if d.Name == "CrankMotor" then -r.crank else -r.wheel, 0, 0)
+		local turn = speed * dt / (ROLL[kind :: string] or ROLL.bike) * math.pi * 2
+		rider.wheel += turn
+		rider.crank += turn * (if kind == "pedalo" then 1 else 0.45)
+		if kind ~= "passenger" then
+			for _, d in vehicle:GetDescendants() do
+				if d:IsA("Motor6D") then
+					d.Transform = CFrame.Angles(if d.Name == "CrankMotor" then -rider.crank else -rider.wheel, 0, 0)
+				end
 			end
 		end
-		for _, pose in POSE do
+		for _, pose in POSES[kind] or LEAN do
 			local j = motor(character, pose[1] :: string, pose[2] :: string)
 			if j then
 				j.Transform = pose[3] :: CFrame
 			end
 		end
+		if kind == "scooter" then
+			continue
+		end
 		-- legs follow the pedals: thighs forward, knees bending in turn
+		local reclined = kind == "pedalo"
 		for _, side in { "Right", "Left" } do
-			local a = r.crank + (if side == "Left" then math.pi else 0)
+			local a = rider.crank + (if side == "Left" then math.pi else 0)
 			local hip = motor(character, side .. "UpperLeg", side .. "Hip")
 			local knee = motor(character, side .. "LowerLeg", side .. "Knee")
 			if hip then
-				hip.Transform = CFrame.Angles(math.rad(38 + 18 * math.sin(a)), 0, 0)
+				hip.Transform = if reclined then r(62 + 16 * math.sin(a)) else r(38 + 18 * math.sin(a))
 			end
 			if knee then
-				knee.Transform = CFrame.Angles(math.rad(-50 - 28 * math.sin(a + 1.2)), 0, 0)
+				knee.Transform = if reclined then r(-30 - 26 * math.sin(a + 1.2)) else r(-50 - 28 * math.sin(a + 1.2))
 			end
 		end
 	end
@@ -14371,16 +15697,8 @@ local function stopRider(character: Instance)
 	if character:IsA("Model") then
 		riders[character] = nil
 		-- stand back up
-		for _, side in { "Right", "Left" } do
-			for _, pair in { { "UpperLeg", "Hip" }, { "LowerLeg", "Knee" } } do
-				local j = motor(character, side .. pair[1], side .. pair[2])
-				if j then
-					j.Transform = CFrame.identity
-				end
-			end
-		end
-		for _, pose in POSE do
-			local j = motor(character, pose[1] :: string, pose[2] :: string)
+		for _, pair in JOINTS do
+			local j = motor(character, pair[1], pair[2])
 			if j then
 				j.Transform = CFrame.identity
 			end
@@ -14442,7 +15760,7 @@ function Bikes.start(root: GuiObject)
 	-- your own ride: pause the walk animation while you pedal
 	local function onCharacter(character: Model)
 		local function update()
-			local on = character:GetAttribute("Riding") == true
+			local on = character:GetAttribute("Riding") ~= nil
 			button.Visible = on
 			local walker = character:FindFirstChild("Animate")
 			if walker and walker:IsA("LocalScript") then
@@ -14475,11 +15793,14 @@ function Bikes.start(root: GuiObject)
 		end
 	end)
 
-	-- the prompt shows your price
+	-- each prompt shows your price
 	local function price()
+		local base = Ctx.number("BikePrice")
 		for _, prompt in CollectionService:GetTagged("BikeHirePrompt") do
-			if prompt:IsA("ProximityPrompt") then
-				prompt.ActionText = "Rent a bike (" .. Economy.formatCash(Ctx.number("BikePrice")) .. ")"
+			local kind = prompt:GetAttribute("Vehicle")
+			local k = if type(kind) == "string" then Config.Bikes.Kinds[kind] else nil
+			if prompt:IsA("ProximityPrompt") and k then
+				prompt.ActionText = "Rent a " .. k.Label .. " (" .. Economy.formatCash(Economy.hirePrice(base, kind :: string)) .. ")"
 			end
 		end
 	end
@@ -14492,7 +15813,7 @@ return Bikes
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="69">
+        <Item class="ModuleScript" referent="70">
           <Properties>
             <string name="Name">Celebrate</string>
             <string name="Source"><![CDATA[--!strict
@@ -14627,7 +15948,7 @@ return Celebrate
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="70">
+        <Item class="ModuleScript" referent="71">
           <Properties>
             <string name="Name">ChatTag</string>
             <string name="Source"><![CDATA[--!strict
@@ -14659,7 +15980,7 @@ return ChatTag
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="71">
+        <Item class="ModuleScript" referent="72">
           <Properties>
             <string name="Name">Ctx</string>
             <string name="Source"><![CDATA[--!strict
@@ -14758,7 +16079,7 @@ return Ctx
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="72">
+        <Item class="ModuleScript" referent="73">
           <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
@@ -14887,7 +16208,7 @@ return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="73">
+        <Item class="ModuleScript" referent="74">
           <Properties>
             <string name="Name">Goals</string>
             <string name="Source"><![CDATA[--!strict
@@ -15036,7 +16357,7 @@ return Goals
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="74">
+        <Item class="ModuleScript" referent="75">
           <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
@@ -15281,7 +16602,7 @@ return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="75">
+        <Item class="ModuleScript" referent="76">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -15398,6 +16719,7 @@ function Hud.create(root: Frame): Hud
 	end
 	local income = chip("Income", "bolt", C.mint, 1)
 	local till = chip("Till", "till", Color3.fromRGB(255, 236, 200), 2)
+	local stars = chip("Rating", "star", C.gold, 3)
 
 	------------------------------------------------------------------ stage card
 	local stageCard = Style.glass(root, "StageCard")
@@ -15800,6 +17122,8 @@ function Hud.create(root: Frame): Hud
 		local rate = Ctx.number("Income")
 		income.Text = "+" .. (if rate < 10000 then Economy.formatRate(rate) else Economy.formatShort(rate)) .. "/s"
 		till.Text = "Till " .. Economy.formatShort(Ctx.number("Till"))
+		local rating = Ctx.attr("Rating")
+		stars.Text = string.format("%.1f", if type(rating) == "number" then rating else 3)
 
 		local stage = Ctx.attr("Stage")
 		local stageText = if type(stage) == "string" then stage else "Van"
@@ -15820,11 +17144,13 @@ function Hud.create(root: Frame): Hud
 		end
 		setStage(if total > 0 then owned / total else 0, Ctx.live)
 	end
-	Ctx.watch({ "Cash", "Till", "Income", "Stage", "StageOwned", "StageTotal", "NextStage", "Branches" }, refresh)
+	Ctx.watch({ "Cash", "Till", "Income", "Rating", "Stage", "StageOwned", "StageTotal", "NextStage", "Branches" }, refresh)
 	refresh()
 
 	local EVENT_NAMES: { [string]: string } = { coach = "COACH PARTY", sunny = "SUNNY +25%" }
 	local rushOn: boolean? = nil
+	local shownWeather: unknown = nil
+	local WEATHER_ICONS: { [string]: string } = { sunny = "sun", fair = "cloud", drizzle = "rain", storm = "storm" }
 	local function setRush(now: number)
 		local endsAt = workspace:GetAttribute("RushEndsAt")
 		local nextAt = workspace:GetAttribute("NextRushAt")
@@ -15840,8 +17166,12 @@ function Hud.create(root: Frame): Hud
 		else
 			rushText.Text = "Rush soon"
 		end
-		if active ~= rushOn then
+		-- between rushes the icon shows the weather
+		local weather = workspace:GetAttribute("Weather")
+		if active ~= rushOn or weather ~= shownWeather then
+			local started = active and not rushOn
 			rushOn = active
+			shownWeather = weather
 			rush.BackgroundColor3 = if active then C.orange else C.navy
 			rush.BackgroundTransparency = if active then 0 else 0.18
 			rushStroke.Color = if active then C.gold else C.white
@@ -15850,9 +17180,9 @@ function Hud.create(root: Frame): Hud
 			rushGrad.Color = if active
 				then ColorSequence.new(Color3.fromRGB(255, 240, 160), Color3.fromRGB(255, 170, 60))
 				else ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 180, 200))
-			rushIcon.Image = Style.iconId(if active then "flame" else "clock")
+			rushIcon.Image = Style.iconId(if active then "flame" else (if type(weather) == "string" then WEATHER_ICONS[weather] else nil) or "clock")
 			rushIcon.ImageColor3 = if active then C.white else C.gold
-			if active then
+			if started then
 				Style.popIn(rush)
 			end
 		end
@@ -15873,7 +17203,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="76">
+        <Item class="ModuleScript" referent="77">
           <Properties>
             <string name="Name">Interface</string>
             <string name="Source"><![CDATA[--!strict
@@ -15961,7 +17291,7 @@ return Interface
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="77">
+        <Item class="ModuleScript" referent="78">
           <Properties>
             <string name="Name">Life</string>
             <string name="Source"><![CDATA[--!strict
@@ -16719,7 +18049,7 @@ return Life
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="78">
+        <Item class="ModuleScript" referent="79">
           <Properties>
             <string name="Name">Modal</string>
             <string name="Source"><![CDATA[--!strict
@@ -17069,7 +18399,7 @@ return Modal
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="79">
+        <Item class="ModuleScript" referent="80">
           <Properties>
             <string name="Name">NpcAnimator</string>
             <string name="Source"><![CDATA[--!strict
@@ -17254,7 +18584,7 @@ return NpcAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="80">
+        <Item class="ModuleScript" referent="81">
           <Properties>
             <string name="Name">PromptFilter</string>
             <string name="Source"><![CDATA[--!strict
@@ -17350,7 +18680,7 @@ return PromptFilter
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="81">
+        <Item class="ModuleScript" referent="82">
           <Properties>
             <string name="Name">Responsive</string>
             <string name="Source"><![CDATA[--!strict
@@ -17496,7 +18826,7 @@ return Responsive
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="82">
+        <Item class="ModuleScript" referent="83">
           <Properties>
             <string name="Name">Rides</string>
             <string name="Source"><![CDATA[--!strict
@@ -17964,7 +19294,7 @@ return Rides
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="83">
+        <Item class="ModuleScript" referent="84">
           <Properties>
             <string name="Name">Settings</string>
             <string name="Source"><![CDATA[--!strict
@@ -18058,7 +19388,7 @@ return Settings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="84">
+        <Item class="ModuleScript" referent="85">
           <Properties>
             <string name="Name">Shop</string>
             <string name="Source"><![CDATA[--!strict
@@ -18365,7 +19695,7 @@ return Shop
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="85">
+        <Item class="ModuleScript" referent="86">
           <Properties>
             <string name="Name">Sky</string>
             <string name="Source"><![CDATA[--!strict
@@ -18549,7 +19879,7 @@ return Sky
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="86">
+        <Item class="ModuleScript" referent="87">
           <Properties>
             <string name="Name">Sounds</string>
             <string name="Source"><![CDATA[--!strict
@@ -18692,7 +20022,7 @@ end
 local waves: Sound? = nil
 -- Background sound for where you are: birdsong by the houses and parks,
 -- water and rigging at the harbour, bleeps inside the arcades.
-local ZONES = { "TownLoop", "HarbourLoop", "ArcadeLoop" }
+local ZONES = { "TownLoop", "HarbourLoop", "ArcadeLoop", "RainLoop", "StormLoop" }
 local zoneSounds: { [string]: Sound } = {}
 local function updateSounds()
 	local on = enabled("sound")
@@ -18747,8 +20077,11 @@ local function watchPosition()
 			local w = waves
 			if w and w.IsPlaying then
 				local near = math.clamp((p.Z + 20) / 80, 0.1, 1)
-				TweenService:Create(w, TweenInfo.new(0.5), { Volume = 0.45 * near }):Play()
+				-- the surf crashes harder in a storm
+				local rough = if workspace:GetAttribute("Weather") == "storm" then 1.6 else 1
+				TweenService:Create(w, TweenInfo.new(0.5), { Volume = 0.45 * near * rough }):Play()
 			end
+			local weather = workspace:GetAttribute("Weather")
 			local inArcade = false
 			for _, m in CollectionService:GetTagged("ArcadeMachine") do
 				if m:IsA("BasePart") and (m.Position - p).Magnitude < 16 then
@@ -18760,6 +20093,8 @@ local function watchPosition()
 				TownLoop = if p.Z < -36 or (math.abs(p.X) > 326 and p.Z < 18) then 0.5 else 0.08,
 				HarbourLoop = if p.X > 326 and p.Z > 17 then 0.55 else 0,
 				ArcadeLoop = if inArcade then 0.45 else 0,
+				RainLoop = if weather == "drizzle" then 0.4 elseif weather == "storm" then 0.25 else 0,
+				StormLoop = if weather == "storm" then 0.6 else 0,
 			}
 			for key, z in zoneSounds do
 				if z.IsPlaying then
@@ -18808,7 +20143,7 @@ return Sounds
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="87">
+        <Item class="ModuleScript" referent="88">
           <Properties>
             <string name="Name">Stats</string>
             <string name="Source"><![CDATA[--!strict
@@ -18936,7 +20271,7 @@ return Stats
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="88">
+        <Item class="ModuleScript" referent="89">
           <Properties>
             <string name="Name">Style</string>
             <string name="Source"><![CDATA[--!strict
@@ -19347,7 +20682,7 @@ return Style
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="89">
+        <Item class="ModuleScript" referent="90">
           <Properties>
             <string name="Name">StylePanel</string>
             <string name="Source"><![CDATA[--!strict
@@ -19563,7 +20898,7 @@ return StylePanel
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="90">
+        <Item class="ModuleScript" referent="91">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
@@ -19681,8 +21016,12 @@ function TestMenu.start(root: Frame, menuButton: GuiButton)
 	add("Day / night", "clock", Color3.fromRGB(70, 70, 150)).Activated:Connect(function()
 		Ctx.send("TestAction", "night")
 	end)
-	add("Start a drizzle", "sound", Color3.fromRGB(90, 130, 170)).Activated:Connect(function()
-		Ctx.send("TestAction", "drizzle")
+	add("Next weather", "rain", Color3.fromRGB(90, 130, 170)).Activated:Connect(function()
+		Ctx.send("TestAction", "weather")
+	end)
+	add("Rival van", "van", Color3.fromRGB(120, 30, 45)).Activated:Connect(function()
+		panel.close()
+		Ctx.send("TestAction", "rival")
 	end)
 	add("Coach party", "bolt", C.blue).Activated:Connect(function()
 		Ctx.send("TestAction", "event", "coach")
@@ -19751,7 +21090,7 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="91">
+        <Item class="ModuleScript" referent="92">
           <Properties>
             <string name="Name">Traffic</string>
             <string name="Source"><![CDATA[--!strict
@@ -20071,7 +21410,7 @@ return Traffic
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="92">
+        <Item class="ModuleScript" referent="93">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -20272,7 +21611,7 @@ return Tutorial
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="93">
+        <Item class="ModuleScript" referent="94">
           <Properties>
             <string name="Name">Wildlife</string>
             <string name="Source"><![CDATA[--!strict
@@ -20425,7 +21764,7 @@ return Wildlife
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="94">
+  <Item class="Workspace" referent="95">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

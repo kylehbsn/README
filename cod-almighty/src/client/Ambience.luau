@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Sounds = require(script.Parent.Sounds)
 
 local Ambience = {}
 
@@ -148,12 +149,36 @@ local function startRain()
 		end
 	end)
 	local function update()
+		local weather = workspace:GetAttribute("Weather")
+		local storm = weather == "storm"
 		local on = workspace:GetAttribute("Raining") == true
-		rain.Rate = if on then 260 else 0
-		TweenService:Create(tint, TweenInfo.new(6), { Saturation = if on then -0.25 else 0, Brightness = if on then -0.05 else 0 }):Play()
+		-- a storm: heavy rain, slanting in the wind
+		rain.Rate = if storm then 900 elseif on then 260 else 0
+		rain.Speed = if storm then NumberRange.new(80, 95) else NumberRange.new(60, 70)
+		rain.Acceleration = if storm then Vector3.new(45, 0, 18) else Vector3.zero
+		rain.Transparency = NumberSequence.new(if storm then 0.3 else 0.45)
+		local saturation = if storm then -0.4 elseif on then -0.25 elseif weather == "sunny" then 0.06 else 0
+		local brightness = if storm then -0.1 elseif on then -0.05 elseif weather == "sunny" then 0.02 else 0
+		TweenService:Create(tint, TweenInfo.new(6), { Saturation = saturation, Brightness = brightness }):Play()
 	end
 	workspace:GetAttributeChangedSignal("Raining"):Connect(update)
+	workspace:GetAttributeChangedSignal("Weather"):Connect(update)
 	update()
+
+	-- lightning: two quick flashes, then thunder a moment later (sound
+	-- travels slower than light)
+	local flash = Instance.new("ColorCorrectionEffect")
+	flash.Name = "LightningFlash"
+	flash.Parent = Lighting
+	workspace:GetAttributeChangedSignal("Lightning"):Connect(function()
+		task.spawn(function()
+			for _, b in { 0.55, 0, 0.35, 0 } do
+				flash.Brightness = b
+				task.wait(if b > 0 then 0.06 else 0.09)
+			end
+		end)
+		task.delay(0.6 + math.random() * 1.6, Sounds.play, "Thunder")
+	end)
 end
 
 -- Friday Night Rush sparkle --------------------------------------------------

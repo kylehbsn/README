@@ -91,6 +91,7 @@ function SaveLogic.serialize(state: Economy.State): { [string]: any }
 			items = items,
 		},
 		likesGiven = { day = state.likesGiven.day, ids = table.clone(state.likesGiven.ids) },
+		rating = math.floor(state.rating * 100 + 0.5) / 100,
 	}
 end
 
@@ -145,6 +146,7 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 	state.stats.perfectFries = math.floor(num(stats.perfectFries, 0))
 	state.stats.likes = math.floor(num(stats.likes, 0))
 	state.lastSeen = num(data.lastSeen, 0)
+	state.rating = math.clamp(num(data.rating, Config.Rating.Start), 1, 5)
 	local look: { [string]: any } = if type(data.look) == "table" then data.look :: any else {}
 	for _, slot in { "tiles", "floor", "awning" } do
 		if type(look[slot]) == "string" and #look[slot] <= 30 then

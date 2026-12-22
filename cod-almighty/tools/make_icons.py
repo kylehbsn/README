@@ -290,6 +290,71 @@ def lock():
     return img
 
 
+def sun():
+    img, d = canvas()
+    d.ellipse((146, 146, 366, 366), fill=W)
+    for i in range(8):
+        a = i * math.pi / 4
+        x1, y1 = 256 + math.cos(a) * 150, 256 + math.sin(a) * 150
+        x2, y2 = 256 + math.cos(a) * 235, 256 + math.sin(a) * 235
+        d.line([(x1, y1), (x2, y2)], fill=W, width=44)
+        d.ellipse((x2 - 22, y2 - 22, x2 + 22, y2 + 22), fill=W)
+    return img
+
+
+def cloud_shape(d, dy=0):
+    d.ellipse((60, 200 + dy, 220, 360 + dy), fill=W)
+    d.ellipse((150, 120 + dy, 350, 320 + dy), fill=W)
+    d.ellipse((290, 190 + dy, 450, 350 + dy), fill=W)
+    d.rounded_rectangle((110, 260 + dy, 410, 360 + dy), radius=50, fill=W)
+
+
+def cloud():
+    img, d = canvas()
+    cloud_shape(d, 10)
+    return img
+
+
+def rain():
+    img, d = canvas()
+    cloud_shape(d, -70)
+    for x in (150, 250, 350):
+        d.line([(x + 20, 330), (x - 10, 440)], fill=W, width=34)
+        d.ellipse((x - 27, 423, x + 7, 457), fill=W)
+    return img
+
+
+def storm():
+    img, d = canvas()
+    cloud_shape(d, -80)
+    d.polygon([(270, 250), (170, 380), (250, 380), (210, 490), (340, 330), (260, 330), (310, 250)], fill=W)
+    return img
+
+
+def van():
+    img, d = canvas()
+    d.rounded_rectangle((30, 140, 400, 390), radius=40, fill=W)
+    d.rounded_rectangle((380, 220, 490, 390), radius=30, fill=W)
+    d.rectangle((90, 190, 300, 270), fill=CLEAR)
+    d.ellipse((90, 340, 190, 440), fill=CLEAR)
+    d.ellipse((110, 360, 170, 420), fill=W)
+    d.ellipse((330, 340, 430, 440), fill=CLEAR)
+    d.ellipse((350, 360, 410, 420), fill=W)
+    return img
+
+
+def bike():
+    img, d = canvas()
+    d.ellipse((20, 250, 210, 440), outline=W, width=36)
+    d.ellipse((302, 250, 492, 440), outline=W, width=36)
+    d.line([(115, 345), (220, 200), (330, 200), (397, 345)], fill=W, width=34, joint="curve")
+    d.line([(220, 200), (260, 345), (115, 345)], fill=W, width=34, joint="curve")
+    d.line([(330, 200), (300, 120), (370, 110)], fill=W, width=30, joint="curve")
+    d.line([(190, 160), (260, 160)], fill=W, width=34)
+    d.line([(220, 200), (215, 165)], fill=W, width=30)
+    return img
+
+
 ICONS = {
     "cart": cart,
     "target": target,
@@ -316,6 +381,12 @@ ICONS = {
     "brush": brush,
     "heart": heart,
     "lock": lock,
+    "sun": sun,
+    "cloud": cloud,
+    "rain": rain,
+    "storm": storm,
+    "van": van,
+    "bike": bike,
 }
 
 

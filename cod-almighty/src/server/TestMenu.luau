@@ -20,6 +20,8 @@ export type Hooks = {
 	cyclePasses: (player: Player) -> string, -- returns the new mode
 	toggleNight: () -> boolean, -- returns true if it's now night
 	drizzle: () -> (),
+	nextWeather: () -> string, -- returns the new weather
+	rival: (player: Player) -> boolean,
 	startEvent: (player: Player, kind: string) -> boolean, -- "coach" | "sunny" | "boss"
 }
 
@@ -87,6 +89,12 @@ function TestMenu.start(hooks: Hooks)
 			Remotes.Notify:FireClient(player, "info", if isNight then "TEST: skipping to nightfall..." else "TEST: back to a sunny afternoon.")
 		elseif action == "drizzle" then
 			hooks.drizzle()
+		elseif action == "weather" then
+			Remotes.Notify:FireClient(player, "info", "TEST: weather is now " .. hooks.nextWeather() .. ".")
+		elseif action == "rival" then
+			if not hooks.rival(player) then
+				Remotes.Notify:FireClient(player, "warn", "TEST: Gary's already here (or you have no chippy).")
+			end
 		elseif action == "event" then
 			if arg ~= "coach" and arg ~= "sunny" and arg ~= "boss" then
 				return

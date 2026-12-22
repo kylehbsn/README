@@ -27,6 +27,7 @@ local Likes = require(script.Parent.Likes)
 local Events = require(script.Parent.Events)
 local Arcade = require(script.Parent.Arcade)
 local Bikes = require(script.Parent.Bikes)
+local Rival = require(script.Parent.Rival)
 local Badges = require(script.Parent.Badges)
 local Decor = require(ReplicatedStorage.Shared.Decor)
 
@@ -64,7 +65,11 @@ end
 
 -- Everything that multiplies this player's cooking right now.
 local function boostFor(player: Player): number
-	local b = Rush.multiplier() * Events.multiplier()
+	local b = Rush.multiplier() * Events.multiplier() * Weather.cash()
+	local s = sessions[player]
+	if s then
+		b *= Economy.ratingMultiplier(s.state)
+	end
 	if Shop.has(player, "DoubleCash") then
 		b *= Config.PassEffects.DoubleCashMultiplier
 	end
@@ -77,6 +82,7 @@ local function publish(s: Session)
 	p:SetAttribute("Till", math.floor(s.state.till))
 	p:SetAttribute("Income", Economy.incomePerSecond(s.state, boostFor(p)))
 	p:SetAttribute("BikePrice", Economy.bikePrice(s.state))
+	p:SetAttribute("Rating", math.floor(s.state.rating * 10 + 0.5) / 10)
 	p:SetAttribute("Stage", Economy.currentStage(s.state))
 	local owned, total, nextStage = Economy.stageProgress(s.state)
 	p:SetAttribute("StageOwned", owned)
@@ -207,6 +213,34 @@ local function placeCharacter(plot: Plot.Plot, character: Model)
 	end)
 end
 
+-- Customers noticed something (a key of Config.Rating.Change): move the
+-- star rating, and say so when it crosses a whole star.
+-- Customers come a bit faster to a well-rated chippy (and slower to a poor one).
+local function ratingSpeedUp(s: Session): number
+	return 1 + Config.Rating.CustomersPerStar * (s.state.rating - 3)
+end
+
+-- Seconds between customers for this chippy right now.
+local function customerInterval(s: Session): number
+	local interval = Config.Customers.SpawnInterval[Economy.currentStage(s.state)] or Config.Customers.SpawnInterval.Van
+	interval /= Events.customerSpeedUp() * Weather.customers() * ratingSpeedUp(s)
+	interval *= Rival.slowdown(s.player)
+	return if Rush.isActive() then interval / Config.Rush.CustomerSpeedUp else interval
+end
+
+local function rate(s: Session, what: string)
+	local before = Economy.stars(s.state)
+	Economy.rate(s.state, what)
+	local after = Economy.stars(s.state)
+	if after > before then
+		notify(s.player, "buy", "⭐ Customers now rate your chippy " .. after .. " stars! +" .. math.floor(Config.Rating.CashPerStar * 100 + 0.5) .. "% cash per star over 3.")
+	elseif after < before then
+		notify(s.player, "warn", "Your rating slipped to " .. after .. " stars. Perfect chips and quick service win them back!")
+	end
+	s.plot:setRating(s.state.rating)
+	publish(s)
+end
+
 -- Someone served a VIP on `owner`'s plot. A helper splits the tip.
 local function vipServed(owner: Player, server: Player, name: string): number
 	local o = sessions[owner]
@@ -214,6 +248,8 @@ local function vipServed(owner: Player, server: Player, name: string): number
 		return 0
 	end
 	local tip = Economy.vipTip(o.state)
+	rate(o, "vip")
+	Rival.score(owner, Config.Rival.Points.vip)
 	local helper = if server ~= owner then sessions[server] else nil
 	if helper then
 		local helperShare = math.floor(tip * Config.Vip.HelperShare)
@@ -330,19 +366,30 @@ local function onPlayerAdded(player: Player)
 		s.lastPay = os.clock()
 		s.plot:refreshTill(s.state)
 		publish(s)
+		Rival.score(player, Config.Rival.Points.customer)
 		return paid
 	end, function()
-		local interval = Config.Customers.SpawnInterval[Economy.currentStage(s.state)]
-			or Config.Customers.SpawnInterval.Van
-		interval /= Events.customerSpeedUp()
-		return if Rush.isActive() then interval / Config.Rush.CustomerSpeedUp else interval
+		return customerInterval(s)
 	end)
 
 	if s.queue then
 		s.queue.onVip = function(server: Player, name: string): number
 			return vipServed(player, server, name)
 		end
+		s.queue.onVipLost = function()
+			rate(s, "vipLost")
+		end
+		-- now and then a customer leaves a review on the way out
+		s.queue.review = function(): string?
+			if Random.new():NextNumber() > Config.Rating.ReviewChance then
+				return nil
+			end
+			local text = Economy.review(s.state, Random.new():NextNumber())
+			s.plot:setRating(s.state.rating, text)
+			return text
+		end
 	end
+	s.plot:setRating(s.state.rating)
 
 	table.insert(
 		s.connections,
@@ -403,9 +450,10 @@ local function tick(dt: number)
 	local now = os.clock()
 	for _, s in sessions do
 		Economy.cook(s.state, dt, boostFor(s.player))
+		Economy.settleRating(s.state, dt)
 		if now >= s.nextRaidAt then
 			s.nextRaidAt = now + nextRaidDelay()
-			if s.state.stats.playSeconds >= Config.Gulls.NewPlayerGraceSeconds then
+			if s.state.stats.playSeconds >= Config.Gulls.NewPlayerGraceSeconds and not Weather.gullsAway() then
 				Gulls.raid(s.player, s.plot, Economy.currentStage(s.state))
 			end
 		end
@@ -455,6 +503,7 @@ local function gullSteal(owner: Player, factor: number): number
 		took += Economy.gullSteal(s.state)
 	end
 	if took > 0 then
+		rate(s, "gullStole")
 		s.plot:refreshTill(s.state)
 		publish(s)
 		notify(owner, "warn", "A gull nicked " .. Economy.formatCash(took) .. " from your till!")
@@ -469,6 +518,7 @@ local function gullShooed(shooer: Player, owner: Player, factor: number)
 		return
 	end
 	local bonus = Economy.shooBonus(os_.state) * factor
+	rate(os_, "gullShooed")
 	local helper = if shooer ~= owner then sessions[shooer] else nil
 	if helper then
 		local helperShare = math.floor(bonus * Config.Gulls.HelperShare)
@@ -586,7 +636,9 @@ local function cooked(player: Player, quality: string, where: Vector3)
 	local reward = Economy.cookReward(s.state, quality)
 	if quality == "perfect" then
 		s.state.stats.perfectFries += 1
+		Rival.score(player, Config.Rival.Points.perfect)
 	end
+	rate(s, quality)
 	if reward > 0 then
 		s.state.cash += reward
 		s.state.totalEarned += reward
@@ -676,6 +728,8 @@ function Tycoon.start()
 	TestMenu.start({
 		toggleNight = Weather.toggleNight,
 		drizzle = Weather.drizzle,
+		nextWeather = Weather.next,
+		rival = Rival.visit,
 		giveCash = giveCash,
 		resetSave = resetSave,
 		startRaid = function(player: Player): boolean
@@ -765,12 +819,12 @@ function Tycoon.start()
 		end,
 	})
 	Bikes.start(workspace:WaitForChild("Seafront"), Remotes.Bike, {
-		pay = function(player: Player): number?
+		pay = function(player: Player, kind: string): number?
 			local s = sessions[player]
 			if not s then
 				return nil
 			end
-			local price = Economy.bikePrice(s.state)
+			local price = Economy.bikePrice(s.state, kind)
 			if s.state.cash < price then
 				return nil
 			end
@@ -778,6 +832,44 @@ function Tycoon.start()
 			s.plot:refreshButtons(s.state)
 			publish(s)
 			return price
+		end,
+		notify = notify,
+	})
+	Rival.start({
+		candidates = function(): { Player }
+			local list = {}
+			for p, s in sessions do
+				if s.state.stats.playSeconds >= Config.Rival.MinPlaySeconds then
+					table.insert(list, p)
+				end
+			end
+			return list
+		end,
+		plotCFrame = function(player: Player): CFrame?
+			local s = sessions[player]
+			return if s then s.plot.cf else nil
+		end,
+		interval = function(player: Player): number
+			local s = sessions[player]
+			-- Gary's pace ignores his own slowdown on you
+			return if s then customerInterval(s) / Rival.slowdown(player) else 4
+		end,
+		finished = function(player: Player, won: boolean, yours: number, gary: number)
+			local s = sessions[player]
+			if not s then
+				return
+			end
+			if won then
+				local prize = math.max(Config.Rival.PrizeMin, math.floor(Economy.incomePerSecond(s.state) * Config.Rival.PrizeSeconds))
+				s.state.cash += prize
+				s.state.totalEarned += prize
+				s.plot:refreshButtons(s.state)
+				rate(s, "rivalBeaten")
+				notify(player, "buy", string.format("🏆 You out-served Greasy Gary %d to %d! He's driven off in a huff. +%s", yours, gary, Economy.formatCash(prize)))
+			else
+				rate(s, "rivalWon")
+				notify(player, "warn", string.format("Gary out-sold you %d to %d and drove off smug. Perfect chips count double next time!", gary, yours))
+			end
 		end,
 		notify = notify,
 	})

@@ -164,6 +164,13 @@ Config.Bikes = {
 	MinPrice = 25, -- ...but at least £25
 	MaxPrice = 50000, -- and never a silly amount
 	RideSpeed = 30, -- walking is 16
+	-- what's on offer at the stand: price (times a bike's) and top speed
+	Kinds = {
+		bike = { Label = "bike", Price = 1, Speed = 30 },
+		tandem = { Label = "tandem", Price = 1.5, Speed = 28, DuoSpeed = 36 }, -- faster with a friend pedalling too
+		scooter = { Label = "mobility scooter", Price = 0.6, Speed = 21 },
+		pedalo = { Label = "pedalo", Price = 2, Speed = 15 },
+	} :: { [string]: { Label: string, Price: number, Speed: number, DuoSpeed: number? } },
 }
 
 -- Seagulls -------------------------------------------------------------------
@@ -444,10 +451,81 @@ Config.Save = {
 Config.Ambience = {
 	DayNightEnabled = true,
 	CycleSeconds = 20 * 60, -- one full day; most of it is sunny daytime
-	DrizzleEnabled = true,
-	DrizzleMinGap = 8 * 60, -- seconds between drizzles (random in this range)
-	DrizzleMaxGap = 16 * 60,
-	DrizzleSeconds = 75,
+}
+
+-- Weather: it changes every few minutes and it matters.
+--   sunny   more people out: customers come faster, +10% cash
+--   fair    normal
+--   drizzle everyone wants hot chips: +15% cash, customers a bit faster
+--   storm   big waves, gulls stay away (no raids), fewer people out
+export type WeatherKind = "sunny" | "fair" | "drizzle" | "storm"
+Config.Weather = {
+	Enabled = true,
+	MinSeconds = 3 * 60, -- how long each spell lasts (random in this range)
+	MaxSeconds = 6 * 60,
+	Chance = { sunny = 0.35, fair = 0.33, drizzle = 0.22, storm = 0.1 } :: { [string]: number },
+	Cash = { sunny = 1.1, fair = 1, drizzle = 1.15, storm = 1 } :: { [string]: number },
+	Customers = { sunny = 1.3, fair = 1, drizzle = 1.15, storm = 0.75 } :: { [string]: number },
+	Label = { sunny = "Sunny", fair = "Fair", drizzle = "Drizzle", storm = "Storm" } :: { [string]: string },
+	Effect = {
+		sunny = "Busy beach: +10% cash",
+		fair = "",
+		drizzle = "Hot chip weather: +15% cash",
+		storm = "No gull raids",
+	} :: { [string]: string },
+}
+
+-- The rival van (Greasy Gary's): parks outside someone's chippy now and
+-- then and races them for customers.
+Config.Rival = {
+	Enabled = true,
+	FirstMin = 6 * 60, -- first visit in the server (random in this range)
+	FirstMax = 10 * 60,
+	MinGap = 9 * 60, -- then this long between visits
+	MaxGap = 15 * 60,
+	MinPlaySeconds = 8 * 60, -- leave brand-new players alone
+	Seconds = 120, -- how long he stays if nobody sees him off
+	Slowdown = 1.6, -- your customers come this many times slower meanwhile
+	GaryPace = 1.15, -- Gary sells one every (your customer interval x this)
+	WinLead = 8, -- get this far ahead and he gives up early
+	PrizeSeconds = 60, -- beating him pays this many seconds of earnings
+	PrizeMin = 100,
+	ParkX = 24, -- where he parks: right of the plot's middle...
+	ParkZ = 2.3, -- ...on the cycle lane in front
+	Points = { customer = 1, perfect = 2, vip = 3 } :: { [string]: number },
+}
+
+-- Star rating: how customers rate your chippy, 1 to 5 stars. Good service
+-- raises it, slip-ups lower it, and it slowly settles back towards 3 stars.
+-- Each star above 3 is +5% cash; each below is -5%.
+Config.Rating = {
+	Start = 3,
+	Settle = 3, -- where it drifts back to when nothing happens
+	SettlePerMinute = 0.04, -- how fast it drifts there
+	CashPerStar = 0.05,
+	CustomersPerStar = 0.06, -- and customers come 6% faster per star over 3
+	ReviewChance = 0.3, -- share of customers who leave a review
+	-- what moves it
+	Change = {
+		perfect = 0.12, -- a perfect basket of chips
+		good = 0.04,
+		soggy = -0.06,
+		burnt = -0.1,
+		vip = 0.2, -- served a VIP in time
+		vipLost = -0.25, -- a VIP gave up waiting
+		gullStole = -0.06,
+		gullShooed = 0.02,
+		rivalBeaten = 0.35,
+		rivalWon = -0.3,
+	} :: { [string]: number },
+	-- what customers write, by star level (1..5)
+	Reviews = {
+		{ "Gull pinched my chips. Never again.", "Soggy batter. Sad.", "Waited ages, chips were cold." },
+		{ "Chips were okay, batter was floppy.", "A bit slow today.", "Bit greasy for my liking." },
+		{ "Decent fish supper.", "Nice enough. Good view of the sea.", "Proper chips, fair price." },
+		{ "Crispy batter, lovely and hot!", "Friendly staff and quick service.", "Best curry sauce in town." },
+		{ "Best chips on the coast!", "Perfect batter, worth the queue!", "Five stars. Would fight a gull for these." },
+	} :: { { string } },
 }
 
 Config.TestMenu = {
@@ -482,6 +560,9 @@ Config.Sounds = {
 	TownLoop = 129571613379678, -- birdsong and a far-off town hum, by the houses and parks
 	HarbourLoop = 89592429722909, -- water on the quay and rigging clinks, at the harbour
 	ArcadeLoop = 78175605101014, -- bleeps and coins inside the pier arcades
+	RainLoop = 118765370731176, -- drizzle pattering on the prom
+	StormLoop = 75152291866444, -- heavy rain and gusting wind
+	Thunder = 83131044317872, -- a crack and a long rumble
 }
 
 -- Colours (bright seaside palette), as { red, green, blue } from 0 to 255

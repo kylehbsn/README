@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
 local Remotes = require(script.Parent.Remotes)
+local Weather = require(script.Parent.Weather)
 
 export type Hooks = {
 	isRushActive: () -> boolean,
@@ -149,6 +150,7 @@ function Events.start(kind: string): boolean
 		driveCoach(true)
 		tell("🚌 A coach party has arrived! Busy queues and +50% cash for " .. seconds .. "s!")
 	else
+		Weather.set("sunny", seconds, true) -- clear skies to go with it
 		tell("☀️ Sunny spell! Everyone earns +25% for " .. math.floor(seconds / 60) .. " minutes!")
 	end
 	local myEnd = endsAt

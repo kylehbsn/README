@@ -1,7 +1,8 @@
 --!strict
--- Day and night, and the odd British drizzle. Looks only: nothing here
--- touches money. Clocks and flags are shared with every device through
--- Lighting and workspace attributes ("Night", "Raining").
+-- Day and night, and the weather (sunny, fair, drizzle, storm). Day and
+-- night are looks only; the weather also changes cash and customers (see
+-- Weather.cash/customers). Clocks and flags are shared with every device
+-- through Lighting and workspace attributes ("Night", "Weather", "Raining").
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -87,9 +88,39 @@ local function updateMist(cycle: number, clock: number)
 	end
 end
 
--- The odd drizzle ------------------------------------------------------------
-local raining = false
-local nextDrizzleAt = 0
+-- Weather spells -------------------------------------------------------------
+-- Sunny, fair, drizzle or storm, a few minutes each. Shared through
+-- workspace attributes: "Weather" (the kind), "WeatherEndsAt", "Raining"
+-- (drizzle or storm) and "Lightning" (server time of the latest flash).
+-- Each kind changes cash and how fast customers come (Config.Weather).
+local current: string = "fair"
+local endsAt = 0
+local rng = Random.new()
+
+local CLOUDS = {
+	sunny = { Cover = 0.3, Density = 0.45, Color = Color3.new(1, 1, 1) },
+	fair = { Cover = 0.5, Density = 0.6, Color = Color3.fromRGB(245, 245, 248) },
+	drizzle = { Cover = 0.85, Density = 0.8, Color = Color3.fromRGB(190, 195, 205) },
+	storm = { Cover = 0.97, Density = 1, Color = Color3.fromRGB(120, 125, 138) },
+}
+local SEA = {
+	sunny = { WaterWaveSize = 0.18, WaterWaveSpeed = 9 },
+	fair = { WaterWaveSize = 0.22, WaterWaveSpeed = 11 },
+	drizzle = { WaterWaveSize = 0.3, WaterWaveSpeed = 13 },
+	storm = { WaterWaveSize = 0.75, WaterWaveSpeed = 22 },
+}
+local WIND = {
+	sunny = Vector3.new(3, 0, 1),
+	fair = Vector3.new(5, 0, 2),
+	drizzle = Vector3.new(8, 0, 3),
+	storm = Vector3.new(30, 0, 12),
+}
+local NEWS = {
+	sunny = "☀️ The sun's out! The beach is packed: +10% cash.",
+	fair = "⛅ Clouds rolling in. Nice enough for a stroll.",
+	drizzle = "☔ Typical British summer! Everyone wants hot chips: +15% cash.",
+	storm = "⛈️ A storm's blowing in! The gulls are hiding: no raids till it passes.",
+}
 
 local function fadePuddles(on: boolean)
 	for _, p in CollectionService:GetTagged("Puddle") do
@@ -99,32 +130,85 @@ local function fadePuddles(on: boolean)
 	end
 end
 
-function Weather.drizzle()
-	if raining then
+function Weather.current(): string
+	return current
+end
+
+-- Cash multiplier for the weather right now.
+function Weather.cash(): number
+	return Config.Weather.Cash[current] or 1
+end
+
+-- How much faster customers come (more than 1 = faster).
+function Weather.customers(): number
+	return Config.Weather.Customers[current] or 1
+end
+
+function Weather.gullsAway(): boolean
+	return current == "storm"
+end
+
+function Weather.set(kind: string, seconds: number?, quiet: boolean?)
+	if not CLOUDS[kind] then
 		return
 	end
-	raining = true
-	workspace:SetAttribute("Raining", true)
+	local was = current
+	current = kind
+	endsAt = workspace:GetServerTimeNow() + (seconds or rng:NextNumber(Config.Weather.MinSeconds, Config.Weather.MaxSeconds))
+	workspace:SetAttribute("Weather", kind)
+	workspace:SetAttribute("WeatherEndsAt", endsAt)
+	local wet = kind == "drizzle" or kind == "storm"
+	workspace:SetAttribute("Raining", wet)
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	if clouds then
-		TweenService:Create(clouds, TweenInfo.new(8), { Cover = 0.85, Density = 0.8, Color = Color3.fromRGB(190, 195, 205) }):Play()
+		TweenService:Create(clouds, TweenInfo.new(10), CLOUDS[kind]):Play()
 	end
-	fadePuddles(true)
-	for _, player in Players:GetPlayers() do
-		Remotes.Notify:FireClient(player, "info", "☔ Typical British summer! Just a drizzle...")
-	end
-	task.delay(Config.Ambience.DrizzleSeconds, function()
-		raining = false
-		workspace:SetAttribute("Raining", false)
-		if clouds then
-			TweenService:Create(clouds, TweenInfo.new(10), { Cover = 0.45, Density = 0.6, Color = Color3.new(1, 1, 1) }):Play()
-		end
+	TweenService:Create(workspace.Terrain, TweenInfo.new(12), SEA[kind]):Play()
+	workspace.GlobalWind = WIND[kind]
+	if wet then
+		fadePuddles(true)
+	elseif was == "drizzle" or was == "storm" then
 		task.delay(20, function()
-			if not raining then
+			if current ~= "drizzle" and current ~= "storm" then
 				fadePuddles(false)
 			end
 		end)
-	end)
+	end
+	if not quiet and was ~= kind then
+		for _, player in Players:GetPlayers() do
+			Remotes.Notify:FireClient(player, "info", NEWS[kind])
+		end
+	end
+end
+
+local function pick(): string
+	local roll = rng:NextNumber()
+	local total = 0
+	for _, kind in { "sunny", "fair", "drizzle", "storm" } do
+		total += Config.Weather.Chance[kind] or 0
+		if roll < total then
+			-- no two storms in a row, and don't repeat the same weather
+			if kind == current then
+				return if kind == "sunny" then "fair" else "sunny"
+			end
+			return kind
+		end
+	end
+	return "fair"
+end
+
+-- Test menu: on to the next kind of weather (sunny, fair, drizzle, storm).
+function Weather.next(): string
+	local order = { "sunny", "fair", "drizzle", "storm" }
+	local i = table.find(order, current) or 0
+	local kind = order[i % #order + 1]
+	Weather.set(kind, 150)
+	return Config.Weather.Label[kind]
+end
+
+-- Test menu: start a drizzle (or a storm if already wet).
+function Weather.drizzle()
+	Weather.set(if current == "drizzle" then "storm" else "drizzle", 120)
 end
 
 -- Test menu: jump the clock to the evening (or back to midday).
@@ -142,13 +226,11 @@ end
 
 function Weather.start()
 	workspace:SetAttribute("Night", false)
-	workspace:SetAttribute("Raining", false)
 	workspace:SetAttribute("Mist", false)
+	Weather.set("sunny", rng:NextNumber(Config.Weather.MinSeconds, Config.Weather.MaxSeconds), true)
 	for _, tag in { "NightLight", "NightGlow" } do
 		CollectionService:GetInstanceAddedSignal(tag):Connect(applyNight)
 	end
-	local rng = Random.new()
-	nextDrizzleAt = os.clock() + rng:NextNumber(Config.Ambience.DrizzleMinGap, Config.Ambience.DrizzleMaxGap)
 	task.spawn(function()
 		while true do
 			if Config.Ambience.DayNightEnabled then
@@ -160,9 +242,13 @@ function Weather.start()
 				-- follows the night before it
 				updateMist(math.floor(t + 0.2), clock)
 			end
-			if Config.Ambience.DrizzleEnabled and os.clock() >= nextDrizzleAt then
-				nextDrizzleAt = os.clock() + Config.Ambience.DrizzleSeconds + rng:NextNumber(Config.Ambience.DrizzleMinGap, Config.Ambience.DrizzleMaxGap)
-				Weather.drizzle()
+			local now = workspace:GetServerTimeNow()
+			if Config.Weather.Enabled and now >= endsAt then
+				Weather.set(pick())
+			end
+			-- lightning now and then in a storm (screens flash, then thunder)
+			if current == "storm" and rng:NextNumber() < 0.5 * 0.08 then
+				workspace:SetAttribute("Lightning", now)
 			end
 			task.wait(0.5)
 		end

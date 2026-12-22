@@ -188,6 +188,17 @@ it("cleans up odd values in a save", function()
 	eq(s.settings.music, true)
 end)
 
+it("saves the star rating, and fixes a bad one", function()
+	local s = Economy.newState()
+	s.rating = 4.567
+	local t = SaveLogic.serialize(s)
+	eq(t.rating, 4.57)
+	eq(SaveLogic.deserialize(t).rating, 4.57)
+	eq(SaveLogic.deserialize({ rating = 9 }).rating, 5)
+	eq(SaveLogic.deserialize({ rating = "great" }).rating, Config.Rating.Start)
+	eq(SaveLogic.deserialize({}).rating, Config.Rating.Start, "old saves start at 3 stars")
+end)
+
 it("saving only stores whole numbers and a list of upgrade ids", function()
 	local s = Economy.newState()
 	s.cash = 10.7

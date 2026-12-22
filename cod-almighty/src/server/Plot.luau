@@ -38,6 +38,8 @@ export type Plot = typeof(setmetatable(
 		tillPad: BasePart,
 		tillLabel: TextLabel,
 		ownerLabel: TextLabel,
+		ratingLabel: TextLabel,
+		reviewLabel: TextLabel,
 		menuLabel: TextLabel,
 		onButton: ((Player, string) -> ())?,
 		onTill: ((Player) -> ())?,
@@ -321,6 +323,28 @@ function Plot.new(index: number): Plot
 		Color = Color3.fromRGB(40, 150, 140),
 	})
 	self.ownerLabel = Build.label(post, Enum.NormalId.Front, "Free plot", Color3.fromRGB(30, 90, 170))
+	-- the star rating hangs under the name, with the latest review below it
+	local starBoard = Build.part(model, {
+		Name = "RatingBoard",
+		Size = Vector3.new(6.4, 1.1, 0.25),
+		CFrame = self:at(-17, 3.05, 19.2) * CFrame.Angles(0, math.pi, 0),
+		Color = Color3.fromRGB(25, 60, 55),
+		Material = Enum.Material.Wood,
+	})
+	self.ratingLabel = Build.label(starBoard, Enum.NormalId.Front, "", Color3.fromRGB(255, 205, 60))
+	self.ratingLabel.Font = Enum.Font.GothamBlack
+	local card = Build.part(model, {
+		Name = "ReviewCard",
+		Size = Vector3.new(6.4, 0.9, 0.2),
+		CFrame = self:at(-17, 1.95, 19.2) * CFrame.Angles(0, math.pi, 0),
+		Color = Color3.fromRGB(250, 246, 235),
+		Material = Enum.Material.SmoothPlastic,
+	})
+	self.reviewLabel = Build.label(card, Enum.NormalId.Front, "", Color3.fromRGB(60, 60, 70))
+	self.reviewLabel.Font = Enum.Font.GothamMedium
+	for _, x in { -19.8, -14.2 } do
+		Build.part(model, { Name = "RatingChain", Size = Vector3.new(0.08, 0.25, 0.08), CFrame = self:at(x, 2.47, 19.2), Color = Color3.fromRGB(150, 150, 155), Material = Enum.Material.Metal })
+	end
 	-- other players like this chippy here (the client hides it from the owner)
 	local like = Instance.new("ProximityPrompt")
 	like.Name = "LikePrompt"
@@ -394,10 +418,24 @@ function Plot.setLikes(self: Plot, likes: number)
 	end
 end
 
+-- Show the star rating (1..5) and, if given, a customer's latest review.
+function Plot.setRating(self: Plot, rating: number, review: string?)
+	if not self.owner then
+		return
+	end
+	local whole = math.clamp(math.floor(rating + 0.5), 1, 5)
+	self.ratingLabel.Text = string.rep("★", whole) .. string.rep("☆", 5 - whole) .. string.format("  %.1f", rating)
+	if review then
+		self.reviewLabel.Text = "“" .. review .. "”"
+	end
+end
+
 -- Clear everything the last owner bought so the plot is fresh.
 function Plot.release(self: Plot)
 	self.owner = nil
 	self.ownerLabel.Text = "Free plot"
+	self.ratingLabel.Text = ""
+	self.reviewLabel.Text = ""
 	self.likePrompt.Enabled = false
 	self.model:SetAttribute("OwnerUserId", nil)
 	for id, folder in self.built do

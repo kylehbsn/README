@@ -19,6 +19,7 @@ export type State = {
 	lastSeen: number, -- os.time() of the last tick (0 = never), for offline earnings
 	look: Look, -- how the chippy is decorated
 	likesGiven: LikesGiven, -- who this player liked today
+	rating: number, -- customers' star rating, 1..5 (kept through branches)
 }
 
 export type Look = {
@@ -91,7 +92,45 @@ function Economy.newState(): State
 		lastSeen = 0,
 		look = { tiles = "white", floor = "classic", awning = "classic", items = {} },
 		likesGiven = { day = -1, ids = {} },
+		rating = Config.Rating.Start,
 	}
+end
+
+-- Star rating ------------------------------------------------------------------
+
+-- Something happened that customers notice (a key of Config.Rating.Change).
+-- Returns the new rating.
+function Economy.rate(state: State, what: string): number
+	local change = Config.Rating.Change[what] or 0
+	state.rating = math.clamp(state.rating + change, 1, 5)
+	return state.rating
+end
+
+-- Time passes: the rating drifts back towards its resting level.
+function Economy.settleRating(state: State, dt: number)
+	local r = Config.Rating
+	local step = r.SettlePerMinute * dt / 60
+	if state.rating > r.Settle then
+		state.rating = math.max(r.Settle, state.rating - step)
+	elseif state.rating < r.Settle then
+		state.rating = math.min(r.Settle, state.rating + step)
+	end
+end
+
+-- Cash multiplier from the rating (3 stars = 1).
+function Economy.ratingMultiplier(state: State): number
+	return 1 + Config.Rating.CashPerStar * (state.rating - 3)
+end
+
+-- Whole stars to show (1..5), rounded to the nearest half for the label.
+function Economy.stars(state: State): number
+	return math.clamp(math.floor(state.rating + 0.5), 1, 5)
+end
+
+-- A review a customer might write for this rating.
+function Economy.review(state: State, roll: number): string
+	local list = Config.Rating.Reviews[Economy.stars(state)]
+	return list[math.clamp(math.floor(roll * #list) + 1, 1, #list)]
 end
 
 -- Earnings for time away: a share of normal income, capped. Returns the
@@ -240,10 +279,18 @@ function Economy.available(state: State): { Config.Upgrade }
 	return list
 end
 
--- What a bike costs to hire right now.
-function Economy.bikePrice(state: State): number
+-- What a bike (or another hire, by kind) costs right now.
+function Economy.bikePrice(state: State, kind: string?): number
 	local b = Config.Bikes
-	return math.clamp(math.floor(Economy.incomePerSecond(state) * b.PriceSeconds), b.MinPrice, b.MaxPrice)
+	local base = math.clamp(math.floor(Economy.incomePerSecond(state) * b.PriceSeconds), b.MinPrice, b.MaxPrice)
+	return Economy.hirePrice(base, kind)
+end
+
+-- A hire's price from the bike price (the client shows these from the
+-- "BikePrice" attribute, so both sides must work it out the same way).
+function Economy.hirePrice(bikePrice: number, kind: string?): number
+	local k = Config.Bikes.Kinds[kind or "bike"]
+	return math.floor(bikePrice * (if k then k.Price else 1))
 end
 
 function Economy.isAvailable(state: State, id: string): boolean

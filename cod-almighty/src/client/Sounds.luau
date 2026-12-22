@@ -138,7 +138,7 @@ end
 local waves: Sound? = nil
 -- Background sound for where you are: birdsong by the houses and parks,
 -- water and rigging at the harbour, bleeps inside the arcades.
-local ZONES = { "TownLoop", "HarbourLoop", "ArcadeLoop" }
+local ZONES = { "TownLoop", "HarbourLoop", "ArcadeLoop", "RainLoop", "StormLoop" }
 local zoneSounds: { [string]: Sound } = {}
 local function updateSounds()
 	local on = enabled("sound")
@@ -193,8 +193,11 @@ local function watchPosition()
 			local w = waves
 			if w and w.IsPlaying then
 				local near = math.clamp((p.Z + 20) / 80, 0.1, 1)
-				TweenService:Create(w, TweenInfo.new(0.5), { Volume = 0.45 * near }):Play()
+				-- the surf crashes harder in a storm
+				local rough = if workspace:GetAttribute("Weather") == "storm" then 1.6 else 1
+				TweenService:Create(w, TweenInfo.new(0.5), { Volume = 0.45 * near * rough }):Play()
 			end
+			local weather = workspace:GetAttribute("Weather")
 			local inArcade = false
 			for _, m in CollectionService:GetTagged("ArcadeMachine") do
 				if m:IsA("BasePart") and (m.Position - p).Magnitude < 16 then
@@ -206,6 +209,8 @@ local function watchPosition()
 				TownLoop = if p.Z < -36 or (math.abs(p.X) > 326 and p.Z < 18) then 0.5 else 0.08,
 				HarbourLoop = if p.X > 326 and p.Z > 17 then 0.55 else 0,
 				ArcadeLoop = if inArcade then 0.45 else 0,
+				RainLoop = if weather == "drizzle" then 0.4 elseif weather == "storm" then 0.25 else 0,
+				StormLoop = if weather == "storm" then 0.6 else 0,
 			}
 			for key, z in zoneSounds do
 				if z.IsPlaying then

@@ -399,4 +399,47 @@ if not ONLY or "ArcadeLoop" in ONLY:
             mix_into(al, at + k * rng.uniform(0.04, 0.08), np.sin(2 * np.pi * f * tt) * np.exp(-30 * tt), 0.1)
     save("ArcadeLoop", loop_join(lowpass(al, 7000)), 0.45)
 
+# ---------------------------------------------------------------- weather
+# RainLoop: steady drizzle on the prom, pattering drops over soft hiss (loops, 10s)
+if not ONLY or "RainLoop" in ONLY:
+    n = int(10.25 * SR)
+    t = np.arange(n) / SR
+    hiss = lowpass(rng.uniform(-1, 1, n), 5000) * 0.35
+    hiss -= lowpass(hiss, 400)  # take the rumble out: rain is bright
+    drops = np.zeros(n)
+    for _ in range(1400):
+        at = rng.uniform(0, 10.1)
+        d = rng.uniform(0.006, 0.02)
+        tt = t_of(d)
+        f = rng.uniform(2500, 7000)
+        mix_into(drops, at, np.sin(2 * np.pi * f * tt) * np.exp(-tt / d * 4), rng.uniform(0.05, 0.25))
+    save("RainLoop", loop_join(hiss + drops), 0.4)
+
+# StormLoop: heavy rain and gusting wind (loops, 12s)
+if not ONLY or "StormLoop" in ONLY:
+    n = int(12.25 * SR)
+    t = np.arange(n) / SR
+    rain = lowpass(rng.uniform(-1, 1, n), 7000)
+    rain -= lowpass(rain, 600)
+    gust = 0.5 + 0.5 * np.sin(2 * np.pi * t / 12.25 * 2) * np.sin(2 * np.pi * t / 12.25 * 3 + 1)
+    wind = np.zeros(n)
+    noise = rng.uniform(-1, 1, n)
+    # a howl: narrow-ish band of noise that drifts in pitch with the gusts
+    for cutoff, g in ((300, 1.0), (700, 0.6), (1200, 0.3)):
+        band = lowpass(noise, cutoff) - lowpass(noise, cutoff * 0.6)
+        wind += band * g
+    wind *= 3 * (0.3 + 0.7 * gust)
+    save("StormLoop", loop_join(rain * 0.6 + wind), 0.5)
+
+# Thunder: a crack, then a long rolling rumble (one shot, 6s)
+if not ONLY or "Thunder" in ONLY:
+    n = int(6 * SR)
+    t = np.arange(n) / SR
+    noise = rng.uniform(-1, 1, n)
+    crack = lowpass(noise, 4000) * np.exp(-t * 18)
+    rumble = lowpass(noise, 140) * 6
+    roll = np.exp(-t * 0.7) * (0.6 + 0.4 * np.abs(np.sin(2 * np.pi * t * 0.9)) * np.abs(np.sin(2 * np.pi * t * 0.37)))
+    th = crack * 0.7 + rumble * roll * np.minimum(1, t * 8)
+    save("Thunder", th, 0.85)
+
 print("made", ", ".join(sorted(ONLY)) if ONLY else "everything")

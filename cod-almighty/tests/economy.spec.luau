@@ -367,4 +367,68 @@ it("bike hire costs 20 seconds of earnings, at least £25", function()
 	eq(Economy.bikePrice(s), want)
 end)
 
+it("other hires cost a share of the bike price, the same on both sides", function()
+	local s = Economy.newState()
+	local bike = Economy.bikePrice(s)
+	for kind, k in Config.Bikes.Kinds do
+		eq(Economy.bikePrice(s, kind), math.floor(bike * k.Price))
+		eq(Economy.hirePrice(bike, kind), Economy.bikePrice(s, kind))
+	end
+	ok(Economy.bikePrice(s, "pedalo") > bike, "pedalo dearer than a bike")
+	ok(Economy.bikePrice(s, "scooter") < bike, "scooter cheaper than a bike")
+end)
+
+it("the star rating moves with service and stays between 1 and 5", function()
+	local s = Economy.newState()
+	eq(s.rating, Config.Rating.Start)
+	eq(Economy.ratingMultiplier(s), 1)
+	for _ = 1, 100 do
+		Economy.rate(s, "perfect")
+	end
+	eq(s.rating, 5)
+	eq(Economy.stars(s), 5)
+	ok(math.abs(Economy.ratingMultiplier(s) - (1 + 2 * Config.Rating.CashPerStar)) < 1e-9, "5 stars pays more")
+	for _ = 1, 100 do
+		Economy.rate(s, "burnt")
+	end
+	eq(s.rating, 1)
+	ok(Economy.ratingMultiplier(s) < 1, "1 star pays less")
+	Economy.rate(s, "nonsense")
+	eq(s.rating, 1)
+end)
+
+it("the rating drifts back to 3 stars, never past it", function()
+	local s = Economy.newState()
+	s.rating = 4
+	Economy.settleRating(s, 60)
+	ok(s.rating < 4 and s.rating > 3, "drifted down a little")
+	Economy.settleRating(s, 1e6)
+	eq(s.rating, Config.Rating.Settle)
+	s.rating = 1.5
+	Economy.settleRating(s, 1e6)
+	eq(s.rating, Config.Rating.Settle)
+end)
+
+it("reviews match the stars", function()
+	local s = Economy.newState()
+	for stars = 1, 5 do
+		s.rating = stars
+		for _, roll in { 0, 0.5, 0.999 } do
+			local text = Economy.review(s, roll)
+			ok(table.find(Config.Rating.Reviews[stars], text) ~= nil, "review for " .. stars)
+		end
+	end
+end)
+
+it("weather settings cover every kind", function()
+	local total = 0
+	for _, kind in { "sunny", "fair", "drizzle", "storm" } do
+		total += Config.Weather.Chance[kind]
+		ok(Config.Weather.Cash[kind] >= 1, "weather never cuts cash: " .. kind)
+		ok(Config.Weather.Customers[kind] > 0, kind)
+		ok(Config.Weather.Label[kind] ~= nil, kind)
+	end
+	ok(math.abs(total - 1) < 1e-9, "chances add up to 1")
+end)
+
 return nil

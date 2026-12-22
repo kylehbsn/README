@@ -112,6 +112,7 @@ function Hud.create(root: Frame): Hud
 	end
 	local income = chip("Income", "bolt", C.mint, 1)
 	local till = chip("Till", "till", Color3.fromRGB(255, 236, 200), 2)
+	local stars = chip("Rating", "star", C.gold, 3)
 
 	------------------------------------------------------------------ stage card
 	local stageCard = Style.glass(root, "StageCard")
@@ -514,6 +515,8 @@ function Hud.create(root: Frame): Hud
 		local rate = Ctx.number("Income")
 		income.Text = "+" .. (if rate < 10000 then Economy.formatRate(rate) else Economy.formatShort(rate)) .. "/s"
 		till.Text = "Till " .. Economy.formatShort(Ctx.number("Till"))
+		local rating = Ctx.attr("Rating")
+		stars.Text = string.format("%.1f", if type(rating) == "number" then rating else 3)
 
 		local stage = Ctx.attr("Stage")
 		local stageText = if type(stage) == "string" then stage else "Van"
@@ -534,11 +537,13 @@ function Hud.create(root: Frame): Hud
 		end
 		setStage(if total > 0 then owned / total else 0, Ctx.live)
 	end
-	Ctx.watch({ "Cash", "Till", "Income", "Stage", "StageOwned", "StageTotal", "NextStage", "Branches" }, refresh)
+	Ctx.watch({ "Cash", "Till", "Income", "Rating", "Stage", "StageOwned", "StageTotal", "NextStage", "Branches" }, refresh)
 	refresh()
 
 	local EVENT_NAMES: { [string]: string } = { coach = "COACH PARTY", sunny = "SUNNY +25%" }
 	local rushOn: boolean? = nil
+	local shownWeather: unknown = nil
+	local WEATHER_ICONS: { [string]: string } = { sunny = "sun", fair = "cloud", drizzle = "rain", storm = "storm" }
 	local function setRush(now: number)
 		local endsAt = workspace:GetAttribute("RushEndsAt")
 		local nextAt = workspace:GetAttribute("NextRushAt")
@@ -554,8 +559,12 @@ function Hud.create(root: Frame): Hud
 		else
 			rushText.Text = "Rush soon"
 		end
-		if active ~= rushOn then
+		-- between rushes the icon shows the weather
+		local weather = workspace:GetAttribute("Weather")
+		if active ~= rushOn or weather ~= shownWeather then
+			local started = active and not rushOn
 			rushOn = active
+			shownWeather = weather
 			rush.BackgroundColor3 = if active then C.orange else C.navy
 			rush.BackgroundTransparency = if active then 0 else 0.18
 			rushStroke.Color = if active then C.gold else C.white
@@ -564,9 +573,9 @@ function Hud.create(root: Frame): Hud
 			rushGrad.Color = if active
 				then ColorSequence.new(Color3.fromRGB(255, 240, 160), Color3.fromRGB(255, 170, 60))
 				else ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 180, 200))
-			rushIcon.Image = Style.iconId(if active then "flame" else "clock")
+			rushIcon.Image = Style.iconId(if active then "flame" else (if type(weather) == "string" then WEATHER_ICONS[weather] else nil) or "clock")
 			rushIcon.ImageColor3 = if active then C.white else C.gold
-			if active then
+			if started then
 				Style.popIn(rush)
 			end
 		end
