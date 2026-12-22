@@ -39,7 +39,7 @@ function Scenery.lighting()
 	Lighting.Ambient = Color3.fromRGB(110, 115, 130)
 	Lighting.OutdoorAmbient = Color3.fromRGB(128, 133, 150)
 	Lighting.EnvironmentDiffuseScale = 1
-	Lighting.EnvironmentSpecularScale = 0.7
+	Lighting.EnvironmentSpecularScale = 1 -- PBR roughness maps catch the sky
 	effect("Atmosphere", {
 		Density = 0.28,
 		Offset = 0.1,

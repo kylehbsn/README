@@ -503,9 +503,9 @@ def metal():
     """Painted iron: a slight orange-peel, a few chips and rust-dark specks."""
     peel = noise(N, N, 220, 2, seed=141)
     big = noise(N, N, 6, 4, seed=142)
-    chips = (noise(N, N, 40, 3, seed=143) > 0.82).astype(float)
+    chips = (noise(N, N, 90, 2, seed=143) > 0.9).astype(float)
     height = 0.5 + 0.05 * peel - 0.2 * chips
-    colour = grey(0.9 + 0.05 * big + 0.03 * peel) * (1 - 0.45 * chips[..., None])
+    colour = grey(0.9 + 0.05 * big + 0.03 * peel) * (1 - 0.25 * chips[..., None])
     rough = 0.38 + 0.12 * big + 0.4 * chips
     save("metal", colour, height, rough, 2)
 

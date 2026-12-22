@@ -198,14 +198,14 @@
         <string name="Name">CodMetal</string>
         <token name="BaseMaterial">1088</token>
         <Content name="ColorMapContent">
-          <uri>rbxassetid://86248598607952</uri>
+          <uri>rbxassetid://117570279575957</uri>
         </Content>
         <token name="MaterialPattern">1</token>
         <Content name="NormalMapContent">
-          <uri>rbxassetid://110160469512728</uri>
+          <uri>rbxassetid://114140438581426</uri>
         </Content>
         <Content name="RoughnessMapContent">
-          <uri>rbxassetid://98069680270823</uri>
+          <uri>rbxassetid://103378022735696</uri>
         </Content>
         <float name="StudsPerTile">6</float>
       </Properties>
@@ -2497,6 +2497,19 @@ local SURFACES: { [string]: Surface } = {
 }
 local WHITE = Color3.new(1, 1, 1)
 
+-- Natural rock was built with Slate or Limestone back when those were plain
+-- grey; now they are roof slates and dressed stone, so rocks, pebbles and
+-- the chalk cliffs use Roblox's own rock instead, and a menu board stays a
+-- smooth board.
+local NATURAL: { [string]: Enum.Material } = {
+	CliffRock = Enum.Material.Rock,
+	Boulder = Enum.Material.Rock,
+	Rock = Enum.Material.Rock,
+	Breakwater = Enum.Material.Rock,
+	Pebble = Enum.Material.Basalt,
+	MenuBoard = Enum.Material.SmoothPlastic,
+}
+
 -- Brick's colour map has its own reds and pale mortar, so a brick part's
 -- colour only lightly tints it (otherwise the mortar turns red too).
 local function brickTint(p: BasePart)
@@ -2544,6 +2557,10 @@ function Build.part(parent: Instance, props: PartProps): BasePart
 			mesh.MeshType = Enum.MeshType.Sphere
 			mesh.Parent = p
 		end
+	end
+	local natural = NATURAL[p.Name]
+	if natural and (p.Material == Enum.Material.Slate or p.Material == Enum.Material.Limestone) then
+		p.Material = natural
 	end
 	brickTint(p)
 	p.Parent = parent
@@ -7183,7 +7200,7 @@ function Scenery.lighting()
 	Lighting.Ambient = Color3.fromRGB(110, 115, 130)
 	Lighting.OutdoorAmbient = Color3.fromRGB(128, 133, 150)
 	Lighting.EnvironmentDiffuseScale = 1
-	Lighting.EnvironmentSpecularScale = 0.7
+	Lighting.EnvironmentSpecularScale = 1 -- PBR roughness maps catch the sky
 	effect("Atmosphere", {
 		Density = 0.28,
 		Offset = 0.1,

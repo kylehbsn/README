@@ -53,6 +53,19 @@ local SURFACES: { [string]: Surface } = {
 }
 local WHITE = Color3.new(1, 1, 1)
 
+-- Natural rock was built with Slate or Limestone back when those were plain
+-- grey; now they are roof slates and dressed stone, so rocks, pebbles and
+-- the chalk cliffs use Roblox's own rock instead, and a menu board stays a
+-- smooth board.
+local NATURAL: { [string]: Enum.Material } = {
+	CliffRock = Enum.Material.Rock,
+	Boulder = Enum.Material.Rock,
+	Rock = Enum.Material.Rock,
+	Breakwater = Enum.Material.Rock,
+	Pebble = Enum.Material.Basalt,
+	MenuBoard = Enum.Material.SmoothPlastic,
+}
+
 -- Brick's colour map has its own reds and pale mortar, so a brick part's
 -- colour only lightly tints it (otherwise the mortar turns red too).
 local function brickTint(p: BasePart)
@@ -100,6 +113,10 @@ function Build.part(parent: Instance, props: PartProps): BasePart
 			mesh.MeshType = Enum.MeshType.Sphere
 			mesh.Parent = p
 		end
+	end
+	local natural = NATURAL[p.Name]
+	if natural and (p.Material == Enum.Material.Slate or p.Material == Enum.Material.Limestone) then
+		p.Material = natural
 	end
 	brickTint(p)
 	p.Parent = parent

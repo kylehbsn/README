@@ -232,9 +232,9 @@
         "$className": "MaterialVariant",
         "$properties": {
           "BaseMaterial": "Metal",
-          "ColorMap": "rbxassetid://86248598607952",
-          "NormalMap": "rbxassetid://110160469512728",
-          "RoughnessMap": "rbxassetid://98069680270823",
+          "ColorMap": "rbxassetid://117570279575957",
+          "NormalMap": "rbxassetid://114140438581426",
+          "RoughnessMap": "rbxassetid://103378022735696",
           "StudsPerTile": 6,
           "MaterialPattern": "Organic"
         }
