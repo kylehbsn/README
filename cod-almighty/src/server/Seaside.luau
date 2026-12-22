@@ -641,7 +641,8 @@ local function fishStall(parent: Instance, c: Vector3)
 	-- the canopy frame: four posts and rails, the striped canopy, a lamp
 	for _, dx in { -5, 5 } do
 		for _, dz in { -2.45, 1.4 } do
-			solid(model, { Name = "FishPost", Size = Vector3.new(0.3, 8.1, 0.3), CFrame = CFrame.new(c + Vector3.new(dx, 4.05, dz)), Color = WHITE, Material = Enum.Material.Metal })
+			-- the front pair stand by the walkway, so walkers pass through them as before
+			(if dz < 0 then trim else solid)(model, { Name = "FishPost", Size = Vector3.new(0.3, 8.1, 0.3), CFrame = CFrame.new(c + Vector3.new(dx, 4.05, dz)), Color = WHITE, Material = Enum.Material.Metal })
 		end
 		trim(model, { Name = "FishRail", Size = Vector3.new(0.2, 0.2, 3.85), CFrame = CFrame.new(c + Vector3.new(dx, 8, -0.53)), Color = WHITE, Material = Enum.Material.Metal })
 	end
@@ -659,8 +660,8 @@ local function fishStall(parent: Instance, c: Vector3)
 	for _, dx in { -5, 5 } do
 		trim(model, { Name = "FishSignPost", Size = Vector3.new(0.3, 2.3, 0.3), CFrame = CFrame.new(c + Vector3.new(dx, 9.25, -2.45)), Color = WHITE, Material = Enum.Material.Metal })
 	end
-	-- today's prices on a chalk board on an easel at the end
-	local board = solid(model, { Name = "FishPrices", Size = Vector3.new(2.2, 3, 0.12), CFrame = CFrame.new(c + Vector3.new(6.4, 1.7, -2)) * CFrame.Angles(math.rad(-12), math.rad(-20), 0), Color = Color3.fromRGB(35, 38, 38), Material = Enum.Material.Slate })
+	-- today's prices on a chalk board propped at the counter's end
+	local board = trim(model, { Name = "FishPrices", Size = Vector3.new(2.2, 3, 0.12), CFrame = CFrame.new(c + Vector3.new(5.5, 1.6, -1.7)) * CFrame.Angles(math.rad(-10), 0, 0), Color = Color3.fromRGB(35, 38, 38), Material = Enum.Material.Slate })
 	Build.label(board, Enum.NormalId.Front, "TODAY\nCod £9\nHaddock £8\nCrab £4", Color3.fromRGB(245, 245, 235), nil, "chalk")
 	-- stacked fish boxes, slatted, the top one full of ice
 	for k = 0, 3 do

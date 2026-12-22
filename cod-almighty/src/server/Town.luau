@@ -340,8 +340,8 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		solid(parent, {
 			Name = "Awning",
 			shape = "Wedge",
-			Size = Vector3.new(w - 1, 1.4, 2.6),
-			-- slopes down and out over the pavement
+			-- fits between the pilasters, slopes down and out over the pavement
+			Size = Vector3.new(w - 2.4, 1.4, 2.6),
 			CFrame = CFrame.new(x, 5.9, frontZ + 1.3) * CFrame.Angles(0, math.pi, 0),
 			Color = shop.colour,
 		})
@@ -372,7 +372,7 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 			end
 		end
 		trimPart(parent, { Name = "ABoardFrame", Size = Vector3.new(2.2, 0.2, 1), CFrame = board * CFrame.new(0, 2.78, 0), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
-		hangingBasket(parent, Vector3.new(x - w / 2 + 0.9, 7.6, frontZ + 1), index)
+		hangingBasket(parent, Vector3.new(x - w / 2 + 2.1, 7.6, frontZ + 1), index) -- clear of the corbel
 	else
 		solid(parent, { Name = "Bay", Size = Vector3.new(6, 4.4, 1.6), CFrame = CFrame.new(x - w / 4, 2.6, frontZ + 0.8), Color = frame })
 		local bayGlass = solid(parent, { Name = "BayGlass", Size = Vector3.new(5, 3.2, 1.7), CFrame = CFrame.new(x - w / 4, 2.8, frontZ + 0.85), Color = glass, Material = Enum.Material.Glass, Transparency = 0.1 })
