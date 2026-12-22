@@ -703,6 +703,34 @@ local function shop(folder: Instance, at: At)
 			Transparency = 0.2,
 		}))
 	end
+	-- the joinery and stonework that make it read as a real building:
+	-- glazing bars and a meeting rail in the upstairs sashes, lintels with
+	-- keystones, quoins up the front corners and a deeper cornice
+	local function trim(props: Build.PartProps)
+		props.CanCollide = false
+		props.CanQuery = false
+		props.CanTouch = false
+		Build.part(folder, props)
+	end
+	for _, x in { -7, 0, 7 } do
+		trim({ Name = "MeetingRail", Size = Vector3.new(2.8, 0.2, 0.15), CFrame = at(x, 11, 7.78), Color = cream })
+		trim({ Name = "GlazingBar", Size = Vector3.new(0.12, 2.8, 0.12), CFrame = at(x, 11, 7.77), Color = cream })
+		trim({ Name = "Lintel", Size = Vector3.new(4, 0.5, 0.35), CFrame = at(x, 13, 7.68), Color = cream, Material = Enum.Material.Limestone })
+		trim({ Name = "Keystone", Size = Vector3.new(0.7, 0.75, 0.45), CFrame = at(x, 13.05, 7.73), Color = Color3.fromRGB(240, 235, 220), Material = Enum.Material.Limestone })
+		trim({ Name = "SillDrip", Size = Vector3.new(3.7, 0.12, 0.12), CFrame = at(x, 8.98, 8.02), Color = cream:Lerp(Color3.new(0, 0, 0), 0.15), Material = Enum.Material.Limestone })
+	end
+	for _, side in { -1, 1 } do
+		local y, k = 9.4, 0
+		while y < 13.8 do
+			local long = k % 2 == 0
+			local bw = if long then 1.8 else 1.1
+			trim({ Name = "Quoin", Size = Vector3.new(bw, 1.05, 0.2), CFrame = at(side * (14 - bw / 2), y + 0.5, 7.6), Color = cream, Material = Enum.Material.Limestone })
+			y += 1.2
+			k += 1
+		end
+	end
+	trim({ Name = "CorniceMould", Size = Vector3.new(28.6, 0.3, 0.5), CFrame = at(0, 14.15, 7.75), Color = cream, Material = Enum.Material.Limestone })
+	trim({ Name = "CorniceMould", Size = Vector3.new(28.2, 0.25, 0.3), CFrame = at(0, 13.9, 7.65), Color = cream:Lerp(Color3.new(0, 0, 0), 0.08), Material = Enum.Material.Limestone })
 	stripes(folder, at, 26, 8, 8.9, navy, WHITE)
 	-- chimney with a puff of smoke
 	Build.texture(Build.part(folder, {

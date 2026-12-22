@@ -299,9 +299,9 @@ def render():
     fine = noise(N, N, 160, 2, seed=52)
     trowel = noise(N, N // 1, 24, 3, seed=53)
     trowel = blur(trowel, (1, 6))
-    crack = cracks(54, 10, 260)
+    crack = cracks(54, 3, 160) * 0.6
     height = 0.5 + 0.08 * big + 0.12 * trowel + 0.05 * fine - 0.3 * crack
-    colour = grey(0.86 + 0.08 * big + 0.04 * trowel + 0.03 * fine) * (1 - 0.25 * crack[..., None])
+    colour = grey(0.86 + 0.08 * big + 0.04 * trowel + 0.03 * fine) * (1 - 0.15 * crack[..., None])
     colour *= cavity(height, 2, 1.0)[..., None]
     rough = 0.85 + 0.08 * fine
     save("render", colour, height, rough, 3)
@@ -393,7 +393,7 @@ def grass():
 def hedge():
     """Clipped privet: overlapping small leaves with deep gaps between."""
     rng = np.random.default_rng(91)
-    colour = np.full((N, N, 3), 0.32)
+    colour = np.full((N, N, 3), 0.42)
     height = np.zeros((N, N))
     yy, xx = np.mgrid[-8:9, -8:9]
     for _ in range(26000):
@@ -410,7 +410,7 @@ def hedge():
         top = hh + 0.15 * dome[m]
         upd = top > height[ys, xs]
         height[ys[upd], xs[upd]] = top[upd]
-        colour[ys[upd], xs[upd]] = np.array([0.8, 1.0, 0.75]) * tone * (0.75 + 0.35 * dome[m][upd])[:, None]
+        colour[ys[upd], xs[upd]] = np.array([0.95, 1.15, 0.88]) * tone * (0.75 + 0.35 * dome[m][upd])[:, None]
     colour *= cavity(height, 4, 1.8)[..., None]
     rough = 0.75 + 0.2 * (1 - height)
     save("hedge", np.clip(colour, 0, 1), height, rough, 7)

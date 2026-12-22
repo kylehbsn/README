@@ -20,17 +20,327 @@
       <token name="Technology">4</token>
     </Properties>
   </Item>
-  <Item class="Players" referent="1">
+  <Item class="MaterialService" referent="1">
+    <Properties>
+      <string name="Name">MaterialService</string>
+      <string name="AsphaltName">CodAsphalt</string>
+      <string name="BrickName">CodBrick</string>
+      <string name="CobblestoneName">CodCobble</string>
+      <string name="ConcreteName">CodConcrete</string>
+      <string name="GraniteName">CodGranite</string>
+      <string name="GrassName">CodGrass</string>
+      <string name="GroundName">CodEarth</string>
+      <string name="LimestoneName">CodStone</string>
+      <string name="MetalName">CodMetal</string>
+      <string name="PavementName">CodPaving</string>
+      <string name="PlasterName">CodRender</string>
+      <string name="SandName">CodSand</string>
+      <string name="SlateName">CodSlate</string>
+      <bool name="Use2022MaterialsXml">true</bool>
+      <string name="WoodName">CodWood</string>
+      <string name="WoodPlanksName">CodPlanks</string>
+    </Properties>
+    <Item class="MaterialVariant" referent="2">
+      <Properties>
+        <string name="Name">CodAsphalt</string>
+        <token name="BaseMaterial">1376</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://106961211041925</uri>
+        </Content>
+        <token name="MaterialPattern">1</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://108778725001817</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://98703281478195</uri>
+        </Content>
+        <float name="StudsPerTile">12</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="3">
+      <Properties>
+        <string name="Name">CodBrick</string>
+        <token name="BaseMaterial">848</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://112609544627502</uri>
+        </Content>
+        <token name="MaterialPattern">0</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://82365653550834</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://107402348348894</uri>
+        </Content>
+        <float name="StudsPerTile">5.3</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="4">
+      <Properties>
+        <string name="Name">CodClayTiles</string>
+        <token name="BaseMaterial">800</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://103114388351850</uri>
+        </Content>
+        <token name="MaterialPattern">0</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://93556230454014</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://88989228094003</uri>
+        </Content>
+        <float name="StudsPerTile">8</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="5">
+      <Properties>
+        <string name="Name">CodCobble</string>
+        <token name="BaseMaterial">880</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://131722835642307</uri>
+        </Content>
+        <token name="MaterialPattern">0</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://71207337683800</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://121190845706081</uri>
+        </Content>
+        <float name="StudsPerTile">8</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="6">
+      <Properties>
+        <string name="Name">CodConcrete</string>
+        <token name="BaseMaterial">816</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://102048923582178</uri>
+        </Content>
+        <token name="MaterialPattern">1</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://115466156290093</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://80220944007556</uri>
+        </Content>
+        <float name="StudsPerTile">12</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="7">
+      <Properties>
+        <string name="Name">CodEarth</string>
+        <token name="BaseMaterial">1360</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://101979532535771</uri>
+        </Content>
+        <token name="MaterialPattern">1</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://103634667957313</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://74100950950269</uri>
+        </Content>
+        <float name="StudsPerTile">12</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="8">
+      <Properties>
+        <string name="Name">CodGranite</string>
+        <token name="BaseMaterial">832</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://133960897862268</uri>
+        </Content>
+        <token name="MaterialPattern">1</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://121222745867850</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://130554691344585</uri>
+        </Content>
+        <float name="StudsPerTile">4</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="9">
+      <Properties>
+        <string name="Name">CodGrass</string>
+        <token name="BaseMaterial">1280</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://132896173804302</uri>
+        </Content>
+        <token name="MaterialPattern">1</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://103080059330004</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://110613086752766</uri>
+        </Content>
+        <float name="StudsPerTile">14</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="10">
+      <Properties>
+        <string name="Name">CodHedge</string>
+        <token name="BaseMaterial">1280</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://138412020094808</uri>
+        </Content>
+        <token name="MaterialPattern">1</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://140277693127140</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://117914475669436</uri>
+        </Content>
+        <float name="StudsPerTile">6</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="11">
+      <Properties>
+        <string name="Name">CodMetal</string>
+        <token name="BaseMaterial">1088</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://86248598607952</uri>
+        </Content>
+        <token name="MaterialPattern">1</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://110160469512728</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://98069680270823</uri>
+        </Content>
+        <float name="StudsPerTile">6</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="12">
+      <Properties>
+        <string name="Name">CodPaving</string>
+        <token name="BaseMaterial">836</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://132123292506459</uri>
+        </Content>
+        <token name="MaterialPattern">0</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://79212787503705</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://109521983781335</uri>
+        </Content>
+        <float name="StudsPerTile">7</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="13">
+      <Properties>
+        <string name="Name">CodPlanks</string>
+        <token name="BaseMaterial">528</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://118918383699408</uri>
+        </Content>
+        <token name="MaterialPattern">0</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://83184773192513</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://79174960548071</uri>
+        </Content>
+        <float name="StudsPerTile">4</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="14">
+      <Properties>
+        <string name="Name">CodRender</string>
+        <token name="BaseMaterial">2310</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://109508072450925</uri>
+        </Content>
+        <token name="MaterialPattern">1</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://78604283797249</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://94932982454629</uri>
+        </Content>
+        <float name="StudsPerTile">10</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="15">
+      <Properties>
+        <string name="Name">CodSand</string>
+        <token name="BaseMaterial">1296</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://96009865284825</uri>
+        </Content>
+        <token name="MaterialPattern">1</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://136595661733945</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://130363219602185</uri>
+        </Content>
+        <float name="StudsPerTile">16</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="16">
+      <Properties>
+        <string name="Name">CodSlate</string>
+        <token name="BaseMaterial">800</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://103978242566510</uri>
+        </Content>
+        <token name="MaterialPattern">0</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://99874334116808</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://132073628578446</uri>
+        </Content>
+        <float name="StudsPerTile">8</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="17">
+      <Properties>
+        <string name="Name">CodStone</string>
+        <token name="BaseMaterial">820</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://116201512726791</uri>
+        </Content>
+        <token name="MaterialPattern">0</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://86463136921224</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://132967935407541</uri>
+        </Content>
+        <float name="StudsPerTile">12</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="18">
+      <Properties>
+        <string name="Name">CodWood</string>
+        <token name="BaseMaterial">512</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://99363729161423</uri>
+        </Content>
+        <token name="MaterialPattern">1</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://109049642887637</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://79707627603108</uri>
+        </Content>
+        <float name="StudsPerTile">4</float>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="Players" referent="19">
     <Properties>
       <string name="Name">Players</string>
       <bool name="CharacterAutoLoads">true</bool>
     </Properties>
   </Item>
-  <Item class="ReplicatedFirst" referent="2">
+  <Item class="ReplicatedFirst" referent="20">
     <Properties>
       <string name="Name">ReplicatedFirst</string>
     </Properties>
-    <Item class="LocalScript" referent="3">
+    <Item class="LocalScript" referent="21">
       <Properties>
         <string name="Name">Loading</string>
         <string name="Source"><![CDATA[--!strict
@@ -158,7 +468,7 @@ task.wait(0.7)
 gui:Destroy()
 ]]></string>
       </Properties>
-      <Item class="ModuleScript" referent="4">
+      <Item class="ModuleScript" referent="22">
         <Properties>
           <string name="Name">LoadingImage</string>
           <string name="Source"><![CDATA[--!strict
@@ -169,15 +479,15 @@ return 138236627934136
       </Item>
     </Item>
   </Item>
-  <Item class="ReplicatedStorage" referent="5">
+  <Item class="ReplicatedStorage" referent="23">
     <Properties>
       <string name="Name">ReplicatedStorage</string>
     </Properties>
-    <Item class="Folder" referent="6">
+    <Item class="Folder" referent="24">
       <Properties>
         <string name="Name">Shared</string>
       </Properties>
-      <Item class="ModuleScript" referent="7">
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">Config</string>
           <string name="Source"><![CDATA[--!strict
@@ -669,7 +979,7 @@ return Config
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="8">
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">Decor</string>
           <string name="Source"><![CDATA[--!strict
@@ -868,7 +1178,7 @@ return Decor
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="9">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">Economy</string>
           <string name="Source"><![CDATA[--!strict
@@ -1328,7 +1638,7 @@ return Economy
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="10">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">Images</string>
           <string name="Source"><![CDATA[--!strict
@@ -1456,7 +1766,7 @@ return Images
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">Purchases</string>
           <string name="Source"><![CDATA[--!strict
@@ -1591,7 +1901,7 @@ return Purchases
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="12">
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">SaveLogic</string>
           <string name="Source"><![CDATA[--!strict
@@ -1929,11 +2239,11 @@ return SaveLogic
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="13">
+  <Item class="ServerScriptService" referent="31">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="14">
+    <Item class="Script" referent="32">
       <Properties>
         <string name="Name">Server</string>
         <token name="RunContext">0</token>
@@ -1943,7 +2253,7 @@ local Tycoon = require(script.Tycoon)
 Tycoon.start()
 ]]></string>
       </Properties>
-      <Item class="ModuleScript" referent="15">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">Arcade</string>
           <string name="Source"><![CDATA[--!strict
@@ -2056,7 +2366,7 @@ return Arcade
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="16">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">Badges</string>
           <string name="Source"><![CDATA[--!strict
@@ -2129,7 +2439,7 @@ return Badges
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="17">
+      <Item class="ModuleScript" referent="35">
         <Properties>
           <string name="Name">Build</string>
           <string name="Source"><![CDATA[--!strict
@@ -2146,6 +2456,54 @@ Build.ALL_FACES = ALL_FACES
 Build.SIDE_FACES = SIDE_FACES
 
 export type PartProps = { [string]: any }
+
+-- PBR surfaces. MaterialService (default.project.json, written by
+-- tools/pbr_project.py) swaps each of these base materials for our own
+-- MaterialVariant with colour, normal and roughness maps, everywhere. The
+-- old flat textures with the same look are no longer laid over the top: a
+-- part asking for one of them just takes the material instead.
+local PBR = {
+	[Enum.Material.Brick] = true,
+	[Enum.Material.Limestone] = true,
+	[Enum.Material.Cobblestone] = true,
+	[Enum.Material.Slate] = true,
+	[Enum.Material.Plaster] = true,
+	[Enum.Material.Pavement] = true,
+	[Enum.Material.Asphalt] = true,
+	[Enum.Material.Grass] = true,
+	[Enum.Material.Sand] = true,
+	[Enum.Material.WoodPlanks] = true,
+	[Enum.Material.Wood] = true,
+	[Enum.Material.Concrete] = true,
+	[Enum.Material.Metal] = true,
+	[Enum.Material.Ground] = true,
+	[Enum.Material.Granite] = true,
+}
+Build.PBR = PBR
+type Surface = { material: Enum.Material, variant: string? }
+local SURFACES: { [string]: Surface } = {
+	brick = { material = Enum.Material.Brick },
+	render = { material = Enum.Material.Plaster },
+	stone = { material = Enum.Material.Limestone },
+	slate = { material = Enum.Material.Slate },
+	roof_tiles = { material = Enum.Material.Slate, variant = "CodClayTiles" },
+	paving = { material = Enum.Material.Pavement },
+	asphalt = { material = Enum.Material.Asphalt },
+	grass = { material = Enum.Material.Grass },
+	hedge = { material = Enum.Material.Grass, variant = "CodHedge" },
+	sand = { material = Enum.Material.Sand },
+	planks = { material = Enum.Material.WoodPlanks },
+	steel = { material = Enum.Material.Metal },
+}
+local WHITE = Color3.new(1, 1, 1)
+
+-- Brick's colour map has its own reds and pale mortar, so a brick part's
+-- colour only lightly tints it (otherwise the mortar turns red too).
+local function brickTint(p: BasePart)
+	if p.Material == Enum.Material.Brick and p.MaterialVariant == "" then
+		p.Color = p.Color:Lerp(WHITE, 0.7)
+	end
+end
 
 function Build.rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -2187,6 +2545,7 @@ function Build.part(parent: Instance, props: PartProps): BasePart
 			mesh.Parent = p
 		end
 	end
+	brickTint(p)
 	p.Parent = parent
 	return p
 end
@@ -2196,6 +2555,19 @@ end
 -- Does nothing if that texture hasn't been uploaded.
 function Build.texture(part: BasePart, name: string, studsU: number, studsV: number, faces: { Enum.NormalId }?, colour: Color3?): { Texture }
 	local made = {}
+	local surface = SURFACES[name]
+	if surface then
+		-- a PBR material does the job, on every face (keep a material that
+		-- is already one of ours: a stone-textured cobble stays cobble)
+		if surface.variant then
+			part.Material = surface.material
+			part.MaterialVariant = surface.variant
+		elseif not PBR[part.Material] then
+			part.Material = surface.material
+			brickTint(part)
+		end
+		return made
+	end
 	local image = Images.get(Images.textures, name)
 	if image == "" then
 		return made
@@ -2333,7 +2705,7 @@ return Build
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="18">
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">Buildings</string>
           <string name="Source"><![CDATA[--!strict
@@ -3041,6 +3413,34 @@ local function shop(folder: Instance, at: At)
 			Transparency = 0.2,
 		}))
 	end
+	-- the joinery and stonework that make it read as a real building:
+	-- glazing bars and a meeting rail in the upstairs sashes, lintels with
+	-- keystones, quoins up the front corners and a deeper cornice
+	local function trim(props: Build.PartProps)
+		props.CanCollide = false
+		props.CanQuery = false
+		props.CanTouch = false
+		Build.part(folder, props)
+	end
+	for _, x in { -7, 0, 7 } do
+		trim({ Name = "MeetingRail", Size = Vector3.new(2.8, 0.2, 0.15), CFrame = at(x, 11, 7.78), Color = cream })
+		trim({ Name = "GlazingBar", Size = Vector3.new(0.12, 2.8, 0.12), CFrame = at(x, 11, 7.77), Color = cream })
+		trim({ Name = "Lintel", Size = Vector3.new(4, 0.5, 0.35), CFrame = at(x, 13, 7.68), Color = cream, Material = Enum.Material.Limestone })
+		trim({ Name = "Keystone", Size = Vector3.new(0.7, 0.75, 0.45), CFrame = at(x, 13.05, 7.73), Color = Color3.fromRGB(240, 235, 220), Material = Enum.Material.Limestone })
+		trim({ Name = "SillDrip", Size = Vector3.new(3.7, 0.12, 0.12), CFrame = at(x, 8.98, 8.02), Color = cream:Lerp(Color3.new(0, 0, 0), 0.15), Material = Enum.Material.Limestone })
+	end
+	for _, side in { -1, 1 } do
+		local y, k = 9.4, 0
+		while y < 13.8 do
+			local long = k % 2 == 0
+			local bw = if long then 1.8 else 1.1
+			trim({ Name = "Quoin", Size = Vector3.new(bw, 1.05, 0.2), CFrame = at(side * (14 - bw / 2), y + 0.5, 7.6), Color = cream, Material = Enum.Material.Limestone })
+			y += 1.2
+			k += 1
+		end
+	end
+	trim({ Name = "CorniceMould", Size = Vector3.new(28.6, 0.3, 0.5), CFrame = at(0, 14.15, 7.75), Color = cream, Material = Enum.Material.Limestone })
+	trim({ Name = "CorniceMould", Size = Vector3.new(28.2, 0.25, 0.3), CFrame = at(0, 13.9, 7.65), Color = cream:Lerp(Color3.new(0, 0, 0), 0.08), Material = Enum.Material.Limestone })
 	stripes(folder, at, 26, 8, 8.9, navy, WHITE)
 	-- chimney with a puff of smoke
 	Build.texture(Build.part(folder, {
@@ -3388,7 +3788,7 @@ return Buildings
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="19">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">Cooking</string>
           <string name="Source"><![CDATA[--!strict
@@ -3631,7 +4031,7 @@ return Cooking
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="20">
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">Customers</string>
           <string name="Source"><![CDATA[--!strict
@@ -4293,7 +4693,7 @@ return Customers
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="21">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">ErrorLog</string>
           <string name="Source"><![CDATA[--!strict
@@ -4346,7 +4746,7 @@ return ErrorLog
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">Events</string>
           <string name="Source"><![CDATA[--!strict
@@ -4541,7 +4941,7 @@ return Events
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">Folk</string>
           <string name="Source"><![CDATA[--!strict
@@ -4905,7 +5305,7 @@ return Folk
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">Gulls</string>
           <string name="Source"><![CDATA[--!strict
@@ -5220,7 +5620,7 @@ return Gulls
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">Leaderboard</string>
           <string name="Source"><![CDATA[--!strict
@@ -5316,7 +5716,7 @@ return Leaderboard
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="44">
         <Properties>
           <string name="Name">Likes</string>
           <string name="Source"><![CDATA[--!strict
@@ -5382,7 +5782,7 @@ return Likes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">Plot</string>
           <string name="Source"><![CDATA[--!strict
@@ -5983,7 +6383,7 @@ return Plot
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="46">
         <Properties>
           <string name="Name">PlotDecor</string>
           <string name="Source"><![CDATA[--!strict
@@ -6118,7 +6518,7 @@ return PlotDecor
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="47">
         <Properties>
           <string name="Name">RateLimit</string>
           <string name="Source"><![CDATA[--!strict
@@ -6154,7 +6554,7 @@ return RateLimit
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="48">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
@@ -6254,7 +6654,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="49">
         <Properties>
           <string name="Name">Rigs</string>
           <string name="Source"><![CDATA[--!strict
@@ -6467,7 +6867,7 @@ return Rigs
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="50">
         <Properties>
           <string name="Name">Rush</string>
           <string name="Source"><![CDATA[--!strict
@@ -6546,7 +6946,7 @@ return Rush
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="51">
         <Properties>
           <string name="Name">Saves</string>
           <string name="Source"><![CDATA[--!strict
@@ -6739,7 +7139,7 @@ return Saves
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="52">
         <Properties>
           <string name="Name">Scenery</string>
           <string name="Source"><![CDATA[--!strict
@@ -7311,7 +7711,7 @@ return Scenery
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="53">
         <Properties>
           <string name="Name">Seaside</string>
           <string name="Source"><![CDATA[--!strict
@@ -8248,7 +8648,7 @@ return Seaside
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="54">
         <Properties>
           <string name="Name">Shop</string>
           <string name="Source"><![CDATA[--!strict
@@ -8501,7 +8901,7 @@ return Shop
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="55">
         <Properties>
           <string name="Name">TestMenu</string>
           <string name="Source"><![CDATA[--!strict
@@ -8610,7 +9010,7 @@ return TestMenu
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="56">
         <Properties>
           <string name="Name">Town</string>
           <string name="Source"><![CDATA[--!strict
@@ -8717,6 +9117,144 @@ local function hangingBasket(parent: Instance, at: Vector3, index: number)
 	end
 end
 
+-- ---------------------------------------------------------------- facade kit
+-- Real 3D joinery for the terraces, built out from a wall whose face is at
+-- `wz` and faces +Z (dir = 1) or -Z (dir = -1).
+
+local CURTAINS = { Color3.fromRGB(170, 40, 50), Color3.fromRGB(60, 90, 150), Color3.fromRGB(235, 220, 180), Color3.fromRGB(90, 130, 90), Color3.fromRGB(200, 150, 70) }
+
+-- A Georgian two-over-two sash window: dark reveal, curtains, glass, the
+-- sash frames with a meeting rail and glazing bars, a moulded architrave,
+-- a stone sill with a drip and a lintel with a keystone.
+local function sashWindow(parent: Instance, cx: number, cy: number, wz: number, dir: number, w: number, h: number, frame: Color3, index: number)
+	local function at(x: number, y: number, z: number): CFrame
+		return CFrame.new(cx + x, cy + y, wz + dir * z)
+	end
+	local reveal = Color3.fromRGB(38, 36, 34)
+	solid(parent, { Name = "WindowReveal", Size = Vector3.new(w, h, 0.06), CFrame = at(0, 0, 0.03), Color = reveal })
+	local curtain = CURTAINS[(index % #CURTAINS) + 1]
+	for side = -1, 1, 2 do
+		solid(parent, { Name = "Curtain", Size = Vector3.new(w * 0.24, h * 0.92, 0.08), CFrame = at(side * w * 0.36, 0, 0.1), Color = curtain, Material = Enum.Material.Fabric })
+	end
+	local pane = solid(parent, { Name = "WindowGlass", Size = Vector3.new(w - 0.2, h - 0.2, 0.06), CFrame = at(0, 0, 0.2), Color = Color3.fromRGB(80, 110, 135), Material = Enum.Material.Glass, Transparency = 0.45, Reflectance = 0.12 })
+	CollectionService:AddTag(pane, "NightGlow")
+	-- sash frames: stiles, rails and the meeting rail, then glazing bars
+	local t = 0.22
+	solid(parent, { Name = "SashFrame", Size = Vector3.new(t, h, 0.22), CFrame = at(-w / 2 + t / 2, 0, 0.26), Color = frame })
+	solid(parent, { Name = "SashFrame", Size = Vector3.new(t, h, 0.22), CFrame = at(w / 2 - t / 2, 0, 0.26), Color = frame })
+	solid(parent, { Name = "SashFrame", Size = Vector3.new(w, t, 0.22), CFrame = at(0, h / 2 - t / 2, 0.26), Color = frame })
+	solid(parent, { Name = "SashFrame", Size = Vector3.new(w, t * 1.4, 0.22), CFrame = at(0, -h / 2 + t * 0.7, 0.26), Color = frame })
+	solid(parent, { Name = "MeetingRail", Size = Vector3.new(w, t, 0.3), CFrame = at(0, 0.05, 0.3), Color = frame })
+	solid(parent, { Name = "GlazingBar", Size = Vector3.new(0.1, h - 0.3, 0.16), CFrame = at(0, 0, 0.27), Color = frame })
+	-- architrave round the opening, standing proud of the wall
+	local a = 0.32
+	solid(parent, { Name = "Architrave", Size = Vector3.new(a, h + a * 2, 0.3), CFrame = at(-w / 2 - a / 2, 0, 0.15), Color = frame })
+	solid(parent, { Name = "Architrave", Size = Vector3.new(a, h + a * 2, 0.3), CFrame = at(w / 2 + a / 2, 0, 0.15), Color = frame })
+	-- stone sill with a drip under its front edge, lintel with a keystone
+	solid(parent, { Name = "Sill", Size = Vector3.new(w + 1.2, 0.32, 0.8), CFrame = at(0, -h / 2 - 0.16, 0.4), Color = STONE, Material = Enum.Material.Limestone })
+	solid(parent, { Name = "SillDrip", Size = Vector3.new(w + 1.1, 0.12, 0.12), CFrame = at(0, -h / 2 - 0.36, 0.72), Color = STONE:Lerp(Color3.new(0, 0, 0), 0.15), Material = Enum.Material.Limestone })
+	solid(parent, { Name = "Lintel", Size = Vector3.new(w + 1, 0.5, 0.36), CFrame = at(0, h / 2 + a + 0.25, 0.18), Color = STONE, Material = Enum.Material.Limestone })
+	solid(parent, { Name = "Keystone", Size = Vector3.new(0.7, 0.75, 0.46), CFrame = at(0, h / 2 + a + 0.3, 0.23), Color = STONE:Lerp(Color3.new(1, 1, 1), 0.2), Material = Enum.Material.Limestone })
+end
+
+-- A four-panel front door with raised, moulded panels, a brass knob, letter
+-- plate and number, a reeded door case and a fanlight over the top.
+local function panelDoor(parent: Instance, cx: number, wz: number, w: number, h: number, colour: Color3, index: number)
+	local function at(x: number, y: number, z: number): CFrame
+		return CFrame.new(cx + x, y, wz + z)
+	end
+	local base = -0.1
+	local cy = base + h / 2
+	solid(parent, { Name = "DoorReveal", Size = Vector3.new(w + 0.3, h + 2.2, 0.06), CFrame = at(0, base + (h + 2.2) / 2, 0.03), Color = Color3.fromRGB(35, 33, 32) })
+	solid(parent, { Name = "Door", Size = Vector3.new(w, h, 0.18), CFrame = at(0, cy, 0.12), Color = colour, Material = Enum.Material.Wood })
+	local pw, ph = w * 0.32, h * 0.3
+	for _, px in { -w * 0.22, w * 0.22 } do
+		for _, py in { h * 0.2, -h * 0.18 } do
+			solid(parent, { Name = "DoorPanelMould", Size = Vector3.new(pw + 0.12, ph + 0.12, 0.06), CFrame = at(px, cy + py, 0.23), Color = colour:Lerp(Color3.new(0, 0, 0), 0.25), Material = Enum.Material.Wood })
+			solid(parent, { Name = "DoorPanel", Size = Vector3.new(pw - 0.1, ph - 0.1, 0.1), CFrame = at(px, cy + py, 0.26), Color = colour:Lerp(Color3.new(1, 1, 1), 0.06), Material = Enum.Material.Wood })
+		end
+	end
+	local brass = Color3.fromRGB(205, 165, 70)
+	solid(parent, { Name = "DoorKnob", shape = "Ball", Size = Vector3.new(0.3, 0.3, 0.3), CFrame = at(w * 0.36, cy - 0.2, 0.32), Color = brass, Material = Enum.Material.Metal, Reflectance = 0.2 })
+	solid(parent, { Name = "LetterPlate", Size = Vector3.new(0.9, 0.22, 0.06), CFrame = at(0, cy - 0.05, 0.24), Color = brass, Material = Enum.Material.Metal, Reflectance = 0.2 })
+	local number = solid(parent, { Name = "DoorNumber", Size = Vector3.new(0.5, 0.5, 0.05), CFrame = at(0, cy + h * 0.42, 0.24), Color = colour })
+	Build.label(number, Enum.NormalId.Back, tostring(index), brass)
+	-- fanlight: glass over the door with radiating bars
+	local fy = base + h + 0.55
+	local fan = solid(parent, { Name = "Fanlight", Size = Vector3.new(w, 0.9, 0.06), CFrame = at(0, fy, 0.15), Color = Color3.fromRGB(80, 110, 135), Material = Enum.Material.Glass, Transparency = 0.4 })
+	CollectionService:AddTag(fan, "NightGlow")
+	for k = -2, 2 do
+		solid(parent, { Name = "FanBar", Size = Vector3.new(0.07, 0.9, 0.08), CFrame = at(k * w / 6, fy, 0.2) * CFrame.Angles(0, 0, -k * 0.3), Color = Color3.fromRGB(250, 250, 245) })
+	end
+	solid(parent, { Name = "Transom", Size = Vector3.new(w + 0.1, 0.2, 0.24), CFrame = at(0, base + h + 0.1, 0.18), Color = Color3.fromRGB(250, 250, 245) })
+	-- door case: pilasters with a cornice hood on top
+	for side = -1, 1, 2 do
+		solid(parent, { Name = "Pilaster", Size = Vector3.new(0.5, h + 1.2, 0.36), CFrame = at(side * (w / 2 + 0.3), base + (h + 1.2) / 2, 0.18), Color = STONE, Material = Enum.Material.Limestone })
+		solid(parent, { Name = "PilasterReed", Size = Vector3.new(0.12, h + 0.6, 0.42), CFrame = at(side * (w / 2 + 0.3), base + (h + 0.6) / 2 + 0.1, 0.2), Color = STONE:Lerp(Color3.new(0, 0, 0), 0.08), Material = Enum.Material.Limestone })
+		solid(parent, { Name = "PilasterBase", Size = Vector3.new(0.7, 0.5, 0.5), CFrame = at(side * (w / 2 + 0.3), base + 0.25, 0.25), Color = STONE, Material = Enum.Material.Limestone })
+	end
+	solid(parent, { Name = "DoorHood", Size = Vector3.new(w + 1.8, 0.35, 0.9), CFrame = at(0, base + h + 1.35, 0.45), Color = STONE, Material = Enum.Material.Limestone })
+	solid(parent, { Name = "DoorHood", Size = Vector3.new(w + 1.5, 0.25, 0.7), CFrame = at(0, base + h + 1.1, 0.35), Color = STONE:Lerp(Color3.new(0, 0, 0), 0.06), Material = Enum.Material.Limestone })
+end
+
+-- A stepped cornice along the eaves (three mouldings, each further out),
+-- with a fascia board and a half-round cast-iron gutter on brackets.
+local function cornice(parent: Instance, x: number, w: number, top: number, wz: number, colour: Color3)
+	local steps = { { 0.35, 0.3, 0.2 }, { 0.3, 0.55, 0.45 }, { 0.4, 0.85, 0.7 } }
+	local y = top - 1.3
+	for i, st in steps do
+		local hgt, depth = st[1], st[2]
+		solid(parent, { Name = "Cornice", Size = Vector3.new(w, hgt, depth), CFrame = CFrame.new(x, y + hgt / 2, wz + depth / 2), Color = colour:Lerp(Color3.new(0, 0, 0), (3 - i) * 0.04), Material = Enum.Material.Limestone })
+		y += hgt
+	end
+	solid(parent, { Name = "Fascia", Size = Vector3.new(w, 0.5, 0.12), CFrame = CFrame.new(x, top - 0.1, wz + 0.95), Color = Color3.fromRGB(250, 250, 245), Material = Enum.Material.Wood })
+	solid(parent, {
+		Name = "Gutter",
+		shape = "Cylinder",
+		Size = Vector3.new(w, 0.5, 0.5),
+		CFrame = CFrame.new(x, top - 0.3, wz + 1.25),
+		Color = Color3.fromRGB(40, 40, 45),
+		Material = Enum.Material.Metal,
+	})
+end
+
+-- Raised party wall between two terraced houses: it follows the roof up to
+-- the ridge and is finished with stone coping, like real terraces.
+local function partyWall(parent: Instance, x: number, cz: number, top: number, d: number, rise: number, colour: Color3)
+	for side = -1, 1, 2 do
+		solid(parent, {
+			Name = "PartyWall",
+			shape = "Wedge",
+			Size = Vector3.new(0.7, rise + 0.5, d / 2 + 0.5),
+			CFrame = CFrame.new(x, top + (rise + 0.5) / 2, cz + side * (d / 4 + 0.25)) * CFrame.Angles(0, if side == 1 then math.pi else 0, 0),
+			Color = colour,
+			Material = Enum.Material.Brick,
+		})
+		local slope = math.atan2(rise, d / 2)
+		local len = math.sqrt(rise * rise + (d / 2) ^ 2)
+		solid(parent, {
+			Name = "PartyCoping",
+			Size = Vector3.new(1, 0.3, len + 0.6),
+			CFrame = CFrame.new(x, top + rise / 2 + 0.6, cz + side * d / 4) * CFrame.Angles(side * slope, 0, 0),
+			Color = STONE,
+			Material = Enum.Material.Limestone,
+		})
+	end
+end
+
+-- Stone quoins up a corner: alternating long and short blocks.
+local function quoins(parent: Instance, x: number, side: number, wz: number, top: number)
+	local y = 0.6
+	local k = 0
+	while y + 1.2 < top - 1.4 do
+		local long = k % 2 == 0
+		local bw = if long then 1.8 else 1.1
+		solid(parent, { Name = "Quoin", Size = Vector3.new(bw, 1.05, 0.22), CFrame = CFrame.new(x - side * bw / 2, y + 0.55, wz + 0.11), Color = STONE, Material = Enum.Material.Limestone })
+		y += 1.2
+		k += 1
+	end
+end
+
 local function house(parent: Instance, x: number, w: number, r: Random, index: number)
 	local z = -100 -- front face at about z = -89
 	local d = 22
@@ -8735,20 +9273,37 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 	-- painted render over the walls, tinted the house's colour
 	Build.texture(body, "render", 10, 10, nil, colour)
 	Build.grime(body, nil, 0.35)
-	-- a stone plinth along the bottom, and a gutter with a drainpipe
-	solid(parent, { Name = "Plinth", Size = Vector3.new(w + 0.1, 1.2, 0.3), CFrame = CFrame.new(x, 0.1, frontZ + 0.1), Color = STONE, Material = Enum.Material.Concrete })
-	solid(parent, { Name = "Gutter", Size = Vector3.new(w + 0.6, 0.45, 0.6), CFrame = CFrame.new(x, h - 0.1, frontZ + 0.55), Color = Color3.fromRGB(45, 45, 50) })
+	-- a rusticated stone plinth along the bottom, a string course at the
+	-- first floor, quoins on some corners and a drainpipe with brackets
+	solid(parent, { Name = "Plinth", Size = Vector3.new(w + 0.1, 1.2, 0.4), CFrame = CFrame.new(x, 0.1, frontZ + 0.2), Color = STONE:Lerp(Color3.new(0, 0, 0), 0.12), Material = Enum.Material.Limestone })
+	solid(parent, { Name = "PlinthCap", Size = Vector3.new(w + 0.1, 0.2, 0.55), CFrame = CFrame.new(x, 0.75, frontZ + 0.27), Color = STONE, Material = Enum.Material.Limestone })
+	solid(parent, { Name = "StringCourse", Size = Vector3.new(w + 0.05, 0.45, 0.35), CFrame = CFrame.new(x, 7.1, frontZ + 0.17), Color = STONE, Material = Enum.Material.Limestone })
+	solid(parent, { Name = "StringCourse", Size = Vector3.new(w + 0.05, 0.15, 0.5), CFrame = CFrame.new(x, 7.4, frontZ + 0.25), Color = STONE:Lerp(Color3.new(1, 1, 1), 0.2), Material = Enum.Material.Limestone })
+	if index % 3 == 1 then
+		quoins(parent, x - w / 2, -1, frontZ, h)
+		quoins(parent, x + w / 2, 1, frontZ, h)
+	end
 	solid(parent, {
 		Name = "Drainpipe",
 		shape = "Cylinder",
 		Size = Vector3.new(h, 0.35, 0.35),
 		CFrame = CFrame.new(x + w / 2 - 0.5, h / 2 - 0.4, frontZ + 0.45) * CFrame.Angles(0, 0, math.pi / 2),
 		Color = Color3.fromRGB(45, 45, 50),
+		Material = Enum.Material.Metal,
 	})
-	-- white trim between houses and along the top
-	solid(parent, { Name = "Trim", Size = Vector3.new(w + 0.4, 0.8, d + 0.4), CFrame = CFrame.new(x, h - 0.5, z), Color = Color3.fromRGB(250, 250, 245) })
+	for by = 2, h - 2, 4 do
+		solid(parent, { Name = "PipeBracket", Size = Vector3.new(0.5, 0.15, 0.45), CFrame = CFrame.new(x + w / 2 - 0.5, by, frontZ + 0.25), Color = Color3.fromRGB(45, 45, 50), Material = Enum.Material.Metal })
+	end
+	solid(parent, { Name = "Hopper", Size = Vector3.new(0.8, 0.7, 0.8), CFrame = CFrame.new(x + w / 2 - 0.5, h - 1, frontZ + 0.6), Color = Color3.fromRGB(45, 45, 50), Material = Enum.Material.Metal })
+	-- moulded stone cornice, fascia and gutter at the eaves; a plain gutter
+	-- at the back
+	cornice(parent, x, w, h, frontZ, STONE)
+	solid(parent, { Name = "Gutter", shape = "Cylinder", Size = Vector3.new(w, 0.5, 0.5), CFrame = CFrame.new(x, h - 0.4, z - d / 2 - 0.45), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
 	local roofColour = ROOFS[(index % #ROOFS) + 1]
-	roof(parent, x, z, h - 0.1, w, d, r:NextNumber(5, 7), roofColour, if index % 2 == 0 then "slate" else "roof_tiles")
+	local rise = r:NextNumber(5, 7)
+	roof(parent, x, z, h - 0.1, w, d, rise, roofColour, if index % 2 == 0 then "slate" else "roof_tiles")
+	-- the party wall up through the roof on this house's west side
+	partyWall(parent, x - w / 2, z, h - 0.1, d, rise, Color3.fromRGB(165, 85, 65))
 	-- chimney with a stone cap and two pots
 	local chimney = solid(parent, {
 		Name = "Chimney",
@@ -8759,16 +9314,17 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 	})
 	Build.texture(chimney, "brick", 3, 3, nil, Color3.fromRGB(235, 200, 190))
 	local cap = chimney.Position + Vector3.new(0, 2.7, 0)
-	solid(parent, { Name = "ChimneyCap", Size = Vector3.new(2.6, 0.4, 2.6), CFrame = CFrame.new(cap), Color = STONE, Material = Enum.Material.Concrete })
+	-- oversailing brick courses under a stone cap, and tapered clay pots
+	solid(parent, { Name = "ChimneyOversail", Size = Vector3.new(2.6, 0.35, 2.6), CFrame = CFrame.new(cap - Vector3.new(0, 0.7, 0)), Color = Color3.fromRGB(165, 85, 65), Material = Enum.Material.Brick })
+	solid(parent, { Name = "ChimneyOversail", Size = Vector3.new(2.9, 0.3, 2.9), CFrame = CFrame.new(cap - Vector3.new(0, 0.38, 0)), Color = Color3.fromRGB(165, 85, 65), Material = Enum.Material.Brick })
+	solid(parent, { Name = "ChimneyCap", Size = Vector3.new(3.1, 0.35, 3.1), CFrame = CFrame.new(cap), Color = STONE, Material = Enum.Material.Concrete })
+	solid(parent, { Name = "Flaunching", Size = Vector3.new(2.4, 0.3, 1.6), CFrame = CFrame.new(cap + Vector3.new(0, 0.3, 0)), Color = Color3.fromRGB(150, 145, 140), Material = Enum.Material.Concrete })
+	local potColour = Color3.fromRGB(185, 105, 75)
 	for k = -1, 1, 2 do
-		solid(parent, {
-			Name = "ChimneyPot",
-			shape = "Cylinder",
-			Size = Vector3.new(1.1, 0.6, 0.6),
-			CFrame = CFrame.new(cap + Vector3.new(k * 0.55, 0.7, 0)) * CFrame.Angles(0, 0, math.pi / 2),
-			Color = Color3.fromRGB(190, 110, 80),
-			Material = Enum.Material.Brick,
-		})
+		local pot = cap + Vector3.new(k * 0.6, 0, 0)
+		solid(parent, { Name = "ChimneyPot", shape = "Cylinder", Size = Vector3.new(1.2, 0.7, 0.7), CFrame = CFrame.new(pot + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = potColour, Material = Enum.Material.Concrete })
+		solid(parent, { Name = "ChimneyPot", shape = "Cylinder", Size = Vector3.new(0.5, 0.55, 0.55), CFrame = CFrame.new(pot + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = potColour, Material = Enum.Material.Concrete })
+		solid(parent, { Name = "PotRim", shape = "Cylinder", Size = Vector3.new(0.18, 0.72, 0.72), CFrame = CFrame.new(pot + Vector3.new(0, 1.9, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = potColour:Lerp(Color3.new(0, 0, 0), 0.25), Material = Enum.Material.Concrete })
 	end
 	-- a wisp of smoke from some chimneys (Roblox's built-in Smoke: no images)
 	if index % 4 == 1 then
@@ -8803,6 +9359,17 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 			CFrame = CFrame.new(x, 5.9, frontZ + 1.3) * CFrame.Angles(0, math.pi, 0),
 			Color = shop.colour,
 		})
+		-- a proper Victorian shop front: pilasters with corbels each side,
+		-- a cornice over the fascia and mullions in the window
+		for side = -1, 1, 2 do
+			local px = x + side * (w / 2 - 0.6)
+			solid(parent, { Name = "ShopPilaster", Size = Vector3.new(0.9, 6.8, 0.5), CFrame = CFrame.new(px, 3.3, frontZ + 0.25), Color = shop.colour:Lerp(Color3.new(0, 0, 0), 0.35), Material = Enum.Material.Wood })
+			solid(parent, { Name = "ShopCorbel", Size = Vector3.new(1.1, 1.6, 0.8), CFrame = CFrame.new(px, 7.6, frontZ + 0.4), Color = shop.colour:Lerp(Color3.new(0, 0, 0), 0.35), Material = Enum.Material.Wood })
+		end
+		solid(parent, { Name = "ShopCornice", Size = Vector3.new(w - 0.2, 0.35, 0.9), CFrame = CFrame.new(x, 8.55, frontZ + 0.45), Color = shop.colour:Lerp(Color3.new(0, 0, 0), 0.35), Material = Enum.Material.Wood })
+		for k = -1, 1, 2 do
+			solid(parent, { Name = "ShopMullion", Size = Vector3.new(0.18, 4.2, 0.25), CFrame = CFrame.new(x - 1.5 + k * (w - 6) / 6, 2.8, frontZ + 0.3), Color = shop.colour:Lerp(Color3.new(0, 0, 0), 0.35), Material = Enum.Material.Wood })
+		end
 		local sign = solid(parent, { Name = "ShopSign", Size = Vector3.new(w - 3, 1.6, 0.3), CFrame = CFrame.new(x, 7.6, frontZ + 0.2), Color = Color3.fromRGB(30, 40, 60) })
 		Build.label(sign, Enum.NormalId.Back, shop.text, Color3.fromRGB(255, 230, 140))
 		-- a chalkboard A-board out on the pavement
@@ -8824,14 +9391,15 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		solid(parent, { Name = "Bay", Size = Vector3.new(6, 4.4, 1.6), CFrame = CFrame.new(x - w / 4, 2.6, frontZ + 0.8), Color = frame })
 		local bayGlass = solid(parent, { Name = "BayGlass", Size = Vector3.new(5, 3.2, 1.7), CFrame = CFrame.new(x - w / 4, 2.8, frontZ + 0.85), Color = glass, Material = Enum.Material.Glass, Transparency = 0.1 })
 		CollectionService:AddTag(bayGlass, "NightGlow")
-		local doorColour = DOOR_COLOURS[(index % #DOOR_COLOURS) + 1]
-		local door = solid(parent, { Name = "Door", Size = Vector3.new(2.8, 6.2, 0.3), CFrame = CFrame.new(x + w / 4, 2.6, frontZ + 0.1), Color = doorColour })
-		local paint = Build.decal(door, "front_door", Enum.NormalId.Back)
-		if paint then
-			paint.Color3 = doorColour:Lerp(Color3.new(1, 1, 1), 0.15)
+		-- bay: stone mullions and a transom over the glass
+		for mx = -1, 1, 2 do
+			solid(parent, { Name = "BayMullion", Size = Vector3.new(0.35, 3.4, 0.3), CFrame = CFrame.new(x - w / 4 + mx * 1.4, 2.8, frontZ + 1.68), Color = frame })
 		end
-		solid(parent, { Name = "DoorCase", Size = Vector3.new(3.6, 0.5, 0.5), CFrame = CFrame.new(x + w / 4, 5.95, frontZ + 0.2), Color = STONE })
-		solid(parent, { Name = "BayRoof", Size = Vector3.new(6.4, 0.4, 2), CFrame = CFrame.new(x - w / 4, 5, frontZ + 0.9), Color = Color3.fromRGB(60, 62, 70) })
+		solid(parent, { Name = "BayTransom", Size = Vector3.new(5, 0.25, 0.3), CFrame = CFrame.new(x - w / 4, 3.7, frontZ + 1.68), Color = frame })
+		local doorColour = DOOR_COLOURS[(index % #DOOR_COLOURS) + 1]
+		panelDoor(parent, x + w / 4, frontZ, 2.6, 5.6, doorColour, index)
+		solid(parent, { Name = "BayRoof", Size = Vector3.new(6.4, 0.4, 2), CFrame = CFrame.new(x - w / 4, 5, frontZ + 0.9), Color = Color3.fromRGB(60, 62, 70), Material = Enum.Material.Metal })
+		solid(parent, { Name = "BayRoofEdge", Size = Vector3.new(6.6, 0.25, 0.25), CFrame = CFrame.new(x - w / 4, 4.75, frontZ + 1.95), Color = frame })
 		solid(parent, { Name = "BaySill", Size = Vector3.new(6.4, 0.3, 2), CFrame = CFrame.new(x - w / 4, 0.45, frontZ + 0.9), Color = STONE })
 		solid(parent, { Name = "DoorStep", Size = Vector3.new(3.4, 0.4, 1.2), CFrame = CFrame.new(x + w / 4, -0.3, frontZ + 0.6), Color = Color3.fromRGB(200, 200, 195) })
 		if index % 2 == 0 then
@@ -8842,12 +9410,7 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		local y = storey * 7 + 3
 		for k = -1, 1, 2 do
 			local wx = x + k * w / 4
-			local sash = solid(parent, { Name = "Sash", Size = Vector3.new(3, 4.4, 0.3), CFrame = CFrame.new(wx, y, frontZ + 0.1), Color = frame })
-			if not Build.decal(sash, "sash_window", Enum.NormalId.Back) then
-				solid(parent, { Name = "SashGlass", Size = Vector3.new(2.4, 3.6, 0.35), CFrame = CFrame.new(wx, y, frontZ + 0.12), Color = glass, Material = Enum.Material.Glass, Transparency = 0.1 })
-			end
-			solid(parent, { Name = "Sill", Size = Vector3.new(3.6, 0.3, 0.7), CFrame = CFrame.new(wx, y - 2.35, frontZ + 0.3), Color = STONE })
-			solid(parent, { Name = "Lintel", Size = Vector3.new(3.4, 0.35, 0.4), CFrame = CFrame.new(wx, y + 2.4, frontZ + 0.15), Color = STONE })
+			sashWindow(parent, wx, y, frontZ, 1, 2.8, 4.2, frame, index + k)
 			-- window boxes on some first floors
 			if storey == 1 and (index + k) % 3 == 0 then
 				solid(parent, { Name = "WindowBox", Size = Vector3.new(3.2, 0.7, 0.8), CFrame = CFrame.new(wx, y - 1.85, frontZ + 0.55), Color = Color3.fromRGB(110, 75, 50), Material = Enum.Material.Wood })
@@ -9340,8 +9903,30 @@ local function countryside(parent: Instance, r: Random)
 	end
 	solid(parent, { Name = "ChurchClock", shape = "Cylinder", Size = Vector3.new(0.3, 5.6, 5.6), CFrame = CFrame.new(c + Vector3.new(31, 30, 7.1)) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(250, 245, 230) })
 	-- tall arched windows down the nave and a door in the tower
-	for k = -2, 2 do
-		solid(parent, { Name = "ChurchWindow", Size = Vector3.new(3, 8, 0.2), CFrame = CFrame.new(c + Vector3.new(k * 8.5, 9, 12.05)), Color = Color3.fromRGB(70, 90, 130), Material = Enum.Material.Glass })
+	-- (lancets with a stone surround, a mullion and a pointed head)
+	local dressed = Color3.fromRGB(225, 220, 205)
+	for _, face in { 1, -1 } do
+		for k = -2, 2 do
+			local base = CFrame.new(c + Vector3.new(k * 8.5, 9, face * 12)) * CFrame.Angles(0, if face == 1 then 0 else math.pi, 0)
+			solid(parent, { Name = "ChurchWindowReveal", Size = Vector3.new(3, 8, 0.08), CFrame = base * CFrame.new(0, 0, 0.04), Color = Color3.fromRGB(30, 30, 35) })
+			solid(parent, { Name = "ChurchWindow", Size = Vector3.new(2.8, 7.8, 0.08), CFrame = base * CFrame.new(0, 0, 0.12), Color = Color3.fromRGB(70, 95, 140), Material = Enum.Material.Glass, Transparency = 0.2, Reflectance = 0.15 })
+			solid(parent, { Name = "ChurchMullion", Size = Vector3.new(0.25, 8, 0.3), CFrame = base * CFrame.new(0, 0, 0.2), Color = dressed, Material = Enum.Material.Limestone })
+			solid(parent, { Name = "ChurchTransom", Size = Vector3.new(3, 0.2, 0.25), CFrame = base * CFrame.new(0, 1.2, 0.18), Color = dressed, Material = Enum.Material.Limestone })
+			for side = -1, 1, 2 do
+				solid(parent, { Name = "ChurchJamb", Size = Vector3.new(0.6, 8.4, 0.5), CFrame = base * CFrame.new(side * 1.8, -0.2, 0.25), Color = dressed, Material = Enum.Material.Limestone })
+				-- the two halves of the pointed arch
+				solid(parent, { Name = "ChurchArch", shape = "Wedge", Size = Vector3.new(0.5, 2.2, 2.1), CFrame = base * CFrame.new(side * 1.05, 5.1, 0.25) * CFrame.Angles(0, side * math.pi / 2, 0), Color = dressed, Material = Enum.Material.Limestone })
+			end
+			solid(parent, { Name = "ChurchSill", Size = Vector3.new(4.4, 0.4, 0.9), CFrame = base * CFrame.new(0, -4.3, 0.45), Color = dressed, Material = Enum.Material.Limestone })
+		end
+	end
+	-- buttresses between the windows, stepped at the top
+	for k = -2.5, 2.5 do
+		for _, face in { 1, -1 } do
+			local b = c + Vector3.new(k * 8.5, 0, face * 13.2)
+			solid(parent, { Name = "Buttress", Size = Vector3.new(1.6, 12, 2.4), CFrame = CFrame.new(b + Vector3.new(0, 6, 0)), Color = stoneC, Material = Enum.Material.Limestone })
+			solid(parent, { Name = "Buttress", shape = "Wedge", Size = Vector3.new(1.6, 3, 2.4), CFrame = CFrame.new(b + Vector3.new(0, 13.5, 0)) * CFrame.Angles(0, if face == 1 then math.pi else 0, 0), Color = stoneC, Material = Enum.Material.Limestone })
+		end
 	end
 	solid(parent, { Name = "ChurchDoor", Size = Vector3.new(4.5, 8, 0.2), CFrame = CFrame.new(c + Vector3.new(31, 4, 7.05)), Color = Color3.fromRGB(100, 65, 40), Material = Enum.Material.Wood })
 	roof(parent, c.X, c.Z, 17.9, 50, 24, 10, Color3.fromRGB(85, 90, 100), "slate")
@@ -9567,7 +10152,7 @@ return Town
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="57">
         <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
@@ -10412,7 +10997,7 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="58">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
@@ -11821,7 +12406,7 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="41">
+      <Item class="ModuleScript" referent="59">
         <Properties>
           <string name="Name">Weather</string>
           <string name="Source"><![CDATA[--!strict
@@ -11999,7 +12584,7 @@ return Weather
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="42">
+      <Item class="ModuleScript" referent="60">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -12355,15 +12940,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="43">
+  <Item class="StarterPlayer" referent="61">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="44">
+    <Item class="StarterPlayerScripts" referent="62">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="45">
+      <Item class="LocalScript" referent="63">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -12395,7 +12980,7 @@ task.spawn(require(script.Life).start)
 task.spawn(require(script.Sky).start)
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="46">
+        <Item class="ModuleScript" referent="64">
           <Properties>
             <string name="Name">Ambience</string>
             <string name="Source"><![CDATA[--!strict
@@ -12763,7 +13348,7 @@ return Ambience
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="47">
+        <Item class="ModuleScript" referent="65">
           <Properties>
             <string name="Name">Celebrate</string>
             <string name="Source"><![CDATA[--!strict
@@ -12898,7 +13483,7 @@ return Celebrate
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="48">
+        <Item class="ModuleScript" referent="66">
           <Properties>
             <string name="Name">ChatTag</string>
             <string name="Source"><![CDATA[--!strict
@@ -12930,7 +13515,7 @@ return ChatTag
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="49">
+        <Item class="ModuleScript" referent="67">
           <Properties>
             <string name="Name">Ctx</string>
             <string name="Source"><![CDATA[--!strict
@@ -13029,7 +13614,7 @@ return Ctx
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="50">
+        <Item class="ModuleScript" referent="68">
           <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
@@ -13158,7 +13743,7 @@ return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="51">
+        <Item class="ModuleScript" referent="69">
           <Properties>
             <string name="Name">Goals</string>
             <string name="Source"><![CDATA[--!strict
@@ -13307,7 +13892,7 @@ return Goals
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="52">
+        <Item class="ModuleScript" referent="70">
           <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
@@ -13552,7 +14137,7 @@ return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="53">
+        <Item class="ModuleScript" referent="71">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -14144,7 +14729,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="54">
+        <Item class="ModuleScript" referent="72">
           <Properties>
             <string name="Name">Interface</string>
             <string name="Source"><![CDATA[--!strict
@@ -14231,7 +14816,7 @@ return Interface
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="55">
+        <Item class="ModuleScript" referent="73">
           <Properties>
             <string name="Name">Life</string>
             <string name="Source"><![CDATA[--!strict
@@ -14989,7 +15574,7 @@ return Life
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="56">
+        <Item class="ModuleScript" referent="74">
           <Properties>
             <string name="Name">Modal</string>
             <string name="Source"><![CDATA[--!strict
@@ -15339,7 +15924,7 @@ return Modal
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="57">
+        <Item class="ModuleScript" referent="75">
           <Properties>
             <string name="Name">NpcAnimator</string>
             <string name="Source"><![CDATA[--!strict
@@ -15524,7 +16109,7 @@ return NpcAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="58">
+        <Item class="ModuleScript" referent="76">
           <Properties>
             <string name="Name">PromptFilter</string>
             <string name="Source"><![CDATA[--!strict
@@ -15620,7 +16205,7 @@ return PromptFilter
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="59">
+        <Item class="ModuleScript" referent="77">
           <Properties>
             <string name="Name">Responsive</string>
             <string name="Source"><![CDATA[--!strict
@@ -15766,7 +16351,7 @@ return Responsive
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="60">
+        <Item class="ModuleScript" referent="78">
           <Properties>
             <string name="Name">Rides</string>
             <string name="Source"><![CDATA[--!strict
@@ -16234,7 +16819,7 @@ return Rides
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="61">
+        <Item class="ModuleScript" referent="79">
           <Properties>
             <string name="Name">Settings</string>
             <string name="Source"><![CDATA[--!strict
@@ -16328,7 +16913,7 @@ return Settings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="62">
+        <Item class="ModuleScript" referent="80">
           <Properties>
             <string name="Name">Shop</string>
             <string name="Source"><![CDATA[--!strict
@@ -16635,7 +17220,7 @@ return Shop
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="63">
+        <Item class="ModuleScript" referent="81">
           <Properties>
             <string name="Name">Sky</string>
             <string name="Source"><![CDATA[--!strict
@@ -16819,7 +17404,7 @@ return Sky
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="64">
+        <Item class="ModuleScript" referent="82">
           <Properties>
             <string name="Name">Sounds</string>
             <string name="Source"><![CDATA[--!strict
@@ -17078,7 +17663,7 @@ return Sounds
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="65">
+        <Item class="ModuleScript" referent="83">
           <Properties>
             <string name="Name">Stats</string>
             <string name="Source"><![CDATA[--!strict
@@ -17206,7 +17791,7 @@ return Stats
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="66">
+        <Item class="ModuleScript" referent="84">
           <Properties>
             <string name="Name">Style</string>
             <string name="Source"><![CDATA[--!strict
@@ -17617,7 +18202,7 @@ return Style
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="67">
+        <Item class="ModuleScript" referent="85">
           <Properties>
             <string name="Name">StylePanel</string>
             <string name="Source"><![CDATA[--!strict
@@ -17833,7 +18418,7 @@ return StylePanel
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="68">
+        <Item class="ModuleScript" referent="86">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
@@ -18021,7 +18606,7 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="69">
+        <Item class="ModuleScript" referent="87">
           <Properties>
             <string name="Name">Traffic</string>
             <string name="Source"><![CDATA[--!strict
@@ -18341,7 +18926,7 @@ return Traffic
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="70">
+        <Item class="ModuleScript" referent="88">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -18542,7 +19127,7 @@ return Tutorial
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="71">
+        <Item class="ModuleScript" referent="89">
           <Properties>
             <string name="Name">Wildlife</string>
             <string name="Source"><![CDATA[--!strict
@@ -18695,7 +19280,7 @@ return Wildlife
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="72">
+  <Item class="Workspace" referent="90">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

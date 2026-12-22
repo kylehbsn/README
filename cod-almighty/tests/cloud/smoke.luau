@@ -76,6 +76,20 @@ step("customers", function()
 	task.wait(4)
 	q:stop()
 end)
+step("PBR materials installed", function()
+	local ms = game:GetService("MaterialService")
+	local n = 0
+	for _, v in ms:GetChildren() do
+		if v:IsA("MaterialVariant") then
+			n += 1
+		end
+	end
+	assert(n >= 17, "only " .. n .. " material variants")
+	for material, name in { Brick = "CodBrick", Grass = "CodGrass", Plaster = "CodRender", Slate = "CodSlate", Pavement = "CodPaving" } do
+		local got = ms:GetBaseMaterialOverride((Enum.Material :: any)[material])
+		assert(got == name, material .. " uses '" .. tostring(got) .. "'")
+	end
+end)
 step("weather", function()
 	local W = require(S.Weather)
 	assert(W.isNight(W.clockAt(0.85)) and not W.isNight(W.clockAt(0.3)), "clock maths")

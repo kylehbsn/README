@@ -102,6 +102,144 @@ local function hangingBasket(parent: Instance, at: Vector3, index: number)
 	end
 end
 
+-- ---------------------------------------------------------------- facade kit
+-- Real 3D joinery for the terraces, built out from a wall whose face is at
+-- `wz` and faces +Z (dir = 1) or -Z (dir = -1).
+
+local CURTAINS = { Color3.fromRGB(170, 40, 50), Color3.fromRGB(60, 90, 150), Color3.fromRGB(235, 220, 180), Color3.fromRGB(90, 130, 90), Color3.fromRGB(200, 150, 70) }
+
+-- A Georgian two-over-two sash window: dark reveal, curtains, glass, the
+-- sash frames with a meeting rail and glazing bars, a moulded architrave,
+-- a stone sill with a drip and a lintel with a keystone.
+local function sashWindow(parent: Instance, cx: number, cy: number, wz: number, dir: number, w: number, h: number, frame: Color3, index: number)
+	local function at(x: number, y: number, z: number): CFrame
+		return CFrame.new(cx + x, cy + y, wz + dir * z)
+	end
+	local reveal = Color3.fromRGB(38, 36, 34)
+	solid(parent, { Name = "WindowReveal", Size = Vector3.new(w, h, 0.06), CFrame = at(0, 0, 0.03), Color = reveal })
+	local curtain = CURTAINS[(index % #CURTAINS) + 1]
+	for side = -1, 1, 2 do
+		solid(parent, { Name = "Curtain", Size = Vector3.new(w * 0.24, h * 0.92, 0.08), CFrame = at(side * w * 0.36, 0, 0.1), Color = curtain, Material = Enum.Material.Fabric })
+	end
+	local pane = solid(parent, { Name = "WindowGlass", Size = Vector3.new(w - 0.2, h - 0.2, 0.06), CFrame = at(0, 0, 0.2), Color = Color3.fromRGB(80, 110, 135), Material = Enum.Material.Glass, Transparency = 0.45, Reflectance = 0.12 })
+	CollectionService:AddTag(pane, "NightGlow")
+	-- sash frames: stiles, rails and the meeting rail, then glazing bars
+	local t = 0.22
+	solid(parent, { Name = "SashFrame", Size = Vector3.new(t, h, 0.22), CFrame = at(-w / 2 + t / 2, 0, 0.26), Color = frame })
+	solid(parent, { Name = "SashFrame", Size = Vector3.new(t, h, 0.22), CFrame = at(w / 2 - t / 2, 0, 0.26), Color = frame })
+	solid(parent, { Name = "SashFrame", Size = Vector3.new(w, t, 0.22), CFrame = at(0, h / 2 - t / 2, 0.26), Color = frame })
+	solid(parent, { Name = "SashFrame", Size = Vector3.new(w, t * 1.4, 0.22), CFrame = at(0, -h / 2 + t * 0.7, 0.26), Color = frame })
+	solid(parent, { Name = "MeetingRail", Size = Vector3.new(w, t, 0.3), CFrame = at(0, 0.05, 0.3), Color = frame })
+	solid(parent, { Name = "GlazingBar", Size = Vector3.new(0.1, h - 0.3, 0.16), CFrame = at(0, 0, 0.27), Color = frame })
+	-- architrave round the opening, standing proud of the wall
+	local a = 0.32
+	solid(parent, { Name = "Architrave", Size = Vector3.new(a, h + a * 2, 0.3), CFrame = at(-w / 2 - a / 2, 0, 0.15), Color = frame })
+	solid(parent, { Name = "Architrave", Size = Vector3.new(a, h + a * 2, 0.3), CFrame = at(w / 2 + a / 2, 0, 0.15), Color = frame })
+	-- stone sill with a drip under its front edge, lintel with a keystone
+	solid(parent, { Name = "Sill", Size = Vector3.new(w + 1.2, 0.32, 0.8), CFrame = at(0, -h / 2 - 0.16, 0.4), Color = STONE, Material = Enum.Material.Limestone })
+	solid(parent, { Name = "SillDrip", Size = Vector3.new(w + 1.1, 0.12, 0.12), CFrame = at(0, -h / 2 - 0.36, 0.72), Color = STONE:Lerp(Color3.new(0, 0, 0), 0.15), Material = Enum.Material.Limestone })
+	solid(parent, { Name = "Lintel", Size = Vector3.new(w + 1, 0.5, 0.36), CFrame = at(0, h / 2 + a + 0.25, 0.18), Color = STONE, Material = Enum.Material.Limestone })
+	solid(parent, { Name = "Keystone", Size = Vector3.new(0.7, 0.75, 0.46), CFrame = at(0, h / 2 + a + 0.3, 0.23), Color = STONE:Lerp(Color3.new(1, 1, 1), 0.2), Material = Enum.Material.Limestone })
+end
+
+-- A four-panel front door with raised, moulded panels, a brass knob, letter
+-- plate and number, a reeded door case and a fanlight over the top.
+local function panelDoor(parent: Instance, cx: number, wz: number, w: number, h: number, colour: Color3, index: number)
+	local function at(x: number, y: number, z: number): CFrame
+		return CFrame.new(cx + x, y, wz + z)
+	end
+	local base = -0.1
+	local cy = base + h / 2
+	solid(parent, { Name = "DoorReveal", Size = Vector3.new(w + 0.3, h + 2.2, 0.06), CFrame = at(0, base + (h + 2.2) / 2, 0.03), Color = Color3.fromRGB(35, 33, 32) })
+	solid(parent, { Name = "Door", Size = Vector3.new(w, h, 0.18), CFrame = at(0, cy, 0.12), Color = colour, Material = Enum.Material.Wood })
+	local pw, ph = w * 0.32, h * 0.3
+	for _, px in { -w * 0.22, w * 0.22 } do
+		for _, py in { h * 0.2, -h * 0.18 } do
+			solid(parent, { Name = "DoorPanelMould", Size = Vector3.new(pw + 0.12, ph + 0.12, 0.06), CFrame = at(px, cy + py, 0.23), Color = colour:Lerp(Color3.new(0, 0, 0), 0.25), Material = Enum.Material.Wood })
+			solid(parent, { Name = "DoorPanel", Size = Vector3.new(pw - 0.1, ph - 0.1, 0.1), CFrame = at(px, cy + py, 0.26), Color = colour:Lerp(Color3.new(1, 1, 1), 0.06), Material = Enum.Material.Wood })
+		end
+	end
+	local brass = Color3.fromRGB(205, 165, 70)
+	solid(parent, { Name = "DoorKnob", shape = "Ball", Size = Vector3.new(0.3, 0.3, 0.3), CFrame = at(w * 0.36, cy - 0.2, 0.32), Color = brass, Material = Enum.Material.Metal, Reflectance = 0.2 })
+	solid(parent, { Name = "LetterPlate", Size = Vector3.new(0.9, 0.22, 0.06), CFrame = at(0, cy - 0.05, 0.24), Color = brass, Material = Enum.Material.Metal, Reflectance = 0.2 })
+	local number = solid(parent, { Name = "DoorNumber", Size = Vector3.new(0.5, 0.5, 0.05), CFrame = at(0, cy + h * 0.42, 0.24), Color = colour })
+	Build.label(number, Enum.NormalId.Back, tostring(index), brass)
+	-- fanlight: glass over the door with radiating bars
+	local fy = base + h + 0.55
+	local fan = solid(parent, { Name = "Fanlight", Size = Vector3.new(w, 0.9, 0.06), CFrame = at(0, fy, 0.15), Color = Color3.fromRGB(80, 110, 135), Material = Enum.Material.Glass, Transparency = 0.4 })
+	CollectionService:AddTag(fan, "NightGlow")
+	for k = -2, 2 do
+		solid(parent, { Name = "FanBar", Size = Vector3.new(0.07, 0.9, 0.08), CFrame = at(k * w / 6, fy, 0.2) * CFrame.Angles(0, 0, -k * 0.3), Color = Color3.fromRGB(250, 250, 245) })
+	end
+	solid(parent, { Name = "Transom", Size = Vector3.new(w + 0.1, 0.2, 0.24), CFrame = at(0, base + h + 0.1, 0.18), Color = Color3.fromRGB(250, 250, 245) })
+	-- door case: pilasters with a cornice hood on top
+	for side = -1, 1, 2 do
+		solid(parent, { Name = "Pilaster", Size = Vector3.new(0.5, h + 1.2, 0.36), CFrame = at(side * (w / 2 + 0.3), base + (h + 1.2) / 2, 0.18), Color = STONE, Material = Enum.Material.Limestone })
+		solid(parent, { Name = "PilasterReed", Size = Vector3.new(0.12, h + 0.6, 0.42), CFrame = at(side * (w / 2 + 0.3), base + (h + 0.6) / 2 + 0.1, 0.2), Color = STONE:Lerp(Color3.new(0, 0, 0), 0.08), Material = Enum.Material.Limestone })
+		solid(parent, { Name = "PilasterBase", Size = Vector3.new(0.7, 0.5, 0.5), CFrame = at(side * (w / 2 + 0.3), base + 0.25, 0.25), Color = STONE, Material = Enum.Material.Limestone })
+	end
+	solid(parent, { Name = "DoorHood", Size = Vector3.new(w + 1.8, 0.35, 0.9), CFrame = at(0, base + h + 1.35, 0.45), Color = STONE, Material = Enum.Material.Limestone })
+	solid(parent, { Name = "DoorHood", Size = Vector3.new(w + 1.5, 0.25, 0.7), CFrame = at(0, base + h + 1.1, 0.35), Color = STONE:Lerp(Color3.new(0, 0, 0), 0.06), Material = Enum.Material.Limestone })
+end
+
+-- A stepped cornice along the eaves (three mouldings, each further out),
+-- with a fascia board and a half-round cast-iron gutter on brackets.
+local function cornice(parent: Instance, x: number, w: number, top: number, wz: number, colour: Color3)
+	local steps = { { 0.35, 0.3, 0.2 }, { 0.3, 0.55, 0.45 }, { 0.4, 0.85, 0.7 } }
+	local y = top - 1.3
+	for i, st in steps do
+		local hgt, depth = st[1], st[2]
+		solid(parent, { Name = "Cornice", Size = Vector3.new(w, hgt, depth), CFrame = CFrame.new(x, y + hgt / 2, wz + depth / 2), Color = colour:Lerp(Color3.new(0, 0, 0), (3 - i) * 0.04), Material = Enum.Material.Limestone })
+		y += hgt
+	end
+	solid(parent, { Name = "Fascia", Size = Vector3.new(w, 0.5, 0.12), CFrame = CFrame.new(x, top - 0.1, wz + 0.95), Color = Color3.fromRGB(250, 250, 245), Material = Enum.Material.Wood })
+	solid(parent, {
+		Name = "Gutter",
+		shape = "Cylinder",
+		Size = Vector3.new(w, 0.5, 0.5),
+		CFrame = CFrame.new(x, top - 0.3, wz + 1.25),
+		Color = Color3.fromRGB(40, 40, 45),
+		Material = Enum.Material.Metal,
+	})
+end
+
+-- Raised party wall between two terraced houses: it follows the roof up to
+-- the ridge and is finished with stone coping, like real terraces.
+local function partyWall(parent: Instance, x: number, cz: number, top: number, d: number, rise: number, colour: Color3)
+	for side = -1, 1, 2 do
+		solid(parent, {
+			Name = "PartyWall",
+			shape = "Wedge",
+			Size = Vector3.new(0.7, rise + 0.5, d / 2 + 0.5),
+			CFrame = CFrame.new(x, top + (rise + 0.5) / 2, cz + side * (d / 4 + 0.25)) * CFrame.Angles(0, if side == 1 then math.pi else 0, 0),
+			Color = colour,
+			Material = Enum.Material.Brick,
+		})
+		local slope = math.atan2(rise, d / 2)
+		local len = math.sqrt(rise * rise + (d / 2) ^ 2)
+		solid(parent, {
+			Name = "PartyCoping",
+			Size = Vector3.new(1, 0.3, len + 0.6),
+			CFrame = CFrame.new(x, top + rise / 2 + 0.6, cz + side * d / 4) * CFrame.Angles(side * slope, 0, 0),
+			Color = STONE,
+			Material = Enum.Material.Limestone,
+		})
+	end
+end
+
+-- Stone quoins up a corner: alternating long and short blocks.
+local function quoins(parent: Instance, x: number, side: number, wz: number, top: number)
+	local y = 0.6
+	local k = 0
+	while y + 1.2 < top - 1.4 do
+		local long = k % 2 == 0
+		local bw = if long then 1.8 else 1.1
+		solid(parent, { Name = "Quoin", Size = Vector3.new(bw, 1.05, 0.22), CFrame = CFrame.new(x - side * bw / 2, y + 0.55, wz + 0.11), Color = STONE, Material = Enum.Material.Limestone })
+		y += 1.2
+		k += 1
+	end
+end
+
 local function house(parent: Instance, x: number, w: number, r: Random, index: number)
 	local z = -100 -- front face at about z = -89
 	local d = 22
@@ -120,20 +258,37 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 	-- painted render over the walls, tinted the house's colour
 	Build.texture(body, "render", 10, 10, nil, colour)
 	Build.grime(body, nil, 0.35)
-	-- a stone plinth along the bottom, and a gutter with a drainpipe
-	solid(parent, { Name = "Plinth", Size = Vector3.new(w + 0.1, 1.2, 0.3), CFrame = CFrame.new(x, 0.1, frontZ + 0.1), Color = STONE, Material = Enum.Material.Concrete })
-	solid(parent, { Name = "Gutter", Size = Vector3.new(w + 0.6, 0.45, 0.6), CFrame = CFrame.new(x, h - 0.1, frontZ + 0.55), Color = Color3.fromRGB(45, 45, 50) })
+	-- a rusticated stone plinth along the bottom, a string course at the
+	-- first floor, quoins on some corners and a drainpipe with brackets
+	solid(parent, { Name = "Plinth", Size = Vector3.new(w + 0.1, 1.2, 0.4), CFrame = CFrame.new(x, 0.1, frontZ + 0.2), Color = STONE:Lerp(Color3.new(0, 0, 0), 0.12), Material = Enum.Material.Limestone })
+	solid(parent, { Name = "PlinthCap", Size = Vector3.new(w + 0.1, 0.2, 0.55), CFrame = CFrame.new(x, 0.75, frontZ + 0.27), Color = STONE, Material = Enum.Material.Limestone })
+	solid(parent, { Name = "StringCourse", Size = Vector3.new(w + 0.05, 0.45, 0.35), CFrame = CFrame.new(x, 7.1, frontZ + 0.17), Color = STONE, Material = Enum.Material.Limestone })
+	solid(parent, { Name = "StringCourse", Size = Vector3.new(w + 0.05, 0.15, 0.5), CFrame = CFrame.new(x, 7.4, frontZ + 0.25), Color = STONE:Lerp(Color3.new(1, 1, 1), 0.2), Material = Enum.Material.Limestone })
+	if index % 3 == 1 then
+		quoins(parent, x - w / 2, -1, frontZ, h)
+		quoins(parent, x + w / 2, 1, frontZ, h)
+	end
 	solid(parent, {
 		Name = "Drainpipe",
 		shape = "Cylinder",
 		Size = Vector3.new(h, 0.35, 0.35),
 		CFrame = CFrame.new(x + w / 2 - 0.5, h / 2 - 0.4, frontZ + 0.45) * CFrame.Angles(0, 0, math.pi / 2),
 		Color = Color3.fromRGB(45, 45, 50),
+		Material = Enum.Material.Metal,
 	})
-	-- white trim between houses and along the top
-	solid(parent, { Name = "Trim", Size = Vector3.new(w + 0.4, 0.8, d + 0.4), CFrame = CFrame.new(x, h - 0.5, z), Color = Color3.fromRGB(250, 250, 245) })
+	for by = 2, h - 2, 4 do
+		solid(parent, { Name = "PipeBracket", Size = Vector3.new(0.5, 0.15, 0.45), CFrame = CFrame.new(x + w / 2 - 0.5, by, frontZ + 0.25), Color = Color3.fromRGB(45, 45, 50), Material = Enum.Material.Metal })
+	end
+	solid(parent, { Name = "Hopper", Size = Vector3.new(0.8, 0.7, 0.8), CFrame = CFrame.new(x + w / 2 - 0.5, h - 1, frontZ + 0.6), Color = Color3.fromRGB(45, 45, 50), Material = Enum.Material.Metal })
+	-- moulded stone cornice, fascia and gutter at the eaves; a plain gutter
+	-- at the back
+	cornice(parent, x, w, h, frontZ, STONE)
+	solid(parent, { Name = "Gutter", shape = "Cylinder", Size = Vector3.new(w, 0.5, 0.5), CFrame = CFrame.new(x, h - 0.4, z - d / 2 - 0.45), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
 	local roofColour = ROOFS[(index % #ROOFS) + 1]
-	roof(parent, x, z, h - 0.1, w, d, r:NextNumber(5, 7), roofColour, if index % 2 == 0 then "slate" else "roof_tiles")
+	local rise = r:NextNumber(5, 7)
+	roof(parent, x, z, h - 0.1, w, d, rise, roofColour, if index % 2 == 0 then "slate" else "roof_tiles")
+	-- the party wall up through the roof on this house's west side
+	partyWall(parent, x - w / 2, z, h - 0.1, d, rise, Color3.fromRGB(165, 85, 65))
 	-- chimney with a stone cap and two pots
 	local chimney = solid(parent, {
 		Name = "Chimney",
@@ -144,16 +299,17 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 	})
 	Build.texture(chimney, "brick", 3, 3, nil, Color3.fromRGB(235, 200, 190))
 	local cap = chimney.Position + Vector3.new(0, 2.7, 0)
-	solid(parent, { Name = "ChimneyCap", Size = Vector3.new(2.6, 0.4, 2.6), CFrame = CFrame.new(cap), Color = STONE, Material = Enum.Material.Concrete })
+	-- oversailing brick courses under a stone cap, and tapered clay pots
+	solid(parent, { Name = "ChimneyOversail", Size = Vector3.new(2.6, 0.35, 2.6), CFrame = CFrame.new(cap - Vector3.new(0, 0.7, 0)), Color = Color3.fromRGB(165, 85, 65), Material = Enum.Material.Brick })
+	solid(parent, { Name = "ChimneyOversail", Size = Vector3.new(2.9, 0.3, 2.9), CFrame = CFrame.new(cap - Vector3.new(0, 0.38, 0)), Color = Color3.fromRGB(165, 85, 65), Material = Enum.Material.Brick })
+	solid(parent, { Name = "ChimneyCap", Size = Vector3.new(3.1, 0.35, 3.1), CFrame = CFrame.new(cap), Color = STONE, Material = Enum.Material.Concrete })
+	solid(parent, { Name = "Flaunching", Size = Vector3.new(2.4, 0.3, 1.6), CFrame = CFrame.new(cap + Vector3.new(0, 0.3, 0)), Color = Color3.fromRGB(150, 145, 140), Material = Enum.Material.Concrete })
+	local potColour = Color3.fromRGB(185, 105, 75)
 	for k = -1, 1, 2 do
-		solid(parent, {
-			Name = "ChimneyPot",
-			shape = "Cylinder",
-			Size = Vector3.new(1.1, 0.6, 0.6),
-			CFrame = CFrame.new(cap + Vector3.new(k * 0.55, 0.7, 0)) * CFrame.Angles(0, 0, math.pi / 2),
-			Color = Color3.fromRGB(190, 110, 80),
-			Material = Enum.Material.Brick,
-		})
+		local pot = cap + Vector3.new(k * 0.6, 0, 0)
+		solid(parent, { Name = "ChimneyPot", shape = "Cylinder", Size = Vector3.new(1.2, 0.7, 0.7), CFrame = CFrame.new(pot + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = potColour, Material = Enum.Material.Concrete })
+		solid(parent, { Name = "ChimneyPot", shape = "Cylinder", Size = Vector3.new(0.5, 0.55, 0.55), CFrame = CFrame.new(pot + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = potColour, Material = Enum.Material.Concrete })
+		solid(parent, { Name = "PotRim", shape = "Cylinder", Size = Vector3.new(0.18, 0.72, 0.72), CFrame = CFrame.new(pot + Vector3.new(0, 1.9, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = potColour:Lerp(Color3.new(0, 0, 0), 0.25), Material = Enum.Material.Concrete })
 	end
 	-- a wisp of smoke from some chimneys (Roblox's built-in Smoke: no images)
 	if index % 4 == 1 then
@@ -188,6 +344,17 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 			CFrame = CFrame.new(x, 5.9, frontZ + 1.3) * CFrame.Angles(0, math.pi, 0),
 			Color = shop.colour,
 		})
+		-- a proper Victorian shop front: pilasters with corbels each side,
+		-- a cornice over the fascia and mullions in the window
+		for side = -1, 1, 2 do
+			local px = x + side * (w / 2 - 0.6)
+			solid(parent, { Name = "ShopPilaster", Size = Vector3.new(0.9, 6.8, 0.5), CFrame = CFrame.new(px, 3.3, frontZ + 0.25), Color = shop.colour:Lerp(Color3.new(0, 0, 0), 0.35), Material = Enum.Material.Wood })
+			solid(parent, { Name = "ShopCorbel", Size = Vector3.new(1.1, 1.6, 0.8), CFrame = CFrame.new(px, 7.6, frontZ + 0.4), Color = shop.colour:Lerp(Color3.new(0, 0, 0), 0.35), Material = Enum.Material.Wood })
+		end
+		solid(parent, { Name = "ShopCornice", Size = Vector3.new(w - 0.2, 0.35, 0.9), CFrame = CFrame.new(x, 8.55, frontZ + 0.45), Color = shop.colour:Lerp(Color3.new(0, 0, 0), 0.35), Material = Enum.Material.Wood })
+		for k = -1, 1, 2 do
+			solid(parent, { Name = "ShopMullion", Size = Vector3.new(0.18, 4.2, 0.25), CFrame = CFrame.new(x - 1.5 + k * (w - 6) / 6, 2.8, frontZ + 0.3), Color = shop.colour:Lerp(Color3.new(0, 0, 0), 0.35), Material = Enum.Material.Wood })
+		end
 		local sign = solid(parent, { Name = "ShopSign", Size = Vector3.new(w - 3, 1.6, 0.3), CFrame = CFrame.new(x, 7.6, frontZ + 0.2), Color = Color3.fromRGB(30, 40, 60) })
 		Build.label(sign, Enum.NormalId.Back, shop.text, Color3.fromRGB(255, 230, 140))
 		-- a chalkboard A-board out on the pavement
@@ -209,14 +376,15 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		solid(parent, { Name = "Bay", Size = Vector3.new(6, 4.4, 1.6), CFrame = CFrame.new(x - w / 4, 2.6, frontZ + 0.8), Color = frame })
 		local bayGlass = solid(parent, { Name = "BayGlass", Size = Vector3.new(5, 3.2, 1.7), CFrame = CFrame.new(x - w / 4, 2.8, frontZ + 0.85), Color = glass, Material = Enum.Material.Glass, Transparency = 0.1 })
 		CollectionService:AddTag(bayGlass, "NightGlow")
-		local doorColour = DOOR_COLOURS[(index % #DOOR_COLOURS) + 1]
-		local door = solid(parent, { Name = "Door", Size = Vector3.new(2.8, 6.2, 0.3), CFrame = CFrame.new(x + w / 4, 2.6, frontZ + 0.1), Color = doorColour })
-		local paint = Build.decal(door, "front_door", Enum.NormalId.Back)
-		if paint then
-			paint.Color3 = doorColour:Lerp(Color3.new(1, 1, 1), 0.15)
+		-- bay: stone mullions and a transom over the glass
+		for mx = -1, 1, 2 do
+			solid(parent, { Name = "BayMullion", Size = Vector3.new(0.35, 3.4, 0.3), CFrame = CFrame.new(x - w / 4 + mx * 1.4, 2.8, frontZ + 1.68), Color = frame })
 		end
-		solid(parent, { Name = "DoorCase", Size = Vector3.new(3.6, 0.5, 0.5), CFrame = CFrame.new(x + w / 4, 5.95, frontZ + 0.2), Color = STONE })
-		solid(parent, { Name = "BayRoof", Size = Vector3.new(6.4, 0.4, 2), CFrame = CFrame.new(x - w / 4, 5, frontZ + 0.9), Color = Color3.fromRGB(60, 62, 70) })
+		solid(parent, { Name = "BayTransom", Size = Vector3.new(5, 0.25, 0.3), CFrame = CFrame.new(x - w / 4, 3.7, frontZ + 1.68), Color = frame })
+		local doorColour = DOOR_COLOURS[(index % #DOOR_COLOURS) + 1]
+		panelDoor(parent, x + w / 4, frontZ, 2.6, 5.6, doorColour, index)
+		solid(parent, { Name = "BayRoof", Size = Vector3.new(6.4, 0.4, 2), CFrame = CFrame.new(x - w / 4, 5, frontZ + 0.9), Color = Color3.fromRGB(60, 62, 70), Material = Enum.Material.Metal })
+		solid(parent, { Name = "BayRoofEdge", Size = Vector3.new(6.6, 0.25, 0.25), CFrame = CFrame.new(x - w / 4, 4.75, frontZ + 1.95), Color = frame })
 		solid(parent, { Name = "BaySill", Size = Vector3.new(6.4, 0.3, 2), CFrame = CFrame.new(x - w / 4, 0.45, frontZ + 0.9), Color = STONE })
 		solid(parent, { Name = "DoorStep", Size = Vector3.new(3.4, 0.4, 1.2), CFrame = CFrame.new(x + w / 4, -0.3, frontZ + 0.6), Color = Color3.fromRGB(200, 200, 195) })
 		if index % 2 == 0 then
@@ -227,12 +395,7 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		local y = storey * 7 + 3
 		for k = -1, 1, 2 do
 			local wx = x + k * w / 4
-			local sash = solid(parent, { Name = "Sash", Size = Vector3.new(3, 4.4, 0.3), CFrame = CFrame.new(wx, y, frontZ + 0.1), Color = frame })
-			if not Build.decal(sash, "sash_window", Enum.NormalId.Back) then
-				solid(parent, { Name = "SashGlass", Size = Vector3.new(2.4, 3.6, 0.35), CFrame = CFrame.new(wx, y, frontZ + 0.12), Color = glass, Material = Enum.Material.Glass, Transparency = 0.1 })
-			end
-			solid(parent, { Name = "Sill", Size = Vector3.new(3.6, 0.3, 0.7), CFrame = CFrame.new(wx, y - 2.35, frontZ + 0.3), Color = STONE })
-			solid(parent, { Name = "Lintel", Size = Vector3.new(3.4, 0.35, 0.4), CFrame = CFrame.new(wx, y + 2.4, frontZ + 0.15), Color = STONE })
+			sashWindow(parent, wx, y, frontZ, 1, 2.8, 4.2, frame, index + k)
 			-- window boxes on some first floors
 			if storey == 1 and (index + k) % 3 == 0 then
 				solid(parent, { Name = "WindowBox", Size = Vector3.new(3.2, 0.7, 0.8), CFrame = CFrame.new(wx, y - 1.85, frontZ + 0.55), Color = Color3.fromRGB(110, 75, 50), Material = Enum.Material.Wood })
@@ -725,8 +888,30 @@ local function countryside(parent: Instance, r: Random)
 	end
 	solid(parent, { Name = "ChurchClock", shape = "Cylinder", Size = Vector3.new(0.3, 5.6, 5.6), CFrame = CFrame.new(c + Vector3.new(31, 30, 7.1)) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(250, 245, 230) })
 	-- tall arched windows down the nave and a door in the tower
-	for k = -2, 2 do
-		solid(parent, { Name = "ChurchWindow", Size = Vector3.new(3, 8, 0.2), CFrame = CFrame.new(c + Vector3.new(k * 8.5, 9, 12.05)), Color = Color3.fromRGB(70, 90, 130), Material = Enum.Material.Glass })
+	-- (lancets with a stone surround, a mullion and a pointed head)
+	local dressed = Color3.fromRGB(225, 220, 205)
+	for _, face in { 1, -1 } do
+		for k = -2, 2 do
+			local base = CFrame.new(c + Vector3.new(k * 8.5, 9, face * 12)) * CFrame.Angles(0, if face == 1 then 0 else math.pi, 0)
+			solid(parent, { Name = "ChurchWindowReveal", Size = Vector3.new(3, 8, 0.08), CFrame = base * CFrame.new(0, 0, 0.04), Color = Color3.fromRGB(30, 30, 35) })
+			solid(parent, { Name = "ChurchWindow", Size = Vector3.new(2.8, 7.8, 0.08), CFrame = base * CFrame.new(0, 0, 0.12), Color = Color3.fromRGB(70, 95, 140), Material = Enum.Material.Glass, Transparency = 0.2, Reflectance = 0.15 })
+			solid(parent, { Name = "ChurchMullion", Size = Vector3.new(0.25, 8, 0.3), CFrame = base * CFrame.new(0, 0, 0.2), Color = dressed, Material = Enum.Material.Limestone })
+			solid(parent, { Name = "ChurchTransom", Size = Vector3.new(3, 0.2, 0.25), CFrame = base * CFrame.new(0, 1.2, 0.18), Color = dressed, Material = Enum.Material.Limestone })
+			for side = -1, 1, 2 do
+				solid(parent, { Name = "ChurchJamb", Size = Vector3.new(0.6, 8.4, 0.5), CFrame = base * CFrame.new(side * 1.8, -0.2, 0.25), Color = dressed, Material = Enum.Material.Limestone })
+				-- the two halves of the pointed arch
+				solid(parent, { Name = "ChurchArch", shape = "Wedge", Size = Vector3.new(0.5, 2.2, 2.1), CFrame = base * CFrame.new(side * 1.05, 5.1, 0.25) * CFrame.Angles(0, side * math.pi / 2, 0), Color = dressed, Material = Enum.Material.Limestone })
+			end
+			solid(parent, { Name = "ChurchSill", Size = Vector3.new(4.4, 0.4, 0.9), CFrame = base * CFrame.new(0, -4.3, 0.45), Color = dressed, Material = Enum.Material.Limestone })
+		end
+	end
+	-- buttresses between the windows, stepped at the top
+	for k = -2.5, 2.5 do
+		for _, face in { 1, -1 } do
+			local b = c + Vector3.new(k * 8.5, 0, face * 13.2)
+			solid(parent, { Name = "Buttress", Size = Vector3.new(1.6, 12, 2.4), CFrame = CFrame.new(b + Vector3.new(0, 6, 0)), Color = stoneC, Material = Enum.Material.Limestone })
+			solid(parent, { Name = "Buttress", shape = "Wedge", Size = Vector3.new(1.6, 3, 2.4), CFrame = CFrame.new(b + Vector3.new(0, 13.5, 0)) * CFrame.Angles(0, if face == 1 then math.pi else 0, 0), Color = stoneC, Material = Enum.Material.Limestone })
+		end
 	end
 	solid(parent, { Name = "ChurchDoor", Size = Vector3.new(4.5, 8, 0.2), CFrame = CFrame.new(c + Vector3.new(31, 4, 7.05)), Color = Color3.fromRGB(100, 65, 40), Material = Enum.Material.Wood })
 	roof(parent, c.X, c.Z, 17.9, 50, 24, 10, Color3.fromRGB(85, 90, 100), "slate")

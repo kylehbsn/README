@@ -65,6 +65,9 @@ for _, d in workspace:GetDescendants() do
 			m = d.Material.Name,
 			t = r2(d.Transparency),
 		}
+		if d.MaterialVariant ~= "" then
+			p.mv = d.MaterialVariant
+		end
 		if d:IsA("Part") then
 			p.sh = shapes[d.Shape]
 		elseif d:IsA("WedgePart") then

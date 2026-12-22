@@ -53,6 +53,214 @@
       "$properties": {
         "Gravity": 196.2
       }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "$properties": {
+        "Use2022Materials": true,
+        "BrickName": "CodBrick",
+        "LimestoneName": "CodStone",
+        "CobblestoneName": "CodCobble",
+        "SlateName": "CodSlate",
+        "PlasterName": "CodRender",
+        "PavementName": "CodPaving",
+        "AsphaltName": "CodAsphalt",
+        "GrassName": "CodGrass",
+        "SandName": "CodSand",
+        "WoodPlanksName": "CodPlanks",
+        "WoodName": "CodWood",
+        "ConcreteName": "CodConcrete",
+        "MetalName": "CodMetal",
+        "GroundName": "CodEarth",
+        "GraniteName": "CodGranite"
+      },
+      "CodBrick": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Brick",
+          "ColorMap": "rbxassetid://112609544627502",
+          "NormalMap": "rbxassetid://82365653550834",
+          "RoughnessMap": "rbxassetid://107402348348894",
+          "StudsPerTile": 5.3,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "CodStone": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Limestone",
+          "ColorMap": "rbxassetid://116201512726791",
+          "NormalMap": "rbxassetid://86463136921224",
+          "RoughnessMap": "rbxassetid://132967935407541",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "CodCobble": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Cobblestone",
+          "ColorMap": "rbxassetid://131722835642307",
+          "NormalMap": "rbxassetid://71207337683800",
+          "RoughnessMap": "rbxassetid://121190845706081",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "CodSlate": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Slate",
+          "ColorMap": "rbxassetid://103978242566510",
+          "NormalMap": "rbxassetid://99874334116808",
+          "RoughnessMap": "rbxassetid://132073628578446",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "CodClayTiles": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Slate",
+          "ColorMap": "rbxassetid://103114388351850",
+          "NormalMap": "rbxassetid://93556230454014",
+          "RoughnessMap": "rbxassetid://88989228094003",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "CodRender": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plaster",
+          "ColorMap": "rbxassetid://109508072450925",
+          "NormalMap": "rbxassetid://78604283797249",
+          "RoughnessMap": "rbxassetid://94932982454629",
+          "StudsPerTile": 10,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "CodPaving": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Pavement",
+          "ColorMap": "rbxassetid://132123292506459",
+          "NormalMap": "rbxassetid://79212787503705",
+          "RoughnessMap": "rbxassetid://109521983781335",
+          "StudsPerTile": 7,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "CodAsphalt": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Asphalt",
+          "ColorMap": "rbxassetid://106961211041925",
+          "NormalMap": "rbxassetid://108778725001817",
+          "RoughnessMap": "rbxassetid://98703281478195",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "CodGrass": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Grass",
+          "ColorMap": "rbxassetid://132896173804302",
+          "NormalMap": "rbxassetid://103080059330004",
+          "RoughnessMap": "rbxassetid://110613086752766",
+          "StudsPerTile": 14,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "CodHedge": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Grass",
+          "ColorMap": "rbxassetid://138412020094808",
+          "NormalMap": "rbxassetid://140277693127140",
+          "RoughnessMap": "rbxassetid://117914475669436",
+          "StudsPerTile": 6,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "CodSand": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Sand",
+          "ColorMap": "rbxassetid://96009865284825",
+          "NormalMap": "rbxassetid://136595661733945",
+          "RoughnessMap": "rbxassetid://130363219602185",
+          "StudsPerTile": 16,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "CodPlanks": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "WoodPlanks",
+          "ColorMap": "rbxassetid://118918383699408",
+          "NormalMap": "rbxassetid://83184773192513",
+          "RoughnessMap": "rbxassetid://79174960548071",
+          "StudsPerTile": 4,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "CodWood": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Wood",
+          "ColorMap": "rbxassetid://99363729161423",
+          "NormalMap": "rbxassetid://109049642887637",
+          "RoughnessMap": "rbxassetid://79707627603108",
+          "StudsPerTile": 4,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "CodConcrete": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "ColorMap": "rbxassetid://102048923582178",
+          "NormalMap": "rbxassetid://115466156290093",
+          "RoughnessMap": "rbxassetid://80220944007556",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "CodMetal": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Metal",
+          "ColorMap": "rbxassetid://86248598607952",
+          "NormalMap": "rbxassetid://110160469512728",
+          "RoughnessMap": "rbxassetid://98069680270823",
+          "StudsPerTile": 6,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "CodEarth": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Ground",
+          "ColorMap": "rbxassetid://101979532535771",
+          "NormalMap": "rbxassetid://103634667957313",
+          "RoughnessMap": "rbxassetid://74100950950269",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "CodGranite": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Granite",
+          "ColorMap": "rbxassetid://133960897862268",
+          "NormalMap": "rbxassetid://121222745867850",
+          "RoughnessMap": "rbxassetid://130554691344585",
+          "StudsPerTile": 4,
+          "MaterialPattern": "Organic"
+        }
+      }
     }
   }
 }

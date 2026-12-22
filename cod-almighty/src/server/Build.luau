@@ -13,6 +13,54 @@ Build.SIDE_FACES = SIDE_FACES
 
 export type PartProps = { [string]: any }
 
+-- PBR surfaces. MaterialService (default.project.json, written by
+-- tools/pbr_project.py) swaps each of these base materials for our own
+-- MaterialVariant with colour, normal and roughness maps, everywhere. The
+-- old flat textures with the same look are no longer laid over the top: a
+-- part asking for one of them just takes the material instead.
+local PBR = {
+	[Enum.Material.Brick] = true,
+	[Enum.Material.Limestone] = true,
+	[Enum.Material.Cobblestone] = true,
+	[Enum.Material.Slate] = true,
+	[Enum.Material.Plaster] = true,
+	[Enum.Material.Pavement] = true,
+	[Enum.Material.Asphalt] = true,
+	[Enum.Material.Grass] = true,
+	[Enum.Material.Sand] = true,
+	[Enum.Material.WoodPlanks] = true,
+	[Enum.Material.Wood] = true,
+	[Enum.Material.Concrete] = true,
+	[Enum.Material.Metal] = true,
+	[Enum.Material.Ground] = true,
+	[Enum.Material.Granite] = true,
+}
+Build.PBR = PBR
+type Surface = { material: Enum.Material, variant: string? }
+local SURFACES: { [string]: Surface } = {
+	brick = { material = Enum.Material.Brick },
+	render = { material = Enum.Material.Plaster },
+	stone = { material = Enum.Material.Limestone },
+	slate = { material = Enum.Material.Slate },
+	roof_tiles = { material = Enum.Material.Slate, variant = "CodClayTiles" },
+	paving = { material = Enum.Material.Pavement },
+	asphalt = { material = Enum.Material.Asphalt },
+	grass = { material = Enum.Material.Grass },
+	hedge = { material = Enum.Material.Grass, variant = "CodHedge" },
+	sand = { material = Enum.Material.Sand },
+	planks = { material = Enum.Material.WoodPlanks },
+	steel = { material = Enum.Material.Metal },
+}
+local WHITE = Color3.new(1, 1, 1)
+
+-- Brick's colour map has its own reds and pale mortar, so a brick part's
+-- colour only lightly tints it (otherwise the mortar turns red too).
+local function brickTint(p: BasePart)
+	if p.Material == Enum.Material.Brick and p.MaterialVariant == "" then
+		p.Color = p.Color:Lerp(WHITE, 0.7)
+	end
+end
+
 function Build.rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
@@ -53,6 +101,7 @@ function Build.part(parent: Instance, props: PartProps): BasePart
 			mesh.Parent = p
 		end
 	end
+	brickTint(p)
 	p.Parent = parent
 	return p
 end
@@ -62,6 +111,19 @@ end
 -- Does nothing if that texture hasn't been uploaded.
 function Build.texture(part: BasePart, name: string, studsU: number, studsV: number, faces: { Enum.NormalId }?, colour: Color3?): { Texture }
 	local made = {}
+	local surface = SURFACES[name]
+	if surface then
+		-- a PBR material does the job, on every face (keep a material that
+		-- is already one of ours: a stone-textured cobble stays cobble)
+		if surface.variant then
+			part.Material = surface.material
+			part.MaterialVariant = surface.variant
+		elseif not PBR[part.Material] then
+			part.Material = surface.material
+			brickTint(part)
+		end
+		return made
+	end
 	local image = Images.get(Images.textures, name)
 	if image == "" then
 		return made

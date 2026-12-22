@@ -22,6 +22,20 @@ for (const [key, id] of Object.entries(ids)) {
 	if (fs.existsSync(file)) images[String(id)] = "data:image/png;base64," + fs.readFileSync(file).toString("base64");
 }
 
+// PBR sets, as installed by tools/pbr_project.py (base material -> set, studs)
+const PBR_SETS = {
+	Brick: ["brick", 5.3], Limestone: ["stone", 12], Cobblestone: ["cobble", 8], Slate: ["slate", 8],
+	Plaster: ["render", 10], Pavement: ["paving", 7], Asphalt: ["asphalt", 12], Grass: ["grass", 14],
+	Sand: ["sand", 16], WoodPlanks: ["planks", 4], Wood: ["wood", 4], Concrete: ["concrete", 12],
+	Metal: ["metal", 6], Ground: ["earth", 12], Granite: ["granite", 4],
+	CodClayTiles: ["clay", 8], CodHedge: ["hedge", 6],
+};
+const PBR = {};
+for (const [k, [set, studs]] of Object.entries(PBR_SETS)) {
+	const c = ids["pbr/" + set + "_color"], n = ids["pbr/" + set + "_normal"], r = ids["pbr/" + set + "_rough"];
+	if (c && n && r) PBR[k] = { c: String(c), n: String(n), r: String(r), studs };
+}
+
 const P = world.plots;
 const VIEWS = {
 	overview: { pos: [0, 70, 150], look: [0, 0, -25], fov: 55 },
@@ -96,6 +110,9 @@ const VIEWS = {
 	beach_eye: { pos: [90, 8, 20], look: [100, 0, 50], fov: 70 },
 	gardens: { pos: [0, 20, -150], look: [0, 3, -120], fov: 70 },
 	gardens_eye: { pos: [30, 5.5, -124], look: [10, 4, -112], fov: 70 },
+	house_front: { pos: [8, 7, -72], look: [8, 9, -89], fov: 60 },
+	house_close: { pos: [-2, 9, -80], look: [6, 10, -89], fov: 55 },
+	roofline: { pos: [20, 26, -70], look: [0, 18, -100], fov: 60 },
 	garden_shed: { pos: [-60, 9, -128], look: [-60, 3, -112], fov: 75 },
 	church_eye: { pos: [-30, 8, -205], look: [10, 12, -240], fov: 65 },
 	fields_low: { pos: [150, 6, -150], look: [60, 0, -240], fov: 65 },
@@ -110,7 +127,7 @@ const html = `<!doctype html><html><head><style>html,body{margin:0;background:#0
 <script type="importmap">{"imports":{"three":"http://local/three.module.js"}}</script>
 </head><body><script type="module">
 import * as THREE from "three";
-const world = window.WORLD, images = window.IMAGES;
+const world = window.WORLD, images = window.IMAGES, PBR = window.PBR;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(${W}, ${H});
 renderer.shadowMap.enabled = true;
@@ -159,8 +176,54 @@ function textTexture(text, fg, bg) {
 	const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+const pbrTex = {};
+function pbrMap(id, srgb) {
+	if (!pbrTex[id]) {
+		const t = loader.load(images[id]);
+		if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+		t.wrapS = t.wrapT = THREE.RepeatWrapping;
+		t.anisotropy = 8;
+		pbrTex[id] = t;
+	}
+	return pbrTex[id];
+}
+function pbrOf(p) {
+	if (p.m === "Glass" || p.m === "Neon") return null;
+	return (p.mv && PBR[p.mv]) || (!p.mv && PBR[p.m]) || null;
+}
+// Box-projected UVs in studs / studsPerTile, per triangle, so every face of
+// a box or wedge tiles at the right size (like Roblox does).
+function studUV(geo, s, studs) {
+	const g = geo.index ? geo.toNonIndexed() : geo.clone();
+	const pos = g.attributes.position;
+	const uv = new Float32Array(pos.count * 2);
+	const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+	for (let i = 0; i < pos.count; i += 3) {
+		a.fromBufferAttribute(pos, i).multiply(new THREE.Vector3(s[0], s[1], s[2]));
+		b.fromBufferAttribute(pos, i + 1).multiply(new THREE.Vector3(s[0], s[1], s[2]));
+		c.fromBufferAttribute(pos, i + 2).multiply(new THREE.Vector3(s[0], s[1], s[2]));
+		n.subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+		const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+		for (let k = 0; k < 3; k++) {
+			const v = [a, b, c][k];
+			let u, w;
+			if (ax >= ay && ax >= az) { u = v.z; w = v.y; } else if (ay >= az) { u = v.x; w = v.z; } else { u = v.x; w = v.y; }
+			uv[(i + k) * 2] = u / studs; uv[(i + k) * 2 + 1] = w / studs;
+		}
+	}
+	g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+	g.computeVertexNormals();
+	return g;
+}
+
 function baseMaterial(p) {
 	const colour = hex(p.col);
+	const set = pbrOf(p);
+	if (set) {
+		const m = new THREE.MeshStandardMaterial({ color: colour, map: pbrMap(set.c, true), normalMap: pbrMap(set.n), roughnessMap: pbrMap(set.r), roughness: 1, metalness: p.m === "Metal" ? 0.3 : 0 });
+		if (p.t > 0) { m.transparent = true; m.opacity = 1 - p.t; }
+		return m;
+	}
 	const opts = { color: colour, roughness: 0.82, metalness: 0 };
 	if (p.m === "Neon") return new THREE.MeshBasicMaterial({ color: colour.clone().multiplyScalar(1.6) });
 	if (p.m === "Metal" || p.m === "DiamondPlate" || p.m === "CorrodedMetal") { opts.metalness = 0.55; opts.roughness = 0.45; }
@@ -224,7 +287,7 @@ for (const p of world.parts) {
 					overlays.push([slot, o]);
 					continue;
 				}
-				const m = base.clone(); m.map = map;
+				const m = base.clone(); m.map = map; m.normalMap = null; m.roughnessMap = null; m.userData.tex = true;
 				m.color = hex(colour).multiply(su ? hex(p.col).lerp(new THREE.Color(1, 1, 1), 0.55) : new THREE.Color(1, 1, 1));
 				if (!su) { m.transparent = true; m.alphaTest = 0.05; }
 				mats[slot] = m;
@@ -235,6 +298,16 @@ for (const p of world.parts) {
 				if (slot !== undefined) { const m = base.clone(); m.map = textTexture(text, fg, bg || p.col); m.color = new THREE.Color(1, 1, 1); mats[slot] = m; }
 			}
 		}
+	}
+	const pset = pbrOf(p);
+	if (pset && (geo === WEDGE || geo.type === "BoxGeometry")) {
+		// non-indexed: one material for every face (texture overlays drop to
+		// the overlay layer so they still show on top)
+		if (Array.isArray(mats)) {
+			for (let k = 0; k < 6; k++) if (mats[k].userData.tex) overlays.push([k, mats[k]]);
+			mats = baseMaterial(p);
+		}
+		geo = studUV(geo, s, pset.studs);
 	}
 	const mesh = new THREE.Mesh(geo, mats);
 	const c = p.c;
@@ -253,7 +326,7 @@ for (const p of world.parts) {
 		const hide = new THREE.MeshBasicMaterial({ visible: false });
 		const om = [hide, hide, hide, hide, hide, hide];
 		for (const [slot, o] of overlays) om[slot] = o;
-		const over = new THREE.Mesh(geo, om);
+		const over = new THREE.Mesh(geo.groups && geo.groups.length ? geo : new THREE.BoxGeometry(1, 1, 1), om);
 		over.matrixAutoUpdate = false;
 		const m5 = m4.clone().scale(new THREE.Vector3(1.002, 1.002, 1.002));
 		over.matrix.copy(m5);
@@ -285,7 +358,7 @@ window.ready = true;
 	const page = await browser.newPage({ viewport: { width: +W, height: +H } });
 	page.on("console", (m) => { if (m.type() === "error") console.log("page:", m.text()); });
 	page.on("pageerror", (e) => console.log("page error:", e.message));
-	await page.addInitScript(([w, i]) => { window.WORLD = w; window.IMAGES = i; }, [world, images]);
+	await page.addInitScript(([w, i, b]) => { window.WORLD = w; window.IMAGES = i; window.PBR = b; }, [world, images, PBR]);
 	// module scripts can't load from file://, so serve both files from memory
 	const threeJs = fs.readFileSync(path.join(threeDir, "node_modules/three/build/three.module.js"));
 	await page.route("http://local/**", (route) => {
