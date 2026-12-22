@@ -149,6 +149,9 @@ const VIEWS = {
 	phone_box: { pos: [56, 4, -77], look: [50, 4, -83], fov: 60 },
 	stall_west: { pos: [-432, 5, 44], look: [-440, 4, 58], fov: 60 },
 	shed: { pos: [-398, 6, -112], look: [-409, 3, -123], fov: 60 },
+	souvenir: { pos: [364, 6, 20], look: [352, 4.5, 28], fov: 60 },
+	stall_close: { pos: [-436, 5.5, 46], look: [-442, 5, 58], fov: 55 },
+	fish_close: { pos: [397, 5, 50], look: [400, 4.5, 58], fov: 55 },
 	fish_stall: { pos: [392, 5, 46], look: [400, 4, 58], fov: 60 },
 	bike_rider: { pos: [-252, 5, 16], look: [-258, 3, 9], fov: 55 },
 	people_eye: { pos: [P[0][0] + 6, 5.5, P[0][2] + 34], look: [P[0][0], 3, P[0][2] + 18], fov: 60 },
@@ -205,15 +208,54 @@ function tex(id, ru, rv) {
 	t.anisotropy = 8;
 	return t;
 }
-function textTexture(text, fg, bg) {
-	const c = document.createElement("canvas"); c.width = 512; c.height = 256;
-	const g = c.getContext("2d");
-	if (bg) { g.fillStyle = "#" + bg; g.fillRect(0, 0, 512, 256); }
-	g.fillStyle = "#" + fg; g.textAlign = "center"; g.textBaseline = "middle";
-	let size = 120; g.font = "bold " + size + "px sans-serif";
-	while (g.measureText(text).width > 480 && size > 20) { size -= 4; g.font = "bold " + size + "px sans-serif"; }
-	g.fillText(text, 256, 128);
-	const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+// Signs: draw the words in the sign's own typeface (loaded below), with its
+// outline, shading, glow, pinstripe border or chalk tilt, at the face's shape.
+const FONTS = { Merriweather: "Merriweather", LuckiestGuy: "LuckiestGuy", Michroma: "Michroma", PermanentMarker: "PermanentMarker", Oswald: "Oswald", FredokaOne: "FredokaOne", GothamSSm: "Montserrat" };
+const signs = [];
+function drawSign(c, text, fg, bg, family, fx) {
+	const g = c.getContext("2d"), W = c.width, H = c.height;
+	g.clearRect(0, 0, W, H);
+	if (bg) { g.fillStyle = "#" + bg; g.fillRect(0, 0, W, H); }
+	const face = FONTS[family] || "sans-serif";
+	const weight = family === "GothamSSm" || family === "Oswald" ? "900 " : family === "Merriweather" ? "700 " : "";
+	const lines = String(text).split("\\n");
+	const pad = 0.1;
+	let size = H * (1 - 2.4 * pad) / lines.length;
+	const fit = () => { g.font = weight + size + "px " + face; return Math.max(...lines.map((l) => g.measureText(l).width)); };
+	while (fit() > W * (1 - 2 * pad) && size > 6) size *= 0.95;
+	if (fx.includes("b") && W > 60) {
+		const inset = Math.min(W, H) * 0.08;
+		g.strokeStyle = "#" + fg; g.globalAlpha = 0.75; g.lineWidth = Math.max(2, H * 0.018);
+		g.beginPath(); g.roundRect(inset, inset, W - 2 * inset, H - 2 * inset, inset * 0.6); g.stroke(); g.globalAlpha = 1;
+	}
+	g.save(); g.translate(W / 2, H / 2);
+	if (fx.includes("t")) g.rotate(-2 * Math.PI / 180);
+	g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+	const lh = size * 1.05, y0 = -((lines.length - 1) * lh) / 2;
+	const col = new THREE.Color("#" + fg), dark = col.clone().lerp(new THREE.Color(0, 0, 0), 0.8);
+	lines.forEach((l, i) => {
+		const y = y0 + i * lh;
+		if (fx.includes("s")) { g.fillStyle = "rgba(0,0,0,0.4)"; g.fillText(l, size * 0.04, y + size * 0.04); }
+		if (fx.includes("g")) { g.shadowColor = "#" + fg; g.shadowBlur = size * 0.35; }
+		if (fx.includes("o")) { g.strokeStyle = "#" + dark.getHexString(); g.lineWidth = Math.max(2, size * 0.09); g.strokeText(l, 0, y); }
+		if (fx.includes("s")) {
+			const grad = g.createLinearGradient(0, y - size / 2, 0, y + size / 2);
+			grad.addColorStop(0, "#" + fg); grad.addColorStop(1, "#" + col.clone().multiplyScalar(0.78).getHexString());
+			g.fillStyle = grad;
+		} else g.fillStyle = "#" + fg;
+		g.fillText(l, 0, y);
+		g.shadowBlur = 0;
+	});
+	g.restore();
+}
+function textTexture(text, fg, bg, family, fx, aspect) {
+	const c = document.createElement("canvas");
+	const a = Math.max(0.25, Math.min(8, aspect || 2));
+	c.width = Math.round(a >= 1 ? 1024 : 1024 * a); c.height = Math.round(a >= 1 ? 1024 / a : 1024);
+	drawSign(c, text, fg, bg, family || "", fx || "");
+	const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+	signs.push(() => { drawSign(c, text, fg, bg, family || "", fx || ""); t.needsUpdate = true; });
+	return t;
 }
 
 const pbrTex = {};
@@ -333,9 +375,10 @@ for (const p of world.parts) {
 				mats[slot] = m;
 			}
 			if (p.sg) {
-				const [face, text, fg, bg] = p.sg;
+				const [face, text, fg, bg, family, fx] = p.sg;
 				const slot = FACE[face];
-				if (slot !== undefined) { const m = base.clone(); m.map = textTexture(text, fg, bg || p.col); m.color = new THREE.Color(1, 1, 1); mats[slot] = m; }
+				const aspect = face === "Left" || face === "Right" ? p.s[2] / p.s[1] : face === "Top" || face === "Bottom" ? p.s[0] / p.s[2] : p.s[0] / p.s[1];
+				if (slot !== undefined) { const m = base.clone(); m.map = textTexture(text, fg, bg || p.col, family, fx, aspect); m.color = new THREE.Color(1, 1, 1); if ((fx || "").includes("g")) { m.emissive = new THREE.Color(1, 1, 1); m.emissiveMap = m.map; m.emissiveIntensity = 0.6; } mats[slot] = m; }
 			}
 		}
 	}
@@ -390,7 +433,7 @@ window.shoot = (v) => {
 	renderer.render(scene, camera);
 	return renderer.domElement.toDataURL("image/png");
 };
-window.ready = true;
+Promise.all(Object.entries(window.FONTDATA || {}).map(([name, url]) => new FontFace(name, "url(" + url + ")").load().then((f) => document.fonts.add(f)).catch(() => {}))).then(() => { signs.forEach((r) => r()); window.ready = true; });
 </script></body></html>`;
 
 (async () => {
@@ -398,7 +441,16 @@ window.ready = true;
 	const page = await browser.newPage({ viewport: { width: +W, height: +H } });
 	page.on("console", (m) => { if (m.type() === "error") console.log("page:", m.text()); });
 	page.on("pageerror", (e) => console.log("page error:", e.message));
-	await page.addInitScript(([w, i, b]) => { window.WORLD = w; window.IMAGES = i; window.PBR = b; }, [world, images, PBR]);
+	// sign typefaces (optional): FONTS_DIR holds merri.ttf, luckiest.woff2, ...
+	const fontData = {};
+	const fontsDir = process.env.FONTS_DIR;
+	if (fontsDir) {
+		for (const [name, file, kind] of [["Merriweather", "merri.ttf", "ttf"], ["LuckiestGuy", "luckiest.woff2", "woff2"], ["Michroma", "michroma.ttf", "ttf"], ["PermanentMarker", "marker.ttf", "ttf"], ["Oswald", "oswald.ttf", "ttf"], ["FredokaOne", "fredoka.woff2", "woff2"], ["Montserrat", "montserrat.woff2", "woff2"]]) {
+			const f = path.join(fontsDir, file);
+			if (fs.existsSync(f)) fontData[name] = "data:font/" + kind + ";base64," + fs.readFileSync(f).toString("base64");
+		}
+	}
+	await page.addInitScript(([w, i, b, f]) => { window.WORLD = w; window.IMAGES = i; window.PBR = b; window.FONTDATA = f; }, [world, images, PBR, fontData]);
 	// module scripts can't load from file://, so serve both files from memory
 	const threeJs = fs.readFileSync(path.join(threeDir, "node_modules/three/build/three.module.js"));
 	await page.route("http://local/**", (route) => {

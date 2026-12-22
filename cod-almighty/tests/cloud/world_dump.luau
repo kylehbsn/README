@@ -196,9 +196,27 @@ for _, d in workspace:GetDescendants() do
 		end
 		if d:FindFirstChildOfClass("SurfaceGui") then
 			local sg = d:FindFirstChildOfClass("SurfaceGui")
-			local label = sg:FindFirstChildWhichIsA("TextLabel", true)
+			-- the top text label (styled signs put a shadow copy beneath it)
+			local label = nil
+			for _, l in sg:GetDescendants() do
+				if l:IsA("TextLabel") and (label == nil or l.ZIndex > label.ZIndex) then
+					label = l
+				end
+			end
+			local backing = sg:FindFirstChildOfClass("Frame")
 			if label and label.Text ~= "" then
-				p.sg = { sg.Face.Name, label.Text, hex(label.TextColor3), if label.BackgroundTransparency < 1 then hex(label.BackgroundColor3) else nil }
+				local bg = if label.BackgroundTransparency < 1
+					then hex(label.BackgroundColor3)
+					elseif backing and backing.BackgroundTransparency < 1 then hex(backing.BackgroundColor3)
+					else nil
+				local family = string.match(label.FontFace.Family, "([%w]+)%.json") or ""
+				local outline = label:FindFirstChildOfClass("UIStroke")
+				local fx = (if outline and outline.Transparency < 0.5 then "o" else "")
+					.. (if outline and outline.Transparency >= 0.5 then "g" else "")
+					.. (if label:FindFirstChildOfClass("UIGradient") then "s" else "")
+					.. (if #sg:GetChildren() > 2 then "b" else "")
+					.. (if label.Rotation ~= 0 then "t" else "")
+				p.sg = { sg.Face.Name, label.Text, hex(label.TextColor3), bg or false, family, fx }
 			end
 		end
 		local light = d:FindFirstChildWhichIsA("Light")

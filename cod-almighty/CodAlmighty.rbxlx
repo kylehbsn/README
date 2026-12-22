@@ -10841,17 +10841,82 @@ local function stall(parent: Instance, c: Vector3, title: string, colour: Color3
 	model.Parent = parent
 	local w = 10
 	-- faces -Z (towards the middle of the plaza)
-	solid(model, { Name = "StallBack", Size = Vector3.new(w, 8, 0.4), CFrame = CFrame.new(c + Vector3.new(0, 4, 3)), Color = colour })
+	-- A proper fairground booth on a timber floor: panelled walls in the
+	-- stall's colour with white corner posts banded in gold, a panelled
+	-- counter with gold rondels and a plank top, a striped awning with a
+	-- scalloped valance and festoon bulbs, a crested name board held on the
+	-- front posts, a painted medallion on each side and a chalk price board.
+	local gold = GOLD
+	local floor = solid(model, { Name = "StallFloor", Size = Vector3.new(w + 0.6, 0.4, 7), CFrame = CFrame.new(c + Vector3.new(0, 0.2, 0)), Color = DARKWOOD, Material = Enum.Material.WoodPlanks })
+	Build.texture(floor, "planks", 3, 3, { Enum.NormalId.Top }, WOOD)
+	local function panel(size: Vector3, cf: CFrame, faces: { Enum.NormalId })
+		local p = solid(model, { Name = "StallWall", Size = size, CFrame = cf, Color = colour, Material = Enum.Material.WoodPlanks })
+		Build.texture(p, "planks", 1.4, 8, faces, colour:Lerp(WHITE, 0.25))
+		Build.grime(p, faces, 0.15)
+		return p
+	end
+	panel(Vector3.new(w, 7.6, 0.4), CFrame.new(c + Vector3.new(0, 4.2, 3)), { Enum.NormalId.Front, Enum.NormalId.Back })
 	for _, dx in { -w / 2, w / 2 } do
-		solid(model, { Name = "StallSide", Size = Vector3.new(0.4, 8, 6), CFrame = CFrame.new(c + Vector3.new(dx, 4, 0)), Color = colour })
+		panel(Vector3.new(0.4, 7.6, 6), CFrame.new(c + Vector3.new(dx, 4.2, 0)), { Enum.NormalId.Left, Enum.NormalId.Right })
+		-- a gold-rimmed medallion with a star on the outside of each side
+		local out = if dx < 0 then -1 else 1
+		trim(model, { Name = "StallMedallion", shape = "Cylinder", Size = Vector3.new(0.1, 3, 3), CFrame = CFrame.new(c + Vector3.new(dx + out * 0.22, 5, 0)), Color = gold, Material = Enum.Material.Metal })
+		trim(model, { Name = "StallMedallion", shape = "Cylinder", Size = Vector3.new(0.12, 2.5, 2.5), CFrame = CFrame.new(c + Vector3.new(dx + out * 0.24, 5, 0)), Color = NAVY })
+		local star = trim(model, { Name = "StallStar", Size = Vector3.new(0.05, 1.6, 1.6), CFrame = CFrame.new(c + Vector3.new(dx + out * 0.29, 5, 0)), Color = NAVY, Transparency = 1 })
+		Build.label(star, if out < 0 then Enum.NormalId.Left else Enum.NormalId.Right, "★", YELLOW, nil, "plate")
 	end
-	solid(model, { Name = "StallCounter", Size = Vector3.new(w, 3.1, 1), CFrame = CFrame.new(c + Vector3.new(0, 1.55, -2.6)), Color = WHITE })
+	-- trim bands: gold at the waist and the cornice, all the way round
+	for _, y in { 3.3, 7.8 } do
+		trim(model, { Name = "StallBand", Size = Vector3.new(w + 0.5, 0.25, 0.5), CFrame = CFrame.new(c + Vector3.new(0, y, 3)), Color = gold, Material = Enum.Material.Metal })
+		for _, dx in { -w / 2, w / 2 } do
+			trim(model, { Name = "StallBand", Size = Vector3.new(0.5, 0.25, 6.4), CFrame = CFrame.new(c + Vector3.new(dx, y, 0)), Color = gold, Material = Enum.Material.Metal })
+		end
+	end
+	-- white corner posts banded in gold, the front pair rising to hold the board
+	for _, dx in { -w / 2, w / 2 } do
+		for _, dz in { -3.3, 3 } do
+			local tall = if dz < 0 then 10.6 else 8.2
+			solid(model, { Name = "StallPost", Size = Vector3.new(0.5, tall, 0.5), CFrame = CFrame.new(c + Vector3.new(dx, 0.4 + tall / 2, dz)), Color = WHITE, Material = Enum.Material.Wood })
+			for k = 1, 4 do
+				trim(model, { Name = "StallPostBand", Size = Vector3.new(0.56, 0.15, 0.56), CFrame = CFrame.new(c + Vector3.new(dx, 0.4 + k * tall / 5, dz)), Color = gold, Material = Enum.Material.Metal })
+			end
+			if dz < 0 then
+				trim(model, { Name = "StallFinial", shape = "Ball", Size = Vector3.new(0.7, 0.7, 0.7), CFrame = CFrame.new(c + Vector3.new(dx, 0.4 + tall + 0.3, dz)), Color = gold, Material = Enum.Material.Metal })
+			end
+		end
+	end
+	-- the counter: panelled front, a darker kick board, gold rondels, plank top
+	local counter = solid(model, { Name = "StallCounter", Size = Vector3.new(w - 0.5, 2.7, 0.8), CFrame = CFrame.new(c + Vector3.new(0, 1.75, -2.8)), Color = WHITE, Material = Enum.Material.Wood })
+	Build.texture(counter, "planks", 1.2, 2.7, { Enum.NormalId.Front }, Color3.fromRGB(245, 240, 230))
+	trim(model, { Name = "StallKick", Size = Vector3.new(w - 0.5, 0.5, 0.85), CFrame = CFrame.new(c + Vector3.new(0, 0.65, -2.8)), Color = colour:Lerp(Color3.new(0, 0, 0), 0.35), Material = Enum.Material.Wood })
+	local top = solid(model, { Name = "StallCounterTop", Size = Vector3.new(w - 0.2, 0.25, 1.3), CFrame = CFrame.new(c + Vector3.new(0, 3.2, -2.85)), Color = WOOD, Material = Enum.Material.WoodPlanks })
+	Build.texture(top, "planks", 3, 1.3, { Enum.NormalId.Top }, WOOD)
+	for k = -3, 3 do
+		trim(model, { Name = "StallRondel", shape = "Cylinder", Size = Vector3.new(0.08, 0.7, 0.7), CFrame = CFrame.new(c + Vector3.new(k * 1.3, 2, -3.22)) * CFrame.Angles(0, math.pi / 2, 0), Color = if k % 2 == 0 then gold else colour, Material = Enum.Material.Metal })
+	end
+	-- the awning, its scalloped valance, and festoon bulbs along it
 	awning(model, CFrame.new(c + Vector3.new(0, 8.6, -1.2)), w + 1, 7, colour, WHITE)
-	local sign = solid(model, { Name = "StallSign", Size = Vector3.new(w, 1.6, 0.3), CFrame = CFrame.new(c + Vector3.new(0, 9.9, -3.6)), Color = NAVY })
-	Build.label(sign, Enum.NormalId.Front, title, YELLOW)
-	for i = 0, 6 do
-		bulb(model, c + Vector3.new(-w / 2 + 0.7 + i * (w - 1.4) / 6, 8.9, -3.9), if i % 2 == 0 then WHITE else YELLOW)
+	local n = 10
+	for i = 0, n - 1 do
+		local x = -w / 2 + (i + 0.5) * w / n
+		trim(model, { Name = "StallValance", shape = "Wedge", Size = Vector3.new(0.06, 0.55, w / n), CFrame = CFrame.new(c + Vector3.new(x, 7.55, -4.42)) * CFrame.Angles(math.pi, math.pi / 2, 0), Color = if i % 2 == 0 then colour else WHITE, Material = Enum.Material.Fabric })
 	end
+	for i = 0, 6 do
+		bulb(model, c + Vector3.new(-w / 2 + 0.7 + i * (w - 1.4) / 6, 7.65, -4.45), if i % 2 == 0 then WHITE else YELLOW)
+	end
+	-- the name board across the front posts, with a crest and a bulb border
+	local sign = solid(model, { Name = "StallSign", Size = Vector3.new(w - 0.5, 1.6, 0.3), CFrame = CFrame.new(c + Vector3.new(0, 9.9, -3.3)), Color = NAVY })
+	Build.label(sign, Enum.NormalId.Front, title, YELLOW)
+	trim(model, { Name = "StallCrest", shape = "Cylinder", Size = Vector3.new(0.3, 2.4, 2.4), CFrame = CFrame.new(c + Vector3.new(0, 10.8, -3.3)) * CFrame.Angles(0, math.pi / 2, 0), Color = NAVY })
+	trim(model, { Name = "StallCrestRim", shape = "Cylinder", Size = Vector3.new(0.28, 2.7, 2.7), CFrame = CFrame.new(c + Vector3.new(0, 10.8, -3.28)) * CFrame.Angles(0, math.pi / 2, 0), Color = gold, Material = Enum.Material.Metal })
+	trim(model, { Name = "StallSignRim", Size = Vector3.new(w - 0.3, 0.15, 0.34), CFrame = CFrame.new(c + Vector3.new(0, 10.75, -3.3)), Color = gold, Material = Enum.Material.Metal })
+	trim(model, { Name = "StallSignRim", Size = Vector3.new(w - 0.3, 0.15, 0.34), CFrame = CFrame.new(c + Vector3.new(0, 9.05, -3.3)), Color = gold, Material = Enum.Material.Metal })
+	for i = 0, 8 do
+		bulb(model, c + Vector3.new(-w / 2 + 1 + i * (w - 2) / 8, 10.95, -3.5), if i % 2 == 0 then WHITE else YELLOW)
+	end
+	-- a chalk price board propped on the counter's end
+	local board = solid(model, { Name = "StallPrice", Size = Vector3.new(1.6, 1.2, 0.1), CFrame = CFrame.new(c + Vector3.new(w / 2 - 1.2, 3.95, -3.1)) * CFrame.Angles(math.rad(-12), 0, 0), Color = Color3.fromRGB(35, 38, 38), Material = Enum.Material.Slate })
+	Build.label(board, Enum.NormalId.Front, if game == "doughnuts" then "5 for £2" else "3 goes £2", Color3.fromRGB(245, 245, 235), nil, "chalk")
 	if game == "ducks" then
 		-- a round pool of water with yellow ducks going round
 		trim(model, { Name = "DuckPool", shape = "Cylinder", Size = Vector3.new(1.4, 5, 5), CFrame = CFrame.new(c + Vector3.new(0, 3.2, 0.4)) * UPRIGHT, Color = BLUE })
@@ -11062,28 +11127,82 @@ local function lobsterPots(parent: Instance, at: Vector3, n: number)
 end
 
 local function fishStall(parent: Instance, c: Vector3)
+	-- The fishmonger's stall on the quay (faces -Z, towards the quay's
+	-- middle): a tiled counter with a stainless rim, the catch laid on
+	-- crushed ice behind a glass guard with price tags, lemons and parsley,
+	-- hanging scales, a chalk board of today's prices, a striped canopy on
+	-- a proper frame with a lamp, and stacked slatted fish boxes beside it.
 	local model = Instance.new("Model")
 	model.Name = "FishStall"
 	model.Parent = parent
-	-- faces -Z (towards the quay's middle)
-	solid(model, { Name = "FishCounter", Size = Vector3.new(10, 3, 3), CFrame = CFrame.new(c + Vector3.new(0, 1.5, 0)), Color = WHITE })
+	local steel = Color3.fromRGB(200, 205, 210)
+	local tile = Color3.fromRGB(235, 240, 242)
+	local counter = solid(model, { Name = "FishCounter", Size = Vector3.new(10, 3, 3), CFrame = CFrame.new(c + Vector3.new(0, 1.5, 0)), Color = tile, Material = Enum.Material.Marble })
+	Build.texture(counter, "paving", 1, 1, { Enum.NormalId.Front, Enum.NormalId.Left, Enum.NormalId.Right }, Color3.fromRGB(255, 255, 255))
+	trim(model, { Name = "FishKick", Size = Vector3.new(10.05, 0.4, 3.05), CFrame = CFrame.new(c + Vector3.new(0, 0.2, 0)), Color = NAVY })
+	for _, z in { -1.5, 1.5 } do
+		trim(model, { Name = "FishRim", Size = Vector3.new(10.2, 0.25, 0.15), CFrame = CFrame.new(c + Vector3.new(0, 3.1, z)), Color = steel, Material = Enum.Material.Metal })
+	end
 	trim(model, { Name = "FishIce", Size = Vector3.new(9.4, 0.4, 2.6), CFrame = CFrame.new(c + Vector3.new(0, 3.1, 0)) * CFrame.Angles(math.rad(-12), 0, 0), Color = Color3.fromRGB(230, 240, 245), Material = Enum.Material.Ice })
 	local fishColours = { Color3.fromRGB(180, 190, 200), Color3.fromRGB(150, 160, 170), Color3.fromRGB(220, 120, 90), Color3.fromRGB(120, 130, 150) }
+	local names = { "COD", "HADDOCK", "SALMON", "PLAICE" }
 	for k = 0, 11 do
 		local p = c + Vector3.new(-4.2 + (k % 6) * 1.65, 3.45, -0.6 + (k // 6) * 1.1)
 		trim(model, { Name = "Fish", shape = "Ball", Size = Vector3.new(1.4, 0.35, 0.5), CFrame = CFrame.new(p) * CFrame.Angles(0, 0.3, 0), Color = fishColours[(k % #fishColours) + 1], Material = Enum.Material.Foil })
+		trim(model, { Name = "FishTail", shape = "Wedge", Size = Vector3.new(0.05, 0.35, 0.3), CFrame = CFrame.new(p) * CFrame.Angles(0, 0.3, 0) * CFrame.new(0.8, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), Color = fishColours[(k % #fishColours) + 1], Material = Enum.Material.Foil })
 	end
+	-- lemons and parsley between the rows
+	for k = 0, 4 do
+		local p = c + Vector3.new(-3.4 + k * 1.65, 3.5, -0.05)
+		trim(model, { Name = "Lemon", shape = "Ball", Size = Vector3.new(0.4, 0.3, 0.3), CFrame = CFrame.new(p), Color = Color3.fromRGB(250, 220, 60) })
+		trim(model, { Name = "Parsley", shape = "Ball", Size = Vector3.new(0.4, 0.25, 0.4), CFrame = CFrame.new(p + Vector3.new(0.35, 0, 0.1)), Color = Color3.fromRGB(70, 140, 60), Material = Enum.Material.Grass })
+	end
+	-- price tags on spikes along the front
+	for k = 0, 3 do
+		local p = c + Vector3.new(-3.75 + k * 2.5, 3.75, -1.35)
+		trim(model, { Name = "PriceSpike", Size = Vector3.new(0.05, 0.5, 0.05), CFrame = CFrame.new(p - Vector3.new(0, 0.25, 0)), Color = steel, Material = Enum.Material.Metal })
+		local tag = trim(model, { Name = "PriceTag", Size = Vector3.new(1.1, 0.55, 0.04), CFrame = CFrame.new(p + Vector3.new(0, 0.25, 0)) * CFrame.Angles(math.rad(-10), 0, 0), Color = WHITE })
+		Build.label(tag, Enum.NormalId.Front, names[k + 1], Color3.fromRGB(30, 40, 80), nil, "civic")
+	end
+	-- the glass guard on steel brackets
+	trim(model, { Name = "FishGuard", Size = Vector3.new(9.6, 1.6, 0.08), CFrame = CFrame.new(c + Vector3.new(0, 4.3, 0.9)) * CFrame.Angles(math.rad(25), 0, 0), Color = Color3.fromRGB(210, 230, 240), Material = Enum.Material.Glass, Transparency = 0.6, Reflectance = 0.1 })
+	for _, dx in { -4.7, 0, 4.7 } do
+		trim(model, { Name = "GuardBracket", Size = Vector3.new(0.08, 1.4, 0.08), CFrame = CFrame.new(c + Vector3.new(dx, 3.95, 1.1)), Color = steel, Material = Enum.Material.Metal })
+	end
+	-- the canopy frame: four posts and rails, the striped canopy, a lamp
 	for _, dx in { -5, 5 } do
-		solid(model, { Name = "FishPost", Size = Vector3.new(0.3, 8, 0.3), CFrame = CFrame.new(c + Vector3.new(dx, 4, 1.4)), Color = WHITE })
+		for _, dz in { -2.45, 1.4 } do
+			solid(model, { Name = "FishPost", Size = Vector3.new(0.3, 8.1, 0.3), CFrame = CFrame.new(c + Vector3.new(dx, 4.05, dz)), Color = WHITE, Material = Enum.Material.Metal })
+		end
+		trim(model, { Name = "FishRail", Size = Vector3.new(0.2, 0.2, 3.85), CFrame = CFrame.new(c + Vector3.new(dx, 8, -0.53)), Color = WHITE, Material = Enum.Material.Metal })
 	end
 	awning(model, CFrame.new(c + Vector3.new(0, 8.2, 0)), 11, 5, BLUE, WHITE)
-	local sign = solid(model, { Name = "FishSign", Size = Vector3.new(9, 1.6, 0.3), CFrame = CFrame.new(c + Vector3.new(0, 9.6, -2.2)), Color = NAVY })
-	for _, dx in { -4, 4 } do
-		trim(model, { Name = "FishSignPost", Size = Vector3.new(0.25, 9.2, 0.25), CFrame = CFrame.new(c + Vector3.new(dx, 4.6, -2.45)), Color = WHITE })
-	end
+	local lamp = trim(model, { Name = "FishLamp", shape = "Cylinder", Size = Vector3.new(0.5, 0.9, 0.9), CFrame = CFrame.new(c + Vector3.new(0, 7.2, -0.6)) * UPRIGHT, Color = Color3.fromRGB(255, 240, 210), Material = Enum.Material.Neon })
+	trim(model, { Name = "FishLampFlex", Size = Vector3.new(0.05, 0.75, 0.05), CFrame = CFrame.new(c + Vector3.new(0, 7.85, -0.6)), Color = Color3.fromRGB(40, 40, 40) })
+	local _ = lamp
+	-- hanging scales from the rail
+	trim(model, { Name = "ScaleChain", Size = Vector3.new(0.05, 1.2, 0.05), CFrame = CFrame.new(c + Vector3.new(4, 7.4, 1.4)), Color = steel, Material = Enum.Material.Metal })
+	trim(model, { Name = "ScaleDial", shape = "Cylinder", Size = Vector3.new(0.3, 1, 1), CFrame = CFrame.new(c + Vector3.new(4, 6.4, 1.4)) * CFrame.Angles(0, math.pi / 2, 0), Color = WHITE, Material = Enum.Material.Metal })
+	trim(model, { Name = "ScalePan", shape = "Cylinder", Size = Vector3.new(0.1, 1.4, 1.4), CFrame = CFrame.new(c + Vector3.new(4, 5.6, 1.4)) * UPRIGHT, Color = steel, Material = Enum.Material.Metal })
+	-- the name board on the front posts
+	local sign = solid(model, { Name = "FishSign", Size = Vector3.new(10.3, 1.6, 0.3), CFrame = CFrame.new(c + Vector3.new(0, 9.6, -2.45)), Color = NAVY })
 	Build.label(sign, Enum.NormalId.Front, "FRESH FISH", WHITE)
+	for _, dx in { -5, 5 } do
+		trim(model, { Name = "FishSignPost", Size = Vector3.new(0.3, 2.3, 0.3), CFrame = CFrame.new(c + Vector3.new(dx, 9.25, -2.45)), Color = WHITE, Material = Enum.Material.Metal })
+	end
+	-- today's prices on a chalk board on an easel at the end
+	local board = solid(model, { Name = "FishPrices", Size = Vector3.new(2.2, 3, 0.12), CFrame = CFrame.new(c + Vector3.new(6.4, 1.7, -2)) * CFrame.Angles(math.rad(-12), math.rad(-20), 0), Color = Color3.fromRGB(35, 38, 38), Material = Enum.Material.Slate })
+	Build.label(board, Enum.NormalId.Front, "TODAY\nCod £9\nHaddock £8\nCrab £4", Color3.fromRGB(245, 245, 235), nil, "chalk")
+	-- stacked fish boxes, slatted, the top one full of ice
 	for k = 0, 3 do
-		trim(model, { Name = "FishCrate", Size = Vector3.new(2.4, 1, 1.6), CFrame = CFrame.new(c + Vector3.new(-6.5 - (k % 2) * 0.2, 0.5 + (k // 2) * 1, -1 + (k % 2) * 2)), Color = Color3.fromRGB(80, 140, 200) })
+		local at = c + Vector3.new(-6.5 - (k % 2) * 0.2, 0.5 + (k // 2) * 1, -1 + (k % 2) * 2)
+		trim(model, { Name = "FishCrate", Size = Vector3.new(2.4, 1, 1.6), CFrame = CFrame.new(at), Color = Color3.fromRGB(80, 140, 200) })
+		for _, y in { -0.25, 0.25 } do
+			trim(model, { Name = "CrateSlot", Size = Vector3.new(1.8, 0.12, 0.04), CFrame = CFrame.new(at + Vector3.new(0, y, -0.81)), Color = Color3.fromRGB(40, 80, 130) })
+		end
+		if k >= 2 then
+			trim(model, { Name = "CrateIce", Size = Vector3.new(2.2, 0.15, 1.4), CFrame = CFrame.new(at + Vector3.new(0, 0.5, 0)), Color = Color3.fromRGB(230, 240, 245), Material = Enum.Material.Ice })
+		end
 	end
 end
 
@@ -11278,10 +11397,36 @@ local function souvenirStall(parent: Instance, c: Vector3)
 	local model = Instance.new("Model")
 	model.Name = "SouvenirStall"
 	model.Parent = parent
-	solid(model, { Name = "StallCounter", Size = Vector3.new(3, 3, 10), CFrame = CFrame.new(c + Vector3.new(0, 1.5, 0)), Color = BLUE })
+	-- a painted timber counter with a kick board, plank top and gold beading
+	local counter = solid(model, { Name = "StallCounter", Size = Vector3.new(3, 3, 10), CFrame = CFrame.new(c + Vector3.new(0, 1.5, 0)), Color = BLUE, Material = Enum.Material.WoodPlanks })
+	Build.texture(counter, "planks", 1.2, 3, { Enum.NormalId.Right, Enum.NormalId.Front, Enum.NormalId.Back }, BLUE:Lerp(WHITE, 0.25))
+	trim(model, { Name = "StallKick", Size = Vector3.new(3.05, 0.45, 10.05), CFrame = CFrame.new(c + Vector3.new(0, 0.22, 0)), Color = NAVY, Material = Enum.Material.Wood })
+	local top = solid(model, { Name = "StallCounterTop", Size = Vector3.new(3.3, 0.2, 10.3), CFrame = CFrame.new(c + Vector3.new(0.1, 3.1, 0)), Color = WOOD, Material = Enum.Material.WoodPlanks })
+	Build.texture(top, "planks", 3, 1.3, { Enum.NormalId.Top }, WOOD)
+	trim(model, { Name = "StallBeading", Size = Vector3.new(0.08, 0.15, 10), CFrame = CFrame.new(c + Vector3.new(1.53, 2.6, 0)), Color = GOLD, Material = Enum.Material.Metal })
 	for _, dz in { -5, 5 } do
-		solid(model, { Name = "StallPost", Size = Vector3.new(0.3, 8, 0.3), CFrame = CFrame.new(c + Vector3.new(-1.4, 4, dz)), Color = WHITE })
+		solid(model, { Name = "StallPost", Size = Vector3.new(0.3, 8, 0.3), CFrame = CFrame.new(c + Vector3.new(-1.4, 4, dz)), Color = WHITE, Material = Enum.Material.Metal })
+		trim(model, { Name = "StallFinial", shape = "Ball", Size = Vector3.new(0.5, 0.5, 0.5), CFrame = CFrame.new(c + Vector3.new(-1.4, 10.6, dz)), Color = GOLD, Material = Enum.Material.Metal })
+		trim(model, { Name = "StallSignPost", Size = Vector3.new(0.2, 2.4, 0.2), CFrame = CFrame.new(c + Vector3.new(-1.4, 9.2, dz)), Color = WHITE, Material = Enum.Material.Metal })
 	end
+	-- a name board above the awning, facing the promenade
+	local board = solid(model, { Name = "SouvenirSign", Size = Vector3.new(0.3, 1.5, 9.6), CFrame = CFrame.new(c + Vector3.new(-1.4, 9.7, 0)), Color = NAVY })
+	Build.label(board, Enum.NormalId.Right, "GIFTS & SOUVENIRS", YELLOW)
+	for _, y in { 8.9, 10.5 } do
+		trim(model, { Name = "SouvenirSignRim", Size = Vector3.new(0.34, 0.12, 9.8), CFrame = CFrame.new(c + Vector3.new(-1.4, y, 0)), Color = GOLD, Material = Enum.Material.Metal })
+	end
+	-- sticks of rock in a jar, sunglasses on a stand and a chalk price board
+	trim(model, { Name = "RockJar", shape = "Cylinder", Size = Vector3.new(1.1, 0.9, 0.9), CFrame = CFrame.new(c + Vector3.new(0.6, 3.75, 4.3)) * UPRIGHT, Color = Color3.fromRGB(220, 235, 240), Material = Enum.Material.Glass, Transparency = 0.5 })
+	for k = 0, 4 do
+		local a = k / 5 * math.pi * 2
+		trim(model, { Name = "RockStick", shape = "Cylinder", Size = Vector3.new(1.5, 0.18, 0.18), CFrame = CFrame.new(c + Vector3.new(0.6 + math.cos(a) * 0.22, 4.1, 4.3 + math.sin(a) * 0.22)) * UPRIGHT, Color = if k % 2 == 0 then Color3.fromRGB(240, 110, 160) else WHITE })
+	end
+	trim(model, { Name = "ShadesStand", Size = Vector3.new(0.12, 1.6, 0.12), CFrame = CFrame.new(c + Vector3.new(0.6, 4, -4.4)), Color = WHITE, Material = Enum.Material.Metal })
+	for k = 0, 2 do
+		trim(model, { Name = "Shades", Size = Vector3.new(0.1, 0.22, 0.75), CFrame = CFrame.new(c + Vector3.new(0.72, 3.6 + k * 0.4, -4.4)), Color = ({ Color3.fromRGB(20, 20, 25), RED, BLUE })[k + 1] })
+	end
+	local price = solid(model, { Name = "SouvenirPrices", Size = Vector3.new(0.1, 1.5, 2.2), CFrame = CFrame.new(c + Vector3.new(2.3, 1.5, -3.6)) * CFrame.Angles(0, 0, math.rad(-10)), Color = Color3.fromRGB(35, 38, 38), Material = Enum.Material.Slate })
+	Build.label(price, Enum.NormalId.Right, "Buckets £3\nWindmills £2\nRock 99p", Color3.fromRGB(245, 245, 235), nil, "chalk")
 	awning(model, CFrame.new(c + Vector3.new(0.6, 8.2, 0)) * CFrame.Angles(0, -math.pi / 2, 0), 11, 4.6, YELLOW, WHITE)
 	local colours = { RED, BLUE, YELLOW, Color3.fromRGB(70, 180, 90), Color3.fromRGB(240, 120, 200) }
 	for k = 0, 5 do
@@ -11309,11 +11454,24 @@ local function souvenirStall(parent: Instance, c: Vector3)
 	for k = 0, 2 do
 		trim(model, { Name = "RubberRing", shape = "Cylinder", Size = Vector3.new(0.6, 2.2, 2.2), CFrame = CFrame.new(c + Vector3.new(-1.2, 6.4 - k * 0.2, -4.4 + k * 4.4)) * CFrame.Angles(0, math.pi / 2, 0), Color = colours[(k % #colours) + 1] })
 		-- hung by a cord from the awning frame
-		local top = 6.4 - k * 0.2 + 1.05
-		trim(model, { Name = "RingCord", Size = Vector3.new(0.05, 8.1 - top, 0.05), CFrame = CFrame.new(c + Vector3.new(-1.2, (top + 8.1) / 2, -4.4 + k * 4.4)), Color = Color3.fromRGB(240, 240, 240) })
+		local ringTop = 6.4 - k * 0.2 + 1.05
+		trim(model, { Name = "RingCord", Size = Vector3.new(0.05, 8.1 - ringTop, 0.05), CFrame = CFrame.new(c + Vector3.new(-1.2, (ringTop + 8.1) / 2, -4.4 + k * 4.4)), Color = Color3.fromRGB(240, 240, 240) })
 	end
-	local rack = trim(model, { Name = "PostcardRack", Size = Vector3.new(1.4, 4.4, 1.4), CFrame = CFrame.new(c + Vector3.new(2.6, 2.2, 5.6)), Color = Color3.fromRGB(240, 240, 240) })
-	Build.texture(rack, "railing", 1.4, 1.4, Build.SIDE_FACES, Color3.fromRGB(120, 170, 220))
+	-- a spinner rack of postcards: a pole on a round foot, four faces of cards
+	local rc = c + Vector3.new(2.6, 0, 5.6)
+	trim(model, { Name = "RackFoot", shape = "Cylinder", Size = Vector3.new(0.12, 1.4, 1.4), CFrame = CFrame.new(rc + Vector3.new(0, 0.06, 0)) * UPRIGHT, Color = Color3.fromRGB(60, 60, 65), Material = Enum.Material.Metal })
+	trim(model, { Name = "RackPole", Size = Vector3.new(0.12, 4.6, 0.12), CFrame = CFrame.new(rc + Vector3.new(0, 2.3, 0)), Color = Color3.fromRGB(220, 220, 225), Material = Enum.Material.Metal })
+	trim(model, { Name = "RackTop", Size = Vector3.new(0.9, 0.5, 0.9), CFrame = CFrame.new(rc + Vector3.new(0, 4.75, 0)), Color = RED })
+	local cards = { Color3.fromRGB(90, 170, 220), Color3.fromRGB(250, 210, 90), Color3.fromRGB(110, 190, 120), Color3.fromRGB(240, 140, 110), Color3.fromRGB(200, 160, 230) }
+	for face = 0, 3 do
+		local turn = CFrame.new(rc) * CFrame.Angles(0, face * math.pi / 2, 0)
+		trim(model, { Name = "RackFace", Size = Vector3.new(0.8, 3.2, 0.05), CFrame = turn * CFrame.new(0, 2.6, 0.4), Color = Color3.fromRGB(230, 230, 235), Material = Enum.Material.Metal })
+		for row = 0, 3 do
+			for col = 0, 1 do
+				trim(model, { Name = "Postcard", Size = Vector3.new(0.34, 0.6, 0.02), CFrame = turn * CFrame.new(-0.19 + col * 0.38, 1.3 + row * 0.8, 0.44) * CFrame.Angles(math.rad(-6), 0, 0), Color = cards[(face + row * 2 + col) % #cards + 1] })
+			end
+		end
+	end
 end
 
 -- Crazy golf: a felt course with timber edges and six holes, each with an
