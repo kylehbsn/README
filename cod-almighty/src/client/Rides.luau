@@ -43,12 +43,44 @@ type Wheel = {
 	gondolas: { Hanger },
 	parts: { BasePart },
 	cframes: { CFrame },
+	dirty: boolean,
 }
 
 local wheels: { [BasePart]: Wheel } = {}
 
 local function wheelAngle(t: number): number
 	return (t % WHEEL_PERIOD) / WHEEL_PERIOD * math.pi * 2
+end
+
+-- Collects the wheel's turning parts from where the server built them
+-- (each part carries its resting place as attributes, so this gives the
+-- same answer however often it runs, even after parts stream out and in).
+local function collect(w: Wheel)
+	local folder = w.hub.Parent
+	w.spinners, w.gondolas, w.parts, w.cframes = {}, {}, {}, {}
+	if not folder then
+		return
+	end
+	for _, p in folder:GetChildren() do
+		if not p:IsA("BasePart") then
+			continue
+		end
+		local rest = p:GetAttribute("Rest")
+		local pivot = p:GetAttribute("Pivot")
+		local hang = p:GetAttribute("Hang")
+		if typeof(rest) == "CFrame" then
+			table.insert(w.spinners, { part = p, rel = rest })
+			table.insert(w.parts, p)
+		elseif typeof(pivot) == "Vector3" and typeof(hang) == "Vector3" then
+			table.insert(w.gondolas, {
+				part = p,
+				anchor = w.hubCF:PointToObjectSpace(pivot),
+				rot = CFrame.identity,
+				offset = hang,
+			})
+			table.insert(w.parts, p)
+		end
+	end
 end
 
 local function addWheel(inst: Instance)
@@ -60,31 +92,14 @@ local function addWheel(inst: Instance)
 	if not folder then
 		return
 	end
-	local hang = hub:GetAttribute("Hang")
-	local w: Wheel = { hub = hub, hubCF = hub.CFrame, spinners = {}, gondolas = {}, parts = {}, cframes = {} }
-	for _, p in folder:GetChildren() do
-		if p:IsA("BasePart") then
-			if p.Name == "Spoke" or p.Name == "Rim" or p.Name == "WheelBulb" then
-				table.insert(w.spinners, { part = p, rel = w.hubCF:ToObjectSpace(p.CFrame) })
-				table.insert(w.parts, p)
-			elseif string.sub(p.Name, 1, 7) == "Gondola" then
-				local pivot = p:GetAttribute("Pivot")
-				if typeof(pivot) ~= "Vector3" then
-					local h = if type(hang) == "number" then hang else 1.4
-					pivot = p.Position + UP * h
-				end
-				local pv = pivot :: Vector3
-				table.insert(w.gondolas, {
-					part = p,
-					anchor = w.hubCF:PointToObjectSpace(pv),
-					rot = p.CFrame.Rotation,
-					offset = p.Position - pv,
-				})
-				table.insert(w.parts, p)
-			end
-		end
-	end
+	local w: Wheel = { hub = hub, hubCF = hub.CFrame, spinners = {}, gondolas = {}, parts = {}, cframes = {}, dirty = true }
 	wheels[hub] = w
+	-- parts arriving or leaving (streaming): gather them again
+	local function mark()
+		w.dirty = true
+	end
+	folder.ChildAdded:Connect(mark)
+	folder.ChildRemoved:Connect(mark)
 end
 
 local function gondolaPos(w: Wheel, g: Hanger, angle: number): Vector3
@@ -103,6 +118,10 @@ local function spinWheels()
 		end
 		if camera and (camera.CFrame.Position - w.hubCF.Position).Magnitude > 350 then
 			continue
+		end
+		if w.dirty then
+			w.dirty = false
+			collect(w)
 		end
 		local i = 0
 		for _, s in w.spinners do
@@ -191,6 +210,10 @@ local function rideWheel(prompt: ProximityPrompt)
 		return
 	end
 	local wheel = w :: Wheel
+	if wheel.dirty then
+		wheel.dirty = false
+		collect(wheel)
+	end
 	-- board the gondola nearest the bottom right now
 	local angle0 = wheelAngle(workspace:GetServerTimeNow())
 	local best: Hanger? = nil
@@ -434,10 +457,7 @@ function Rides.start(root: GuiObject, toast: (string, Color3, string?) -> ())
 	for _, hub in CollectionService:GetTagged("BigWheel") do
 		addWheel(hub)
 	end
-	CollectionService:GetInstanceAddedSignal("BigWheel"):Connect(function(hub)
-		-- wait a moment so all its parts have arrived
-		task.delay(1, addWheel, hub)
-	end)
+	CollectionService:GetInstanceAddedSignal("BigWheel"):Connect(addWheel)
 	CollectionService:GetInstanceRemovedSignal("BigWheel"):Connect(function(hub)
 		wheels[hub :: BasePart] = nil
 	end)
