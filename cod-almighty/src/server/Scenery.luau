@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
+local Structures = require(script.Parent.Structures)
 local Town = require(script.Parent.Town)
 
 local Scenery = {}
@@ -341,7 +342,7 @@ local function bench(parent: Instance, x: number, z: number)
 	local wood = Color3.fromRGB(160, 110, 70)
 	local iron = Color3.fromRGB(40, 60, 60)
 	Build.part(parent, { Name = "BenchSeat", Size = Vector3.new(5, 0.3, 1.6), CFrame = CFrame.new(x, 1.5, z), Color = wood, Material = Enum.Material.WoodPlanks })
-	Build.part(parent, { Name = "BenchBack", Size = Vector3.new(5, 1.4, 0.25), CFrame = CFrame.new(x, 2.5, z - 0.8) * CFrame.Angles(math.rad(-12), 0, 0), Color = wood, Material = Enum.Material.WoodPlanks })
+	Build.part(parent, { Name = "BenchBack", Size = Vector3.new(5, 1.4, 0.25), CFrame = CFrame.new(x, 2.3, z - 0.72) * CFrame.Angles(math.rad(-12), 0, 0), Color = wood, Material = Enum.Material.WoodPlanks })
 	for side = -1, 1, 2 do
 		Build.part(parent, { Name = "BenchLeg", Size = Vector3.new(0.3, 1.5, 1.6), CFrame = CFrame.new(x + side * 2.2, 0.75, z), Color = iron, Material = Enum.Material.Metal })
 	end
@@ -351,26 +352,6 @@ local function bin(parent: Instance, x: number, z: number)
 	local green = Color3.fromRGB(40, 110, 70)
 	Build.part(parent, { Name = "Bin", shape = "Cylinder", Size = Vector3.new(2.6, 1.6, 1.6), CFrame = CFrame.new(x, 1.3, z) * CFrame.Angles(0, 0, math.pi / 2), Color = green, Material = Enum.Material.Metal })
 	Build.part(parent, { Name = "BinLid", shape = "Cylinder", Size = Vector3.new(0.3, 1.8, 1.8), CFrame = CFrame.new(x, 2.7, z) * CFrame.Angles(0, 0, math.pi / 2), Color = green, Material = Enum.Material.Metal })
-end
-
-local function phoneBox(parent: Instance, x: number, z: number)
-	local red = Color3.fromRGB(205, 30, 35)
-	local box = Build.part(parent, { Name = "PhoneBox", Size = Vector3.new(3.2, 7.5, 3.2), CFrame = CFrame.new(x, 3.75, z), Color = red })
-	Build.part(parent, { Name = "PhoneRoof", Size = Vector3.new(3.6, 0.6, 3.6), CFrame = CFrame.new(x, 7.8, z), Color = red })
-	for _, face in { Vector3.new(0, 0, -1.62), Vector3.new(1.62, 0, 0), Vector3.new(-1.62, 0, 0) } do
-		local horizontal = face.X == 0
-		Build.part(parent, {
-			Name = "PhoneGlass",
-			Size = if horizontal then Vector3.new(2.4, 4.4, 0.1) else Vector3.new(0.1, 4.4, 2.4),
-			CFrame = CFrame.new(Vector3.new(x, 3.8, z) + face),
-			Color = Color3.fromRGB(200, 230, 240),
-			Material = Enum.Material.Glass,
-			Transparency = 0.4,
-		})
-	end
-	local sign = Build.part(parent, { Name = "PhoneSign", Size = Vector3.new(2.6, 0.6, 0.1), CFrame = CFrame.new(x, 6.9, z - 1.65), Color = Color3.fromRGB(30, 30, 30) })
-	Build.label(sign, Enum.NormalId.Front, "TELEPHONE", Color3.new(1, 1, 1))
-	local _ = box
 end
 
 local function iceCreamVan(parent: Instance, x: number, z: number)
@@ -425,6 +406,19 @@ function Scenery.promenade(parent: Instance, length: number, lamps: { number }, 
 			seat.Parent = folder
 		end
 	end
+	-- more seats along the open stretches of the prom, each beside a lamp
+	-- (lit at night) and clear of the piers, steps and stalls, with a bin
+	-- beside every other one, on the side away from the lamp
+	for k, spot in { { -308, -4 }, { -236, 4 }, { -140, 0 }, { -20, 4 }, { 28, 0 }, { 76, 4 }, { 124, 0 }, { 172, 4 }, { 292, 0 } } do
+		local seat = Instance.new("Model")
+		seat.Name = "Bench"
+		bench(seat, spot[1], 12.6)
+		if spot[2] ~= 0 then
+			bin(seat, spot[1] + spot[2], 13.2)
+		end
+		seat:SetAttribute("Spot", k)
+		seat.Parent = folder
+	end
 	-- hanging flower baskets on the lamp posts
 	local flowers = { Color3.fromRGB(255, 100, 160), Color3.fromRGB(255, 200, 40), Color3.fromRGB(180, 110, 255) }
 	for i, lx in lamps do
@@ -440,7 +434,7 @@ function Scenery.promenade(parent: Instance, length: number, lamps: { number }, 
 			})
 		end
 	end
-	phoneBox(folder, -length / 2 + 22, 12)
+	Structures.phoneBox(folder, CFrame.new(-length / 2 + 22, 0, 12))
 	iceCreamVan(folder, length / 2 - 28, 7)
 end
 

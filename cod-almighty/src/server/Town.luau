@@ -11,6 +11,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Build = require(script.Parent.Build)
+local Structures = require(script.Parent.Structures)
 
 local Town = {}
 
@@ -363,14 +364,14 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 			local face = trimPart(parent, {
 				Name = "ABoard",
 				Size = Vector3.new(2, 3, 0.15),
-				CFrame = board * CFrame.new(0, 1.45, side * 0.4) * CFrame.Angles(side * 0.26, 0, 0),
+				CFrame = board * CFrame.new(0, 1.45, side * 0.4) * CFrame.Angles(-side * 0.26, 0, 0), -- leaning in to meet at the top
 				Color = Color3.fromRGB(40, 45, 45),
 			})
 			if side == 1 then
 				Build.label(face, Enum.NormalId.Back, "OPEN\nCome in!", Color3.fromRGB(250, 250, 240))
 			end
 		end
-		trimPart(parent, { Name = "ABoardFrame", Size = Vector3.new(2.2, 0.2, 1), CFrame = board * CFrame.new(0, 2.95, 0), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
+		trimPart(parent, { Name = "ABoardFrame", Size = Vector3.new(2.2, 0.2, 1), CFrame = board * CFrame.new(0, 2.78, 0), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
 		hangingBasket(parent, Vector3.new(x - w / 2 + 0.9, 7.6, frontZ + 1), index)
 	else
 		solid(parent, { Name = "Bay", Size = Vector3.new(6, 4.4, 1.6), CFrame = CFrame.new(x - w / 4, 2.6, frontZ + 0.8), Color = frame })
@@ -594,23 +595,6 @@ local function postBox(parent: Instance, x: number, z: number)
 	solid(parent, { Name = "PostSlot", Size = Vector3.new(0.9, 0.15, 0.1), CFrame = CFrame.new(x, 3, z + 0.8), Color = Color3.fromRGB(20, 20, 20) })
 end
 
-local function phoneBox(parent: Instance, x: number, z: number)
-	local red = Color3.fromRGB(200, 30, 35)
-	solid(parent, { Name = "PhoneBox", Size = Vector3.new(3, 7, 3), CFrame = CFrame.new(x, 3.5, z), Color = red })
-	solid(parent, { Name = "PhoneRoof", Size = Vector3.new(3.4, 0.6, 3.4), CFrame = CFrame.new(x, 7.3, z), Color = red })
-	for _, f in { 1, -1 } do
-		local pane = solid(parent, {
-			Name = "PhonePane",
-			Size = Vector3.new(2.2, 4.4, 0.1),
-			CFrame = CFrame.new(x, 3.8, z + f * 1.52),
-			Color = Color3.fromRGB(200, 225, 235),
-			Material = Enum.Material.Glass,
-			Transparency = 0.2,
-		})
-		CollectionService:AddTag(pane, "NightGlow")
-	end
-end
-
 local function busShelter(parent: Instance, x: number, z: number)
 	local frame = Color3.fromRGB(40, 60, 70)
 	for _, dx in { -4, 4 } do
@@ -619,7 +603,10 @@ local function busShelter(parent: Instance, x: number, z: number)
 	end
 	solid(parent, { Name = "ShelterRoof", Size = Vector3.new(8.8, 0.3, 3.2), CFrame = CFrame.new(x, 7.1, z), Color = frame, Material = Enum.Material.Metal })
 	solid(parent, { Name = "ShelterBack", Size = Vector3.new(8, 5.4, 0.1), CFrame = CFrame.new(x, 3.6, z - 1.2), Color = Color3.fromRGB(210, 230, 240), Material = Enum.Material.Glass, Transparency = 0.5 })
-	solid(parent, { Name = "ShelterSeat", Size = Vector3.new(5, 0.3, 0.9), CFrame = CFrame.new(x, 1.8, z - 0.6), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
+	solid(parent, { Name = "ShelterSeat", Size = Vector3.new(5, 0.3, 0.9), CFrame = CFrame.new(x, 1.8, z - 0.7), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
+	for _, dx in { -2.2, 2.2 } do
+		solid(parent, { Name = "ShelterSeatLeg", Size = Vector3.new(0.2, 1.65, 0.2), CFrame = CFrame.new(x + dx, 0.82, z - 0.45), Color = frame, Material = Enum.Material.Metal })
+	end
 	local pole = solid(parent, { Name = "BusStopPole", Size = Vector3.new(0.25, 8, 0.25), CFrame = CFrame.new(x + 5.4, 4, z + 1.3), Color = Color3.fromRGB(150, 150, 150), Material = Enum.Material.Metal })
 	CollectionService:AddTag(pole, "BusStop") -- the bus pulls up here (client/Traffic)
 	local sign = solid(parent, { Name = "BusStopSign", shape = "Cylinder", Size = Vector3.new(0.15, 1.8, 1.8), CFrame = CFrame.new(x + 5.4, 8.4, z + 1.3) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(240, 240, 240) })
@@ -763,10 +750,33 @@ local function backOf(parent: Instance, x: number, w: number, h: number, index: 
 	end
 	if kind == 1 then
 		-- a garden shed
-		local shed = solid(parent, { Name = "Shed", Size = Vector3.new(6, 6.5, 5), CFrame = CFrame.new(cx, 3.2, g1 + 3.2), Color = Color3.fromRGB(120, 150, 110), Material = Enum.Material.WoodPlanks })
-		Build.texture(shed, "planks", 2, 6.5, nil, Color3.fromRGB(170, 200, 160))
-		solid(parent, { Name = "ShedRoof", shape = "Wedge", Size = Vector3.new(6.6, 1.2, 5.6), CFrame = CFrame.new(cx, 7, g1 + 3.2), Color = Color3.fromRGB(50, 50, 55), Material = Enum.Material.Slate })
-		solid(parent, { Name = "ShedDoor", Size = Vector3.new(2.2, 5, 0.1), CFrame = CFrame.new(cx + 1.2, 2.5, g1 + 5.75), Color = Color3.fromRGB(100, 130, 95) })
+		-- a timber garden shed on a concrete base: board walls, white corner
+		-- boards, a felted roof sloping to the back, a ledged door on black
+		-- strap hinges and a four-pane window
+		local paint = ({ Color3.fromRGB(120, 150, 110), Color3.fromRGB(110, 135, 160), Color3.fromRGB(150, 120, 90) })[index % 3 + 1]
+		local sz = g1 + 3.2
+		solid(parent, { Name = "ShedBase", Size = Vector3.new(6.6, 0.3, 5.6), CFrame = CFrame.new(cx, 0.15, sz), Color = Color3.fromRGB(160, 158, 150), Material = Enum.Material.Concrete })
+		local shed = solid(parent, { Name = "Shed", Size = Vector3.new(6, 6.2, 5), CFrame = CFrame.new(cx, 3.4, sz), Color = paint, Material = Enum.Material.WoodPlanks })
+		Build.texture(shed, "planks", 1.4, 6.2, nil, paint:Lerp(Color3.new(1, 1, 1), 0.3))
+		Build.grime(shed, nil, 0.25)
+		for _, dx in { -3, 3 } do
+			for _, dz in { -2.5, 2.5 } do
+				trimPart(parent, { Name = "ShedCorner", Size = Vector3.new(0.25, 6.2, 0.25), CFrame = CFrame.new(cx + dx, 3.4, sz + dz), Color = Color3.fromRGB(235, 232, 220), Material = Enum.Material.Wood })
+			end
+		end
+		-- pent roof: high at the door, low at the back, overhanging all round
+		local slope = math.rad(9)
+		solid(parent, { Name = "ShedRoof", Size = Vector3.new(6.9, 0.25, 6.2), CFrame = CFrame.new(cx, 6.85, sz) * CFrame.Angles(slope, 0, 0), Color = Color3.fromRGB(50, 52, 56), Material = Enum.Material.Fabric })
+		trimPart(parent, { Name = "ShedFascia", Size = Vector3.new(6.9, 0.4, 0.1), CFrame = CFrame.new(cx, 6.85, sz) * CFrame.Angles(slope, 0, 0) * CFrame.new(0, -0.15, 3.1), Color = Color3.fromRGB(235, 232, 220), Material = Enum.Material.Wood })
+		local door = solid(parent, { Name = "ShedDoor", Size = Vector3.new(2.2, 5, 0.12), CFrame = CFrame.new(cx + 1.2, 2.8, sz + 2.56), Color = paint:Lerp(Color3.new(0, 0, 0), 0.15), Material = Enum.Material.WoodPlanks })
+		for _, dy in { -1.8, 1.8 } do
+			trimPart(parent, { Name = "ShedHinge", Size = Vector3.new(1, 0.12, 0.04), CFrame = door.CFrame * CFrame.new(0.55, dy, 0.08), Color = Color3.fromRGB(30, 30, 32), Material = Enum.Material.Metal })
+		end
+		trimPart(parent, { Name = "ShedLatch", Size = Vector3.new(0.4, 0.12, 0.08), CFrame = door.CFrame * CFrame.new(-0.85, 0, 0.09), Color = Color3.fromRGB(30, 30, 32), Material = Enum.Material.Metal })
+		trimPart(parent, { Name = "ShedWindowFrame", Size = Vector3.new(1.7, 1.4, 0.08), CFrame = CFrame.new(cx - 1.4, 4.2, sz + 2.53), Color = Color3.fromRGB(235, 232, 220), Material = Enum.Material.Wood })
+		trimPart(parent, { Name = "ShedWindow", Size = Vector3.new(1.45, 1.15, 0.05), CFrame = CFrame.new(cx - 1.4, 4.2, sz + 2.58), Color = Color3.fromRGB(80, 100, 115), Material = Enum.Material.Glass, Reflectance = 0.2 })
+		trimPart(parent, { Name = "ShedGlazingBar", Size = Vector3.new(0.06, 1.15, 0.04), CFrame = CFrame.new(cx - 1.4, 4.2, sz + 2.62), Color = Color3.fromRGB(235, 232, 220), Material = Enum.Material.Wood })
+		trimPart(parent, { Name = "ShedGlazingBar", Size = Vector3.new(1.45, 0.06, 0.04), CFrame = CFrame.new(cx - 1.4, 4.2, sz + 2.62), Color = Color3.fromRGB(235, 232, 220), Material = Enum.Material.Wood })
 	elseif kind == 3 then
 		tree(parent, Vector3.new(cx, 0, g1 + 5), r, 0.9, 1.1)
 	end
@@ -778,7 +788,7 @@ local function backOf(parent: Instance, x: number, w: number, h: number, index: 
 	-- flowers along the fence
 	for k = 0, math.floor(w / 3) - 1 do
 		local fx = x - w / 2 + 1.5 + k * 3
-		if math.abs(fx - doorX) > 2 then
+		if math.abs(fx - doorX) > 2 and not (kind == 1 and math.abs(fx - cx) < 4.8) then
 			solid(parent, {
 				Name = "Shrub",
 				shape = "Ball",
@@ -982,7 +992,7 @@ function Town.build(parent: Instance, length: number, crossings: { number })
 		end
 	end
 	postBox(folder, -34, -82)
-	phoneBox(folder, 50, -83)
+	Structures.phoneBox(folder, CFrame.new(50, 0, -83) * CFrame.Angles(0, math.pi, 0)) -- door to the road
 	busShelter(folder, 228, -84)
 	busShelter(folder, -276, -84)
 	-- nobody wanders off into the town

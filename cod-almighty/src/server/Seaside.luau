@@ -14,6 +14,7 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Build = require(script.Parent.Build)
+local Structures = require(script.Parent.Structures)
 
 local Seaside = {}
 
@@ -99,7 +100,7 @@ end
 -- A seated bench (seat 45 cm), facing along `cf`'s look direction.
 local function bench(parent: Instance, cf: CFrame)
 	solid(parent, { Name = "BenchSeat", Size = Vector3.new(5, 0.3, 1.5), CFrame = cf * CFrame.new(0, 1.35, 0), Color = WOOD, Material = Enum.Material.WoodPlanks })
-	trim(parent, { Name = "BenchBack", Size = Vector3.new(5, 1.3, 0.25), CFrame = cf * CFrame.new(0, 2.4, 0.75) * CFrame.Angles(math.rad(-10), 0, 0), Color = WOOD, Material = Enum.Material.WoodPlanks })
+	trim(parent, { Name = "BenchBack", Size = Vector3.new(5, 1.3, 0.25), CFrame = cf * CFrame.new(0, 2.2, 0.72) * CFrame.Angles(math.rad(10), 0, 0), Color = WOOD, Material = Enum.Material.WoodPlanks })
 	for _, dx in { -2.2, 2.2 } do
 		trim(parent, { Name = "BenchLeg", Size = Vector3.new(0.25, 1.35, 1.4), CFrame = cf * CFrame.new(dx, 0.67, 0), Color = Color3.fromRGB(40, 45, 45), Material = Enum.Material.Metal })
 	end
@@ -289,6 +290,9 @@ local function bumperCars(parent: Instance, c: Vector3)
 		trim(car, { Name = "DodgemBumper", Size = Vector3.new(3.8, 0.6, 5.2), CFrame = CFrame.new(start + Vector3.new(0, 0.5, 0)), Color = Color3.fromRGB(30, 30, 30), Material = Enum.Material.Rubber })
 		trim(car, { Name = "DodgemSeat", Size = Vector3.new(2.4, 1.4, 0.5), CFrame = CFrame.new(start + Vector3.new(0, 2, 1.4)), Color = Color3.fromRGB(30, 30, 30) })
 		trim(car, { Name = "DodgemPole", Size = Vector3.new(0.15, h - 2.6, 0.15), CFrame = CFrame.new(start + Vector3.new(0, 2 + (h - 2.6) / 2, 1.9)), Color = Color3.fromRGB(180, 180, 190), Material = Enum.Material.Metal })
+		local wheelAt = start + Vector3.new(0, 2.1, -0.6)
+		local dash = start + Vector3.new(0, 1.55, -1.1)
+		trim(car, { Name = "DodgemColumn", Size = Vector3.new(0.15, 0.15, (wheelAt - dash).Magnitude + 0.1), CFrame = CFrame.lookAt((wheelAt + dash) / 2, wheelAt), Color = Color3.fromRGB(60, 60, 65), Material = Enum.Material.Metal })
 		trim(car, { Name = "DodgemWheel", shape = "Cylinder", Size = Vector3.new(0.2, 1, 1), CFrame = CFrame.new(start + Vector3.new(0, 2.1, -0.6)) * CFrame.Angles(math.rad(60), 0, 0) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(20, 20, 20) })
 		car.PrimaryPart = body
 		car:SetAttribute("ArenaMin", Vector3.new(x0 + 2.8, 0, z0 + 2.8))
@@ -522,7 +526,7 @@ local function lobsterPots(parent: Instance, at: Vector3, n: number)
 		local pot = trim(parent, { Name = "LobsterPot", Size = Vector3.new(2.1, 1.7, 2.8), CFrame = CFrame.new(p), Transparency = 1 })
 		Build.texture(pot, "railing", 1.5, 1.7, Build.ALL_FACES, Color3.fromRGB(40, 60, 50))
 		trim(parent, { Name = "PotBase", Size = Vector3.new(2.1, 0.2, 2.8), CFrame = CFrame.new(p - Vector3.new(0, 0.75, 0)), Color = DARKWOOD })
-		trim(parent, { Name = "PotFloat", shape = "Ball", Size = Vector3.new(0.6, 0.6, 0.6), CFrame = CFrame.new(p + Vector3.new(0.7, 0.9, 1)), Color = Color3.fromRGB(255, 120, 30) })
+		trim(parent, { Name = "PotFloat", shape = "Ball", Size = Vector3.new(0.6, 0.6, 0.6), CFrame = CFrame.new(p + Vector3.new(0.7, 1.1, 1)), Color = Color3.fromRGB(255, 120, 30) })
 	end
 end
 
@@ -543,6 +547,9 @@ local function fishStall(parent: Instance, c: Vector3)
 	end
 	awning(model, CFrame.new(c + Vector3.new(0, 8.2, 0)), 11, 5, BLUE, WHITE)
 	local sign = solid(model, { Name = "FishSign", Size = Vector3.new(9, 1.6, 0.3), CFrame = CFrame.new(c + Vector3.new(0, 9.6, -2.2)), Color = NAVY })
+	for _, dx in { -4, 4 } do
+		trim(model, { Name = "FishSignPost", Size = Vector3.new(0.25, 9.2, 0.25), CFrame = CFrame.new(c + Vector3.new(dx, 4.6, -2.45)), Color = WHITE })
+	end
 	Build.label(sign, Enum.NormalId.Front, "FRESH FISH", WHITE)
 	for k = 0, 3 do
 		trim(model, { Name = "FishCrate", Size = Vector3.new(2.4, 1, 1.6), CFrame = CFrame.new(c + Vector3.new(-6.5 - (k % 2) * 0.2, 0.5 + (k // 2) * 1, -1 + (k % 2) * 2)), Color = Color3.fromRGB(80, 140, 200) })
@@ -613,37 +620,125 @@ local function lifeboatStation(parent: Instance)
 end
 
 local function rockShop(parent: Instance, c: Vector3)
-	-- a little sweet shop selling sticks of seaside rock (faces +X)
+	-- A two-storey seaside sweet shop selling sticks of rock (faces +X):
+	-- painted render over a stone plinth, a proper timber shopfront with
+	-- two display windows either side of a recessed open door, a lit fascia
+	-- under a cornice, sash windows above, a parapet and a chimney. Inside:
+	-- a counter with a till and scales, and shelves of sweet jars.
 	local model = Instance.new("Model")
 	model.Name = "RockShop"
 	model.Parent = parent
-	local w, d, h = 12, 16, 12
-	local pink = Color3.fromRGB(245, 150, 190)
-	solid(model, { Name = "ShopBack", Size = Vector3.new(0.6, h, d), CFrame = CFrame.new(c + Vector3.new(-w / 2, h / 2, 0)), Color = pink })
-	for _, dz in { -d / 2, d / 2 } do
-		solid(model, { Name = "ShopSide", Size = Vector3.new(w, h, 0.6), CFrame = CFrame.new(c + Vector3.new(0, h / 2, dz)), Color = pink })
+	local w, d, h = 12, 16, 15
+	local pink = Color3.fromRGB(240, 165, 195)
+	local cream = Color3.fromRGB(245, 238, 220)
+	local plum = Color3.fromRGB(150, 40, 90)
+	local fx = w / 2 -- the front face
+	local function at(dx: number, y: number, dz: number): CFrame
+		return CFrame.new(c + Vector3.new(dx, y, dz))
 	end
-	-- the shop front: a big window either side of the door
-	solid(model, { Name = "ShopFront", Size = Vector3.new(0.6, h - 8, d), CFrame = CFrame.new(c + Vector3.new(w / 2, 8 + (h - 8) / 2, 0)), Color = WHITE })
-	for _, dz in { -5, 5 } do
-		solid(model, { Name = "ShopStall", Size = Vector3.new(0.6, 2, 6), CFrame = CFrame.new(c + Vector3.new(w / 2, 1, dz)), Color = WHITE })
-		glow(trim(model, { Name = "ShopGlass", Size = Vector3.new(0.2, 6, 6), CFrame = CFrame.new(c + Vector3.new(w / 2, 5, dz)), Color = Color3.fromRGB(190, 220, 240), Material = Enum.Material.Glass, Transparency = 0.5 }))
-		-- sticks of rock in the window, in jars
+	local function rendered(name: string, size: Vector3, cf: CFrame)
+		local p = solid(model, { Name = name, Size = size, CFrame = cf, Color = pink, Material = Enum.Material.Plaster })
+		Build.texture(p, "render", 8, 8, nil, pink)
+		Build.grime(p, nil, 0.22)
+		return p
+	end
+	-- back and side walls, on a stone plinth
+	rendered("ShopBack", Vector3.new(0.6, h, d), at(-w / 2 + 0.3, h / 2, 0))
+	for _, s in { -1, 1 } do
+		rendered("ShopSide", Vector3.new(w - 0.6, h, 0.6), at(0.3, h / 2, s * (d / 2 - 0.3)))
+	end
+	for _, s in { -1, 1 } do
+		trim(model, { Name = "ShopPlinth", Size = Vector3.new(w + 0.1, 0.9, 0.1), CFrame = at(0, 0.45, s * (d / 2 + 0.02)), Color = STONE, Material = Enum.Material.Limestone })
+	end
+	-- the upper front wall (above the fascia) with two sash windows
+	local fasciaY0, fasciaY1 = 8, 9.8
+	rendered("ShopFront", Vector3.new(0.6, h - fasciaY1, d - 1.2), at(fx - 0.3, (h + fasciaY1) / 2, 0))
+	for _, dz in { -3.8, 3.8 } do
+		local wy = 12.2
+		trim(model, { Name = "ShopUpperWindow", Size = Vector3.new(0.1, 2.8, 2.2), CFrame = at(fx + 0.02, wy, dz), Color = Color3.fromRGB(70, 90, 110), Material = Enum.Material.Glass, Reflectance = 0.2 })
+		trim(model, { Name = "ShopSash", Size = Vector3.new(0.14, 0.14, 2.2), CFrame = at(fx + 0.06, wy, dz), Color = cream, Material = Enum.Material.Wood })
+		trim(model, { Name = "ShopSash", Size = Vector3.new(0.14, 2.8, 0.1), CFrame = at(fx + 0.06, wy, dz), Color = cream, Material = Enum.Material.Wood })
+		trim(model, { Name = "ShopWindowSurround", Size = Vector3.new(0.12, 3.2, 2.6), CFrame = at(fx + 0.01, wy, dz), Color = cream, Material = Enum.Material.Wood })
+		trim(model, { Name = "ShopSill", Size = Vector3.new(0.4, 0.2, 2.8), CFrame = at(fx + 0.15, wy - 1.7, dz), Color = cream, Material = Enum.Material.Limestone })
+	end
+	-- parapet, coping and a chimney stack
+	solid(model, { Name = "ShopRoof", Size = Vector3.new(w, 0.4, d), CFrame = at(0, h - 0.6, 0), Color = Color3.fromRGB(80, 80, 85), Material = Enum.Material.Slate })
+	trim(model, { Name = "ShopCoping", Size = Vector3.new(0.9, 0.3, d + 0.3), CFrame = at(fx - 0.2, h + 0.15, 0), Color = cream, Material = Enum.Material.Limestone })
+	trim(model, { Name = "ShopCornice", Size = Vector3.new(0.5, 0.35, d + 0.2), CFrame = at(fx + 0.1, h - 0.9, 0), Color = cream, Material = Enum.Material.Limestone })
+	local chimney = solid(model, { Name = "Chimney", Size = Vector3.new(1.6, 3, 2.2), CFrame = at(-w / 2 + 1.2, h + 1.1, d / 2 - 2), Color = Color3.fromRGB(165, 90, 70), Material = Enum.Material.Brick })
+	Build.texture(chimney, "brick", 4, 4, nil, Color3.fromRGB(200, 120, 95))
+	for _, dz in { -0.45, 0.45 } do
+		trim(model, { Name = "ChimneyPot", shape = "Cylinder", Size = Vector3.new(0.9, 0.5, 0.5), CFrame = at(-w / 2 + 1.2, h + 3, d / 2 - 2 + dz) * UPRIGHT, Color = Color3.fromRGB(180, 100, 70) })
+	end
+	-- the shopfront: pilasters, stallrisers, display windows, the doorway
+	local door0, door1 = -1.7, 1.7
+	local frontWood = plum
+	for _, dz in { -d / 2 + 0.4, door0 - 0.3, door1 + 0.3, d / 2 - 0.4 } do
+		solid(model, { Name = "ShopPilaster", Size = Vector3.new(0.7, fasciaY0, 0.6), CFrame = at(fx - 0.1, fasciaY0 / 2, dz), Color = cream, Material = Enum.Material.Wood })
+		trim(model, { Name = "ShopConsole", Size = Vector3.new(0.9, 1.9, 0.7), CFrame = at(fx + 0.05, fasciaY0 + 0.9, dz), Color = cream, Material = Enum.Material.Wood })
+	end
+	local fascia = solid(model, { Name = "ShopSign", Size = Vector3.new(0.4, fasciaY1 - fasciaY0, d - 1.4), CFrame = at(fx + 0.1, (fasciaY0 + fasciaY1) / 2, 0), Color = plum, Material = Enum.Material.Wood })
+	Build.label(fascia, Enum.NormalId.Right, "SEASIDE ROCK", Color3.fromRGB(255, 230, 150))
+	trim(model, { Name = "ShopFasciaCap", Size = Vector3.new(0.7, 0.25, d - 0.6), CFrame = at(fx + 0.2, fasciaY1 + 0.12, 0), Color = cream, Material = Enum.Material.Wood })
+	for _, span in { { -d / 2 + 0.7, door0 - 0.6 }, { door1 + 0.6, d / 2 - 0.7 } } do
+		local z0, z1 = span[1], span[2]
+		local mz, wz = (z0 + z1) / 2, z1 - z0
+		local riser = solid(model, { Name = "ShopStallriser", Size = Vector3.new(0.6, 2, wz), CFrame = at(fx - 0.2, 1, mz), Color = frontWood, Material = Enum.Material.Wood })
+		Build.texture(riser, "planks", 1.2, 2, { Enum.NormalId.Right }, frontWood)
+		trim(model, { Name = "ShopCill", Size = Vector3.new(0.9, 0.2, wz), CFrame = at(fx, 2.1, mz), Color = cream, Material = Enum.Material.Wood })
+		glow(solid(model, { Name = "ShopGlass", Size = Vector3.new(0.12, 5.4, wz), CFrame = at(fx - 0.2, 2.2 + 2.7, mz), Color = Color3.fromRGB(200, 225, 240), Material = Enum.Material.Glass, Transparency = 0.6, Reflectance = 0.1 }))
+		-- transom bar and lights over it, and slim glazing bars
+		trim(model, { Name = "ShopTransom", Size = Vector3.new(0.25, 0.2, wz), CFrame = at(fx - 0.1, 6.5, mz), Color = frontWood, Material = Enum.Material.Wood })
+		trim(model, { Name = "ShopGlazingBar", Size = Vector3.new(0.2, 5.4, 0.12), CFrame = at(fx - 0.1, 4.9, mz), Color = frontWood, Material = Enum.Material.Wood })
+		trim(model, { Name = "ShopHead", Size = Vector3.new(0.3, 0.4, wz), CFrame = at(fx - 0.15, 7.8, mz), Color = frontWood, Material = Enum.Material.Wood })
+		-- the display: sticks of rock in jars on a stepped shelf
+		trim(model, { Name = "WindowShelf", Size = Vector3.new(1.6, 0.2, wz - 0.2), CFrame = at(fx - 1.1, 2.1, mz), Color = WOOD, Material = Enum.Material.Wood })
+		trim(model, { Name = "WindowShelf", Size = Vector3.new(0.9, 0.2, wz - 0.2), CFrame = at(fx - 1.7, 3.6, mz), Color = WOOD, Material = Enum.Material.Wood })
 		for k = 0, 5 do
 			local colour = if k % 2 == 0 then pink else WHITE
-			trim(model, { Name = "Rock", shape = "Cylinder", Size = Vector3.new(2.4, 0.35, 0.35), CFrame = CFrame.new(c + Vector3.new(w / 2 - 1, 3.4, dz - 2.2 + k * 0.9)) * UPRIGHT, Color = colour })
+			trim(model, { Name = "Rock", shape = "Cylinder", Size = Vector3.new(2.4, 0.35, 0.35), CFrame = at(fx - 1, 3.4, z0 + 0.6 + k * (wz - 1.2) / 5) * UPRIGHT, Color = colour })
+			trim(model, { Name = "SweetJar", shape = "Cylinder", Size = Vector3.new(1, 0.7, 0.7), CFrame = at(fx - 1.7, 4.2, z0 + 0.6 + k * (wz - 1.2) / 5) * UPRIGHT, Color = Color3.fromRGB(220, 235, 240), Material = Enum.Material.Glass, Transparency = 0.3 })
 		end
-		trim(model, { Name = "WindowShelf", Size = Vector3.new(1.6, 0.2, 6), CFrame = CFrame.new(c + Vector3.new(w / 2 - 1, 2.1, dz)), Color = WOOD })
 	end
-	trim(model, { Name = "ShopDoor", Size = Vector3.new(0.3, 6.2, 3.4), CFrame = CFrame.new(c + Vector3.new(w / 2, 3.1, 0)), Color = Color3.fromRGB(200, 60, 110) })
-	solid(model, { Name = "ShopRoof", Size = Vector3.new(w + 1.4, 0.6, d + 1.4), CFrame = CFrame.new(c + Vector3.new(0, h + 0.3, 0)), Color = WHITE })
-	awning(model, CFrame.new(c + Vector3.new(w / 2 + 1.6, 8.6, 0)) * CFrame.Angles(0, -math.pi / 2, 0), d, 3.2, pink, WHITE)
-	local sign = solid(model, { Name = "ShopSign", Size = Vector3.new(0.3, 2, d - 1), CFrame = CFrame.new(c + Vector3.new(w / 2 + 0.4, 10.6, 0)), Color = Color3.fromRGB(200, 60, 110) })
-	Build.label(sign, Enum.NormalId.Right, "SEASIDE ROCK", WHITE)
+	-- the doorway: a recessed lobby, the door folded back inside it, and a
+	-- step; the fanlight over it
+	trim(model, { Name = "ShopDoorHead", Size = Vector3.new(0.3, 1.6, door1 - door0), CFrame = at(fx - 0.15, 7.2, 0), Color = frontWood, Material = Enum.Material.Wood })
+	trim(model, { Name = "ShopFanlight", Size = Vector3.new(0.1, 1.1, door1 - door0 - 0.3), CFrame = at(fx - 0.1, 7.2, 0), Color = Color3.fromRGB(200, 225, 240), Material = Enum.Material.Glass, Transparency = 0.4 })
+	local door = solid(model, { Name = "ShopDoor", Size = Vector3.new(door1 - door0 - 0.2, 6.2, 0.2), CFrame = at(fx - 1.6 - (door1 - door0) / 2, 3.1, door1 - 0.15), Color = plum, Material = Enum.Material.Wood })
+	trim(model, { Name = "ShopDoorGlass", Size = Vector3.new(door1 - door0 - 0.8, 3, 0.22), CFrame = door.CFrame * CFrame.new(0, 1.2, 0), Color = Color3.fromRGB(200, 225, 240), Material = Enum.Material.Glass, Transparency = 0.4 })
+	trim(model, { Name = "ShopDoorKnob", shape = "Ball", Size = Vector3.new(0.22, 0.22, 0.22), CFrame = door.CFrame * CFrame.new(-1.1, -0.2, -0.18), Color = GOLD, Material = Enum.Material.Metal })
+	local step = solid(model, { Name = "ShopStep", Size = Vector3.new(1, 0.3, door1 - door0 + 0.6), CFrame = at(fx + 0.5, 0.15, 0), Color = Color3.fromRGB(110, 110, 115), Material = Enum.Material.Slate })
+	local _ = step
+	-- inside: floor, ceiling, light, counter, shelves of jars
+	local floor = solid(model, { Name = "ShopFloor", Size = Vector3.new(w - 1, 0.1, d - 1.2), CFrame = at(0, 0.05, 0), Color = Color3.fromRGB(150, 110, 80), Material = Enum.Material.WoodPlanks })
+	Build.texture(floor, "planks", 3, 3, { Enum.NormalId.Top }, Color3.fromRGB(170, 125, 90))
+	trim(model, { Name = "ShopCeiling", Size = Vector3.new(w - 1, 0.2, d - 1.2), CFrame = at(0, fasciaY1, 0), Color = cream })
+	local lamp = trim(model, { Name = "ShopLamp", shape = "Ball", Size = Vector3.new(1, 1, 1), CFrame = at(0, fasciaY1 - 1, 0), Color = Color3.fromRGB(255, 240, 200), Material = Enum.Material.Neon })
+	trim(model, { Name = "ShopLampFlex", Size = Vector3.new(0.06, 0.6, 0.06), CFrame = at(0, fasciaY1 - 0.3, 0), Color = Color3.fromRGB(40, 40, 40) })
+	local light = Instance.new("PointLight")
+	light.Range = 14
+	light.Brightness = 0.8
+	light.Color = Color3.fromRGB(255, 225, 180)
+	light.Parent = lamp
+	solid(model, { Name = "ShopCounter", Size = Vector3.new(1.6, 3.2, 9), CFrame = at(-w / 2 + 3, 1.6, 0), Color = plum, Material = Enum.Material.Wood })
+	trim(model, { Name = "ShopCounterTop", Size = Vector3.new(1.9, 0.2, 9.3), CFrame = at(-w / 2 + 3, 3.3, 0), Color = cream, Material = Enum.Material.Marble })
+	trim(model, { Name = "ShopTill", Size = Vector3.new(1, 0.8, 1.2), CFrame = at(-w / 2 + 3, 3.8, -2.6), Color = Color3.fromRGB(190, 160, 90), Material = Enum.Material.Metal })
+	trim(model, { Name = "ShopScales", shape = "Cylinder", Size = Vector3.new(0.2, 1.1, 1.1), CFrame = at(-w / 2 + 3, 3.5, 2.4) * UPRIGHT, Color = Color3.fromRGB(200, 200, 205), Material = Enum.Material.Metal })
+	local jarColours = { pink, Color3.fromRGB(255, 210, 90), Color3.fromRGB(140, 210, 140), Color3.fromRGB(150, 190, 250), Color3.fromRGB(250, 140, 100), WHITE }
+	for row = 0, 2 do
+		local y = 3.4 + row * 1.6
+		trim(model, { Name = "JarShelf", Size = Vector3.new(0.9, 0.15, d - 2), CFrame = at(-w / 2 + 1.05, y, 0), Color = WOOD, Material = Enum.Material.Wood })
+		for k = 0, 10 do
+			trim(model, { Name = "SweetJar", shape = "Cylinder", Size = Vector3.new(1, 0.6, 0.6), CFrame = at(-w / 2 + 1.05, y + 0.58, -d / 2 + 1.7 + k * 1.26) * UPRIGHT, Color = jarColours[(k + row) % #jarColours + 1], Material = Enum.Material.Glass, Transparency = 0.15 })
+		end
+	end
+	-- a striped awning over the windows, and a downpipe down the side
+	awning(model, CFrame.new(c + Vector3.new(fx + 1.5, 7.6, 0)) * CFrame.Angles(0, -math.pi / 2, 0), d - 1.4, 3, pink, WHITE)
+	trim(model, { Name = "ShopDownpipe", Size = Vector3.new(0.25, h - 0.5, 0.25), CFrame = at(fx - 0.8, (h - 0.5) / 2, d / 2 + 0.15), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
 	-- a giant stick of rock by the door
-	trim(model, { Name = "GiantRock", shape = "Cylinder", Size = Vector3.new(7, 1.2, 1.2), CFrame = CFrame.new(c + Vector3.new(w / 2 + 1.4, 3.5, -d / 2 + 1.2)) * UPRIGHT, Color = pink })
+	trim(model, { Name = "GiantRock", shape = "Cylinder", Size = Vector3.new(7, 1.2, 1.2), CFrame = CFrame.new(c + Vector3.new(fx + 1.4, 3.5, -d / 2 + 1.2)) * UPRIGHT, Color = pink })
 	for k = 0, 5 do
-		trim(model, { Name = "GiantRockStripe", shape = "Cylinder", Size = Vector3.new(0.3, 1.25, 1.25), CFrame = CFrame.new(c + Vector3.new(w / 2 + 1.4, 0.7 + k * 1.1, -d / 2 + 1.2)) * UPRIGHT, Color = WHITE })
+		trim(model, { Name = "GiantRockStripe", shape = "Cylinder", Size = Vector3.new(0.3, 1.25, 1.25), CFrame = CFrame.new(c + Vector3.new(fx + 1.4, 0.7 + k * 1.1, -d / 2 + 1.2)) * UPRIGHT, Color = WHITE })
 	end
 end
 
@@ -682,6 +777,9 @@ local function souvenirStall(parent: Instance, c: Vector3)
 	-- rubber rings hanging on the posts
 	for k = 0, 2 do
 		trim(model, { Name = "RubberRing", shape = "Cylinder", Size = Vector3.new(0.6, 2.2, 2.2), CFrame = CFrame.new(c + Vector3.new(-1.2, 6.4 - k * 0.2, -4.4 + k * 4.4)) * CFrame.Angles(0, math.pi / 2, 0), Color = colours[(k % #colours) + 1] })
+		-- hung by a cord from the awning frame
+		local top = 6.4 - k * 0.2 + 1.05
+		trim(model, { Name = "RingCord", Size = Vector3.new(0.05, 8.1 - top, 0.05), CFrame = CFrame.new(c + Vector3.new(-1.2, (top + 8.1) / 2, -4.4 + k * 4.4)), Color = Color3.fromRGB(240, 240, 240) })
 	end
 	local rack = trim(model, { Name = "PostcardRack", Size = Vector3.new(1.4, 4.4, 1.4), CFrame = CFrame.new(c + Vector3.new(2.6, 2.2, 5.6)), Color = Color3.fromRGB(240, 240, 240) })
 	Build.texture(rack, "railing", 1.4, 1.4, Build.SIDE_FACES, Color3.fromRGB(120, 170, 220))
@@ -793,40 +891,8 @@ local function puttingGreen(parent: Instance, x0: number, x1: number, z0: number
 	end
 end
 
--- The beach: a lifeguard hut on stilts and the red and yellow flags -----
-
-local function lifeguardHut(parent: Instance, x: number, z: number)
-	local folder = Instance.new("Folder")
-	folder.Name = "Lifeguard"
-	folder.Parent = parent
-	local ground = -2
-	local floorY = ground + 5
-	for _, dx in { -2.4, 2.4 } do
-		for _, dz in { -2.4, 2.4 } do
-			solid(folder, { Name = "HutStilt", Size = Vector3.new(0.5, 5, 0.5), CFrame = CFrame.new(x + dx, ground + 2.5, z + dz), Color = WHITE })
-		end
-	end
-	solid(folder, { Name = "HutFloor", Size = Vector3.new(6, 0.4, 6), CFrame = CFrame.new(x, floorY, z), Color = WOOD, Material = Enum.Material.WoodPlanks })
-	local hut = solid(folder, { Name = "Hut", Size = Vector3.new(5, 6.4, 3.6), CFrame = CFrame.new(x, floorY + 3.4, z - 1), Color = RED })
-	Build.texture(hut, "planks", 3, 2, nil, Color3.fromRGB(240, 110, 100))
-	trim(folder, { Name = "HutBand", Size = Vector3.new(5.05, 1.2, 3.65), CFrame = CFrame.new(x, floorY + 5.4, z - 1), Color = YELLOW })
-	trim(folder, { Name = "HutWindow", Size = Vector3.new(3.6, 1.6, 0.1), CFrame = CFrame.new(x, floorY + 4, z + 0.85), Color = Color3.fromRGB(70, 110, 150), Material = Enum.Material.Glass })
-	solid(folder, { Name = "HutRoof", Size = Vector3.new(6.4, 0.4, 6.4), CFrame = CFrame.new(x, floorY + 6.8, z), Color = WHITE })
-	railing(folder, Vector3.new(x - 2.9, floorY, z + 2.9), Vector3.new(x + 2.9, floorY, z + 2.9))
-	-- a ladder up the side
-	local a, b = Vector3.new(x + 3.8, ground, z + 1), Vector3.new(x + 3, floorY, z + 1)
-	trim(folder, { Name = "Ladder", Size = Vector3.new(0.2, (b - a).Magnitude, 1.6), CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(-math.pi / 2, 0, 0), Color = WOOD })
-	local sign = trim(folder, { Name = "HutSign", Size = Vector3.new(4.4, 1, 0.1), CFrame = CFrame.new(x, floorY + 6.1, z + 0.85), Color = YELLOW })
-	Build.label(sign, Enum.NormalId.Back, "LIFEGUARD", RED)
-	trim(folder, { Name = "RescueBoard", Size = Vector3.new(0.4, 9, 2), CFrame = CFrame.new(x - 3.2, ground + 3.5, z + 2) * CFrame.Angles(0, 0, math.rad(12)), Color = Color3.fromRGB(255, 220, 60) })
-	-- swim between the flags
-	for _, fx in { x - 14, x + 14 } do
-		solid(folder, { Name = "FlagPole", Size = Vector3.new(0.25, 9, 0.25), CFrame = CFrame.new(fx, ground + 4.5, 60), Color = WHITE })
-		local flag = trim(folder, { Name = "BeachFlag", Size = Vector3.new(0.08, 2, 3), CFrame = CFrame.new(fx, ground + 8, 61.5), Color = RED })
-		trim(folder, { Name = "BeachFlag", Size = Vector3.new(0.09, 1, 3), CFrame = CFrame.new(fx, ground + 7.5, 61.5), Color = YELLOW })
-		CollectionService:AddTag(flag, "Flutter")
-	end
-end
+-- where the lifeguard lookout stands on the beach (World keeps huts clear)
+Seaside.LifeguardX = 100
 
 function Seaside.build(parent: Instance)
 	local folder = Instance.new("Folder")
@@ -915,7 +981,7 @@ function Seaside.build(parent: Instance)
 	puttingGreen(east, 404, 440, -18, 12)
 
 	-- The main beach
-	lifeguardHut(folder, 100, 50)
+	Structures.lifeguardHut(folder, Seaside.LifeguardX, 50)
 
 	return folder
 end
