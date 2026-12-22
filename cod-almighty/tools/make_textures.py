@@ -659,4 +659,73 @@ def railing():
 
 for fn in [roof_tiles, slate, render, asphalt, grass, stone, sash_window, front_door, hedge, wet_sand, railing]:
     fn()
+
+# 4. Weathering and fields --------------------------------------------------------
+
+def grime():
+    """See-through dirt for walls: rain streaks running down from the top,
+    darker splashback along the bottom, and faint blotches. Laid over a
+    wall as a second texture, one tile tall, so walls don't look brand new."""
+    W, H = 256, 512
+    alpha = np.zeros((H, W))
+    n = noise(W, H, 6, seed=60)
+    alpha += np.clip(n - 0.55, 0, 1) * 0.5  # blotches
+    ys = np.linspace(0, 1, H)[:, None]
+    alpha += np.exp(-ys / 0.05) * 0.55  # under the eaves
+    alpha += np.exp(-(1 - ys) / 0.06) * 0.6  # splashback
+    for _ in range(26):  # streaks
+        x = int(RNG.uniform(0, W))
+        w = int(RNG.uniform(2, 7))
+        length = RNG.uniform(0.15, 0.7)
+        strength = RNG.uniform(0.15, 0.4)
+        fade = np.clip(1 - ys / length, 0, 1) ** 1.5 * strength
+        for xx in range(x - w, x + w + 1):
+            alpha[:, xx % W] += fade[:, 0] * (1 - abs(xx - x) / (w + 1))
+    alpha = np.clip(alpha, 0, 0.85)
+    img = np.zeros((H, W, 4), dtype=np.uint8)
+    img[..., 0:3] = 255
+    img[..., 3] = (alpha * 255).astype(np.uint8)
+    save(Image.fromarray(img, "RGBA"), "grime")
+
+
+def furrows():
+    """A ploughed field: rows of earth ridges (tint it brown)."""
+    W = H = 256
+    n = noise(W, H, 8, seed=61)
+    rows = 0.5 + 0.5 * np.sin(np.linspace(0, 16 * math.pi, H))[:, None]
+    img = np.ones((H, W, 3)) * 255 * (0.55 + 0.3 * rows + 0.15 * n)[..., None]
+    save(rgb_img(img), "furrows")
+
+
+def wheat():
+    """A field of ripe wheat seen from above: a pale ground with dense short
+    strokes of stalks and ears (tint it gold)."""
+    W = H = 256
+    n = noise(W, H, 6, seed=62)
+    img = np.ones((H, W, 3)) * 255 * (0.7 + 0.15 * n)[..., None]
+    pil = rgb_img(img)
+    d = ImageDraw.Draw(pil)
+    for _ in range(3500):
+        x, y = RNG.uniform(0, W), RNG.uniform(0, H)
+        v = int(RNG.uniform(190, 255))
+        d.line([(x, y), (x + RNG.uniform(-1.5, 1.5), y - RNG.uniform(3, 6))], fill=(v, v, v), width=1)
+    save(pil, "wheat")
+
+
+def gravel():
+    """Small stones (tint it): for path edges and back yards."""
+    W = H = 256
+    img = np.ones((H, W, 3)) * 150
+    pil = rgb_img(img)
+    d = ImageDraw.Draw(pil)
+    for _ in range(1800):
+        x, y = RNG.uniform(0, W), RNG.uniform(0, H)
+        r = RNG.uniform(1.5, 4)
+        v = int(RNG.uniform(160, 255))
+        d.ellipse([x - r, y - r * 0.8, x + r, y + r * 0.8], fill=(v, v, v))
+    save(pil, "gravel")
+
+
+for fn in [grime, furrows, wheat, gravel]:
+    fn()
 print("textures written to", OUT)

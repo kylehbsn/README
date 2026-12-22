@@ -34,6 +34,10 @@ end
 
 function Scenery.lighting()
 	Lighting.ExposureCompensation = 0.1
+	-- slightly cooler, darker shade so shadows give buildings some depth
+	-- (the sunny side stays bright)
+	Lighting.Ambient = Color3.fromRGB(110, 115, 130)
+	Lighting.OutdoorAmbient = Color3.fromRGB(128, 133, 150)
 	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 0.7
 	effect("Atmosphere", {
@@ -52,7 +56,7 @@ function Scenery.lighting()
 	effect("SunRaysEffect", { Intensity = 0.04, Spread = 0.6 })
 	effect("ColorCorrectionEffect", {
 		Saturation = 0.15,
-		Contrast = 0.06,
+		Contrast = 0.1,
 		Brightness = 0.02,
 		TintColor = Color3.fromRGB(255, 250, 240),
 	})

@@ -42,6 +42,10 @@ Images.textures = {
 	tiles = 73947232192107,
 	van_side = 140594238197571,
 	wet_sand = 83633862253001,
+	grime = 129631640912359, -- see-through dirt streaks laid over walls
+	furrows = 93121655452485,
+	wheat = 81747000498296,
+	gravel = 105574225476006,
 } :: { [string]: number }
 
 Images.ui = {

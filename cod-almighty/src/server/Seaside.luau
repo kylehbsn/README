@@ -7,7 +7,6 @@
 --    pots, a lifeboat station with a slipway), a rock shop and a souvenir
 --    stall, and crazy golf and a putting green in the park.
 --  * On the main beach: a lifeguard hut with red and yellow flags.
---  * Behind the houses: back gardens with washing lines.
 -- Moving bits (carousel, bumper cars, windmill, lifeboat, washing) are
 -- animated on each device by client/Life, from tags set here.
 -- Sizes are life size: 1 stud is about 0.34 m.
@@ -122,6 +121,7 @@ local function plaza(parent: Instance, side: number, material: Enum.Material, te
 	-- sea wall face, down into the water
 	local face = solid(parent, { Name = "SeaWallFace", Size = Vector3.new(x1 - x0, 16, 1.2), CFrame = CFrame.new((x0 + x1) / 2, -8, 66.6), Color = STONE, Material = Enum.Material.Limestone })
 	Build.texture(face, "stone", 6, 6, nil, Color3.fromRGB(230, 225, 210))
+	Build.grime(face, nil, 0.5)
 	trim(parent, { Name = "Coping", Size = Vector3.new(x1 - x0, 0.3, 1.6), CFrame = CFrame.new((x0 + x1) / 2, 0.1, 66.4), Color = Color3.fromRGB(180, 175, 165), Material = Enum.Material.Granite })
 	-- the end wall of the plaza, down to the water too
 	solid(parent, { Name = "SeaWallFace", Size = Vector3.new(1.2, 16, 49), CFrame = CFrame.new(outer + side * 0.6, -8, 42.4), Color = STONE, Material = Enum.Material.Limestone })
@@ -559,6 +559,7 @@ local function lifeboatStation(parent: Instance)
 	for _, x in { x0, x1 } do
 		local w = solid(folder, { Name = "StationWall", Size = Vector3.new(0.8, h, z1 - z0), CFrame = CFrame.new(x, h / 2, (z0 + z1) / 2), Color = wallColour })
 		Build.texture(w, "stone", 6, 6, nil, Color3.fromRGB(245, 240, 230))
+		Build.grime(w, nil, 0.35)
 	end
 	solid(folder, { Name = "StationWall", Size = Vector3.new(x1 - x0, h, 0.8), CFrame = CFrame.new(cx, h / 2, z0), Color = wallColour })
 	-- the big doors on the sea side, open
@@ -827,38 +828,6 @@ local function lifeguardHut(parent: Instance, x: number, z: number)
 	end
 end
 
--- Behind the houses: gardens with washing on the line ---------------------
-
-local function washingLines(parent: Instance)
-	local folder = Instance.new("Folder")
-	folder.Name = "Gardens"
-	folder.Parent = parent
-	local r = Random.new(5)
-	local clothes = { WHITE, BLUE, RED, YELLOW, Color3.fromRGB(240, 150, 190), Color3.fromRGB(120, 200, 140), Color3.fromRGB(60, 60, 70) }
-	for x = -400, 400, 34 do
-		local z0 = -111.2 -- the backs of the houses
-		-- a little fence round the garden
-		trim(folder, { Name = "GardenFence", Size = Vector3.new(16, 3, 0.3), CFrame = CFrame.new(x, 1.4, z0 - 14), Color = Color3.fromRGB(140, 110, 80), Material = Enum.Material.WoodPlanks })
-		for _, dx in { -8, 8 } do
-			trim(folder, { Name = "GardenFence", Size = Vector3.new(0.3, 3, 14), CFrame = CFrame.new(x + dx, 1.4, z0 - 7), Color = Color3.fromRGB(140, 110, 80), Material = Enum.Material.WoodPlanks })
-		end
-		local a = Vector3.new(x - 6, 6.2, z0 - 8)
-		local b = Vector3.new(x + 6, 6.2, z0 - 8)
-		for _, p in { a, b } do
-			trim(folder, { Name = "LinePole", Size = Vector3.new(0.25, 6.4, 0.25), CFrame = CFrame.new(p.X, 3.1, p.Z), Color = Color3.fromRGB(180, 180, 185), Material = Enum.Material.Metal })
-		end
-		Build.rope(folder, { a, Vector3.new(x, 5.8, z0 - 8), b }, Color3.fromRGB(230, 230, 230))
-		for k = 0, 4 do
-			local t = (k + 0.7) / 5.4
-			local p = a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * 0.4, 0)
-			local tall = r:NextNumber(1.2, 2.4)
-			local item = trim(folder, { Name = "Washing", Size = Vector3.new(r:NextNumber(1, 1.8), tall, 0.08), CFrame = CFrame.new(p - Vector3.new(0, tall / 2, 0)), Color = clothes[r:NextInteger(1, #clothes)], Material = Enum.Material.Fabric })
-			item:SetAttribute("Hang", p)
-			CollectionService:AddTag(item, "Washing")
-		end
-	end
-end
-
 function Seaside.build(parent: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "Seaside"
@@ -956,8 +925,6 @@ function Seaside.build(parent: Instance)
 	-- The main beach
 	lifeguardHut(folder, 100, 50)
 
-	-- Behind the houses
-	washingLines(folder)
 	return folder
 end
 

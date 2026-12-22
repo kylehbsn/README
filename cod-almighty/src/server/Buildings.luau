@@ -246,6 +246,15 @@ local function room(folder: Instance, at: At, r: RoomSpec)
 	for _, w in walls do
 		if r.outside then
 			skin(w.parts, w.outer, r.outside, r.outsideStuds or 8)
+			-- weathering: streaks run down from the eaves, lined up across
+			-- the pieces of wall between windows
+			local top = at(0, r.y1, 0).Y
+			for _, p in w.parts do
+				for _, tex in Build.texture(p, "grime", 14, r.y1 - r.y0, { w.outer }, Color3.fromRGB(45, 40, 35)) do
+					tex.Transparency = 0.7
+					tex.OffsetStudsV = top - (p.Position.Y + p.Size.Y / 2)
+				end
+			end
 		end
 		if r.tiled then
 			skin(w.parts, w.inner, "tiles", 2, Color3.fromRGB(245, 248, 250), "InnerTiles") -- recoloured by Plot.applyLook

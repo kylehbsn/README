@@ -89,13 +89,29 @@ function Plot.new(index: number): Plot
 		bodyguard = false,
 	}, Plot) :: any
 
-	Build.part(model, {
+	local floor = Build.part(model, {
 		Name = "Floor",
 		Size = Vector3.new(World.PlotSize.X, 0.2, World.PlotSize.Z),
 		CFrame = cf * CFrame.new(0, 0.1, 0),
 		Color = Build.rgb(Config.Colours.Plot),
 		Material = Enum.Material.Grass,
 	})
+	-- a mown lawn: grass blades, plus faint stripes from the mower
+	Build.texture(floor, "grass", 8, 8, { Enum.NormalId.Top }, Color3.fromRGB(200, 235, 170))
+	for i = -3, 3, 2 do
+		Build.part(model, {
+			Name = "MowStripe",
+			Size = Vector3.new(World.PlotSize.X / 8, 0.02, World.PlotSize.Z - 1),
+			CFrame = cf * CFrame.new(i * World.PlotSize.X / 8, 0.21, 0),
+			Color = Color3.fromRGB(150, 200, 115),
+			Material = Enum.Material.Grass,
+			Transparency = 0.7,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+		})
+	end
 
 	-- Paved path from the promenade to the serving hatch, for the queue
 	local path = Build.part(model, {

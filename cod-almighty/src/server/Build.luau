@@ -80,6 +80,16 @@ function Build.texture(part: BasePart, name: string, studsU: number, studsV: num
 	return made
 end
 
+-- Weathering: faint rain streaks and grime laid over a part's walls (a
+-- second, see-through texture), one copy tall so the streaks run from the
+-- top down. strength 0..1.
+function Build.grime(part: BasePart, faces: { Enum.NormalId }?, strength: number?)
+	local made = Build.texture(part, "grime", 14, part.Size.Y, faces or SIDE_FACES, Color3.fromRGB(45, 40, 35))
+	for _, t in made do
+		t.Transparency = 1 - (strength or 0.45)
+	end
+end
+
 -- Stretch one picture once over a single face (posters, signs, decals).
 function Build.decal(part: BasePart, name: string, face: Enum.NormalId, folder: { [string]: number }?): Decal?
 	local image = Images.get(folder or Images.textures, name)

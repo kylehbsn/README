@@ -95,6 +95,8 @@ const VIEWS = {
 	prom_eye: { pos: [-110, 5, 4], look: [-60, 3, 14], fov: 70 },
 	beach_eye: { pos: [90, 8, 20], look: [100, 0, 50], fov: 70 },
 	gardens: { pos: [0, 20, -150], look: [0, 3, -120], fov: 70 },
+	gardens_eye: { pos: [30, 5.5, -124], look: [10, 4, -112], fov: 70 },
+	fields_air: { pos: [100, 90, -120], look: [60, 0, -230], fov: 60 },
 };
 
 const html = `<!doctype html><html><head><style>html,body{margin:0;background:#000}</style>
@@ -187,6 +189,7 @@ for (const p of world.parts) {
 	const s = p.s;
 	let geo, scale = [s[0], s[1], s[2]];
 	let mats = baseMaterial(p);
+	let overlays = [];
 	if (p.mesh === "Sphere" || p.sh === "ball") {
 		geo = new THREE.SphereGeometry(0.5, 24, 16);
 		if (p.ms) scale = [s[0] * p.ms[0], s[1] * p.ms[1], s[2] * p.ms[2]];
@@ -200,6 +203,7 @@ for (const p of world.parts) {
 		geo = new THREE.BoxGeometry(1, 1, 1);
 		if (p.tx || p.sg) {
 			const base = mats;
+
 			mats = [base, base, base, base, base, base];
 			for (const tx of p.tx || []) {
 				const [face, id, colour, transp, su, sv] = tx;
@@ -207,6 +211,12 @@ for (const p of world.parts) {
 				const [fu, fv] = faceDims(face, s);
 				const map = su ? tex(id, fu / su, fv / sv) : tex(id, 1, 1);
 				if (!map) continue;
+				if (su && transp > 0.2) {
+					// a see-through texture laid over another (weathering)
+					const o = new THREE.MeshLambertMaterial({ map, color: hex(colour), transparent: true, opacity: 1 - transp, depthWrite: false });
+					overlays.push([slot, o]);
+					continue;
+				}
 				const m = base.clone(); m.map = map;
 				m.color = hex(colour).multiply(su ? hex(p.col).lerp(new THREE.Color(1, 1, 1), 0.55) : new THREE.Color(1, 1, 1));
 				if (!su) { m.transparent = true; m.alphaTest = 0.05; }
@@ -232,6 +242,16 @@ for (const p of world.parts) {
 	mesh.castShadow = p.m !== "Neon" && p.t < 0.5 && big < 20000;
 	mesh.receiveShadow = true;
 	scene.add(mesh);
+	if (overlays.length) {
+		const hide = new THREE.MeshBasicMaterial({ visible: false });
+		const om = [hide, hide, hide, hide, hide, hide];
+		for (const [slot, o] of overlays) om[slot] = o;
+		const over = new THREE.Mesh(geo, om);
+		over.matrixAutoUpdate = false;
+		const m5 = m4.clone().scale(new THREE.Vector3(1.002, 1.002, 1.002));
+		over.matrix.copy(m5);
+		scene.add(over);
+	}
 	if (p.li) {
 		const l = new THREE.PointLight(hex(p.li[0]), p.li[1] * 0.6, p.li[2]);
 		l.position.set(c[0], c[1], c[2]);
