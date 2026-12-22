@@ -96,6 +96,13 @@ const VIEWS = {
 	beach_eye: { pos: [90, 8, 20], look: [100, 0, 50], fov: 70 },
 	gardens: { pos: [0, 20, -150], look: [0, 3, -120], fov: 70 },
 	gardens_eye: { pos: [30, 5.5, -124], look: [10, 4, -112], fov: 70 },
+	garden_shed: { pos: [-60, 9, -128], look: [-60, 3, -112], fov: 75 },
+	church_eye: { pos: [-30, 8, -205], look: [10, 12, -240], fov: 65 },
+	fields_low: { pos: [150, 6, -150], look: [60, 0, -240], fov: 65 },
+	seawall_grime: { pos: [-360, 3, 85], look: [-400, -2, 66], fov: 65 },
+	station_eye: { pos: [420, 6, 10], look: [445, 8, 46], fov: 70 },
+	chippy_wall: { pos: [32, 6, -12], look: [44, 5, -28], fov: 70 },
+	plot_lawn: { pos: [132, 14, 6], look: [132, 0, -18], fov: 70 },
 	fields_air: { pos: [100, 90, -120], look: [60, 0, -230], fov: 60 },
 };
 
