@@ -7435,7 +7435,7 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		-- shop front: big window, awning and a sign
 		local shopWindow = solid(parent, { Name = "ShopWindow", Size = Vector3.new(w - 6, 4.2, 0.3), CFrame = CFrame.new(x - 1.5, 2.8, frontZ + 0.1), Color = glass, Material = Enum.Material.Glass, Transparency = 0.15 })
 		CollectionService:AddTag(shopWindow, "NightGlow")
-		local shopDoor = solid(parent, { Name = "Door", Size = Vector3.new(2.6, 5.8, 0.3), CFrame = CFrame.new(x + w / 2 - 2.6, 2.4, frontZ + 0.1), Color = shop.colour })
+		local shopDoor = solid(parent, { Name = "Door", Size = Vector3.new(2.6, 5.6, 0.3), CFrame = CFrame.new(x + w / 2 - 2.6, 2.3, frontZ + 0.1), Color = shop.colour })
 		local paint = Build.decal(shopDoor, "front_door", Enum.NormalId.Back)
 		if paint then
 			paint.Color3 = shop.colour
@@ -7494,8 +7494,9 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 	return h
 end
 
-local function tree(parent: Instance, at: Vector3, r: Random)
-	local s = r:NextNumber(1.5, 2.1) -- 6 to 9 m tall, like real street and park trees
+-- `lo`..`hi` is the size range: 2 is about 8 m tall, like a real park tree.
+local function tree(parent: Instance, at: Vector3, r: Random, lo: number, hi: number)
+	local s = r:NextNumber(lo, hi)
 	solid(parent, {
 		Name = "Trunk",
 		shape = "Cylinder",
@@ -7506,7 +7507,7 @@ local function tree(parent: Instance, at: Vector3, r: Random)
 	})
 	local greens = { Color3.fromRGB(80, 160, 70), Color3.fromRGB(95, 175, 80), Color3.fromRGB(70, 145, 65) }
 	for k = 1, 3 do
-		local off = Vector3.new(r:NextNumber(-1.6, 1.6), 0, r:NextNumber(-1.6, 1.6)) * s
+		local off = Vector3.new(r:NextNumber(-1.6, 1.6), 0, r:NextNumber(-1, 1)) * s
 		solid(parent, {
 			Name = "Leaves",
 			shape = "Ball",
@@ -7753,6 +7754,21 @@ local function bandstand(parent: Instance, at: Vector3)
 	solid(parent, { Name = "BandstandFinial", shape = "Ball", Size = Vector3.new(1.2, 1.2, 1.2), CFrame = CFrame.new(at + Vector3.new(0, 15.1, 0)), Color = Color3.fromRGB(255, 200, 50), Material = Enum.Material.Metal })
 end
 
+-- Is there room for something about `radius` across at `pos`? Checks the
+-- hedges, farm buildings and sheep already built.
+local function clearOf(parent: Instance, pos: Vector3, radius: number): boolean
+	for _, p in parent:GetChildren() do
+		if p:IsA("BasePart") and (p.Name == "Hedge" or p.Name == "Farmhouse" or p.Name == "Barn" or p.Name == "Sheep") then
+			local lp = p.CFrame:PointToObjectSpace(pos)
+			local half = p.Size / 2
+			if math.abs(lp.X) < half.X + radius and math.abs(lp.Z) < half.Z + radius then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 -- Rolling countryside behind the town: hedgerows between the fields, a few
 -- farmhouses with barns, sheep and a church with a spire.
 local function countryside(parent: Instance, r: Random)
@@ -7769,15 +7785,23 @@ local function countryside(parent: Instance, r: Random)
 		-- a two-storey farmhouse (about 10 m wide, 6 m to the eaves) and a
 		-- big timber barn (10 m by 9 m, 5.5 m to the eaves)
 		local w, d = 30, 20
+		local barnX = if i == 1 or i == 4 then -38 else 38 -- the side away from the hedge
 		local wall = solid(parent, { Name = "Farmhouse", Size = Vector3.new(w, 18, d), CFrame = CFrame.new(at + Vector3.new(0, 9, 0)), Color = Color3.fromRGB(235, 228, 210), Material = Enum.Material.Plaster })
 		Build.texture(wall, "stone", 8, 8, nil, Color3.fromRGB(245, 240, 225))
 		roof(parent, at.X, at.Z, 17.9, w, d, 8, Color3.fromRGB(80, 85, 100), "slate")
-		local barn = solid(parent, { Name = "Barn", Size = Vector3.new(30, 16, 26), CFrame = CFrame.new(at + Vector3.new(38, 8, 6)), Color = Color3.fromRGB(160, 55, 45), Material = Enum.Material.WoodPlanks })
+		local barn = solid(parent, { Name = "Barn", Size = Vector3.new(30, 16, 22), CFrame = CFrame.new(at + Vector3.new(barnX, 8, 2)), Color = Color3.fromRGB(160, 55, 45), Material = Enum.Material.WoodPlanks })
 		barn.CastShadow = true
-		roof(parent, at.X + 38, at.Z + 6, 15.9, 30, 26, 7, Color3.fromRGB(70, 70, 75), "slate")
+		roof(parent, at.X + barnX, at.Z + 2, 15.9, 30, 22, 7, Color3.fromRGB(70, 70, 75), "slate")
 		for _ = 1, 4 + i do
-			-- sheep about 1.3 m long, grazing in the field in front
-			local sheep = at + Vector3.new(r:NextNumber(-40, 40), 0, r:NextNumber(24, 40))
+			-- sheep about 1.3 m long, grazing in the fields round the farm,
+			-- clear of the hedges, the buildings and each other
+			local sheep = at
+			for _ = 1, 40 do
+				sheep = at + Vector3.new(r:NextNumber(-60, 70), 0, r:NextNumber(-30, 30))
+				if clearOf(parent, sheep, 3.5) then
+					break
+				end
+			end
 			solid(parent, { Name = "Sheep", shape = "Ball", Size = Vector3.new(4, 2.9, 2.6), CFrame = CFrame.new(sheep + Vector3.new(0, 2, 0)) * CFrame.Angles(0, r:NextNumber(0, 6.28), 0), Color = Color3.fromRGB(245, 245, 240) })
 			solid(parent, { Name = "SheepHead", shape = "Ball", Size = Vector3.new(1.3, 1.3, 1.3), CFrame = CFrame.new(sheep + Vector3.new(2, 2.7, 0)), Color = Color3.fromRGB(40, 40, 40) })
 		end
@@ -7924,18 +7948,19 @@ function Town.build(parent: Instance, length: number, crossings: { number })
 			local at = Vector3.new(cx + d:NextNumber(-52, 52), 0, d:NextNumber(-76, 12))
 			-- keep off the paths, the beds and the bandstand
 			if math.abs(at.Z + 32) > 8 and math.abs(at.X - band.X) > 8 and (at - band).Magnitude > 26 then
-				tree(folder, at, d)
+				tree(folder, at, d, 1.6, 2.2)
 				planted += 1
 			end
 		end
 		-- invisible edge so nobody walks off the end
 		Build.part(folder, { Name = "EndWall", Size = Vector3.new(1, 20, 160), CFrame = CFrame.new(side * (length / 2 + 2), 9, -12), Transparency = 1 })
 	end
-	-- a few street trees on the far pavement
+	-- a few street trees on the far pavement, near the kerb so their crowns
+	-- clear the house fronts
 	for tx = -length / 2 + 30, length / 2 - 30, 60 do
 		local treeX = tx + r:NextNumber(-6, 6)
 		if not onCrossing(treeX, 6) then -- keep the beacons clear
-			tree(folder, Vector3.new(treeX, 0, -84.5), r)
+			tree(folder, Vector3.new(treeX, 0, -81.6), r, 1.35, 1.5)
 		end
 	end
 	return folder
