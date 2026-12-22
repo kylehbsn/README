@@ -118,18 +118,6 @@ local function pramFor(w: Walker)
 	end
 end
 
-local function bikeFor(w: Walker)
-	local frame = Color3.fromRGB(40, 120, 200)
-	-- the rider sits up on the saddle
-	addProp(w, bit("BikeFrame", Vector3.new(0.2, 0.2, 3.2), frame, Enum.Material.Metal), CFrame.new(0, 2 - w.height, -0.4))
-	addProp(w, bit("BikeSeatPost", Vector3.new(0.2, 1.4, 0.2), frame, Enum.Material.Metal), CFrame.new(0, 2.5 - w.height, 0.6))
-	addProp(w, bit("BikeBars", Vector3.new(1.6, 0.15, 0.15), Color3.fromRGB(40, 40, 40), Enum.Material.Metal), CFrame.new(0, 3.4 - w.height, -1.7))
-	addProp(w, bit("BikeFork", Vector3.new(0.15, 2.2, 0.15), frame, Enum.Material.Metal), CFrame.new(0, 2.3 - w.height, -1.8) * CFrame.Angles(0.2, 0, 0))
-	for _, dz in { -2, 1.2 } do
-		addProp(w, bit("BikeWheel", Vector3.new(0.12, 2.2, 2.2), Color3.fromRGB(25, 25, 25), nil, Enum.PartType.Cylinder), CFrame.new(0, 1.1 - w.height, dz) * CFrame.Angles(0, math.pi / 2, 0))
-	end
-end
-
 local function spawnWalker(template: Model, r: Random, lane: number, x0: number, x1: number, y: number, speed: number)
 	local model = template:Clone()
 	local root = model.PrimaryPart or model:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -140,7 +128,8 @@ local function spawnWalker(template: Model, r: Random, lane: number, x0: number,
 	local role = (model:GetAttribute("Role") :: string?) or "stroll"
 	local height = (model:GetAttribute("RootHeight") :: number?) or 3
 	if role == "cycle" then
-		height = ((model:GetAttribute("HipDrop") :: number?) or 1) + 3.1
+		-- sat on their hire bike (made with the template; client/Bikes poses them)
+		height = (model:GetAttribute("RideHeight") :: number?) or 3
 	end
 	local w: Walker = {
 		model = model,
@@ -162,12 +151,10 @@ local function spawnWalker(template: Model, r: Random, lane: number, x0: number,
 		dogFor(w, r)
 	elseif role == "pram" then
 		pramFor(w)
-	elseif role == "cycle" then
-		bikeFor(w)
 	end
 	root.CFrame = CFrame.new(w.x, y + height, lane)
 	model.Parent = folder
-	CollectionService:AddTag(model, WALKER_TAG)
+	CollectionService:AddTag(model, if role == "cycle" then "BikeRider" else WALKER_TAG)
 	table.insert(walkers, w)
 end
 

@@ -3,7 +3,9 @@
 --  * each "Rent a ..." prompt shows your price
 --  * while you ride: your walk animation is paused, and a "Hop off" button
 --    sits above the jump button (getting on a ride hops you off too)
---  * every rider's legs pedal and wheels turn as fast as they're going
+--  * every rider (players and townsfolk cyclists) is posed on every screen:
+--    hips on the saddle, hands on the grips, feet on the pedals (RideRig),
+--    pedalling and turning the wheels as fast as they're going
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -14,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local RideRig = require(ReplicatedStorage.Shared.RideRig)
 local Ctx = require(script.Parent.Ctx)
 local Style = require(script.Parent.Style)
 local Responsive = require(script.Parent.Responsive)
@@ -22,84 +25,53 @@ local Bikes = {}
 
 local player = Players.LocalPlayer
 -- how far one turn of the wheels carries you, by what you're on
-local ROLL: { [string]: number } = { bike = 2.2 * math.pi, tandem = 2.2 * math.pi, passenger = 2.2 * math.pi, scooter = math.pi, pedalo = 2.5 }
+local ROLL: { [string]: number } = { bike = 2.2 * math.pi, tandem = 2.2 * math.pi, scooter = math.pi, pedalo = 2.5 }
+local RANGE = 220 -- studs from the camera: further riders aren't posed
 
-type Rider = { wheel: number, crank: number }
-type Pose = { { any } }
-
-local function r(x: number, y: number?, z: number?): CFrame
-	return CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
-end
-
--- poses (R15), by what you're on: bikes lean in and reach for the bars,
--- the scooter sits up straight, the pedalo leans back
-local LEAN: Pose = {
-	{ "UpperTorso", "Waist", r(-12) },
-	{ "RightUpperArm", "RightShoulder", r(50, 0, 8) },
-	{ "LeftUpperArm", "LeftShoulder", r(50, 0, -8) },
-	{ "RightLowerArm", "RightElbow", r(15) },
-	{ "LeftLowerArm", "LeftElbow", r(15) },
-}
-local POSES: { [string]: Pose } = {
-	bike = LEAN,
-	tandem = LEAN,
-	passenger = {
-		{ "UpperTorso", "Waist", r(-10) },
-		{ "RightUpperArm", "RightShoulder", r(42, 0, 6) },
-		{ "LeftUpperArm", "LeftShoulder", r(42, 0, -6) },
-		{ "RightLowerArm", "RightElbow", r(25) },
-		{ "LeftLowerArm", "LeftElbow", r(25) },
-	},
-	scooter = {
-		{ "RightUpperArm", "RightShoulder", r(40, 0, 6) },
-		{ "LeftUpperArm", "LeftShoulder", r(40, 0, -6) },
-		{ "RightLowerArm", "RightElbow", r(30) },
-		{ "LeftLowerArm", "LeftElbow", r(30) },
-		{ "RightUpperLeg", "RightHip", r(85, 0, -4) },
-		{ "LeftUpperLeg", "LeftHip", r(85, 0, 4) },
-		{ "RightLowerLeg", "RightKnee", r(-85) },
-		{ "LeftLowerLeg", "LeftKnee", r(-85) },
-	},
-	pedalo = {
-		{ "UpperTorso", "Waist", r(8) },
-		{ "RightUpperArm", "RightShoulder", r(20, 0, 10) },
-		{ "LeftUpperArm", "LeftShoulder", r(10, 0, -12) },
-		{ "RightLowerArm", "RightElbow", r(30) },
-		{ "LeftLowerArm", "LeftElbow", r(20) },
-	},
-}
--- every joint any pose touches (to stand back up afterwards)
-local JOINTS = {
-	{ "UpperTorso", "Waist" },
-	{ "RightUpperArm", "RightShoulder" },
-	{ "LeftUpperArm", "LeftShoulder" },
-	{ "RightLowerArm", "RightElbow" },
-	{ "LeftLowerArm", "LeftElbow" },
-	{ "RightUpperLeg", "RightHip" },
-	{ "LeftUpperLeg", "LeftHip" },
-	{ "RightLowerLeg", "RightKnee" },
-	{ "LeftLowerLeg", "LeftKnee" },
+type Rider = {
+	wheel: number,
+	crank: number,
+	last: Vector3?,
+	body: RideRig.Body?,
+	-- a townsperson's anchored bike: its parts, where each sits on it, and
+	-- the axle and kind of turn of the turning ones
+	parts: { BasePart }?,
+	rests: { CFrame }?,
+	spins: { { centre: Vector3, kind: string }? }?,
+	cframes: { CFrame }?,
 }
 local riders: { [Model]: Rider } = {}
 
-local function motor(model: Instance, partName: string, jointName: string): Motor6D?
-	local p = model:FindFirstChild(partName)
-	local j = p and p:FindFirstChild(jointName)
-	return if j and j:IsA("Motor6D") then j else nil
-end
-
 -- the vehicle: your own, or the tandem you're sat on the back of
-local function vehicleOf(character: Model): Instance?
+local function vehicleOf(character: Model): Model?
 	local own = character:FindFirstChild("HireBike")
-	if own then
+	if own and own:IsA("Model") then
 		return own
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local seat = humanoid and humanoid.SeatPart
-	return seat and seat.Parent
+	local bike = seat and seat.Parent
+	return if bike and bike:IsA("Model") then bike else nil
+end
+
+-- a townsperson's bike: note where each part sits so we can carry it along
+local function npcParts(rider: Rider, vehicle: Model)
+	local parts, rests, spins = {}, {}, {}
+	for _, p in vehicle:GetDescendants() do
+		local rest = p:GetAttribute("Rest")
+		if p:IsA("BasePart") and typeof(rest) == "CFrame" then
+			table.insert(parts, p)
+			table.insert(rests, rest)
+			local centre, kind = p:GetAttribute("Centre"), p:GetAttribute("Spin")
+			spins[#parts] = if typeof(centre) == "Vector3" and type(kind) == "string" then { centre = centre, kind = kind } else nil
+		end
+	end
+	rider.parts, rider.rests, rider.spins, rider.cframes = parts, rests, spins, {}
 end
 
 local function animate(dt: number)
+	local camera = workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	for character, rider in riders do
 		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local kind = character:GetAttribute("Riding")
@@ -107,57 +79,95 @@ local function animate(dt: number)
 		if not root or not vehicle or not character.Parent or type(kind) ~= "string" then
 			continue
 		end
-		local v = root.AssemblyLinearVelocity
-		local speed = Vector3.new(v.X, 0, v.Z).Magnitude
-		local turn = speed * dt / (ROLL[kind :: string] or ROLL.bike) * math.pi * 2
+		local pos = root.Position
+		local last = rider.last or pos
+		rider.last = pos
+		if (pos - eye).Magnitude > RANGE then
+			continue
+		end
+		local vkind = (vehicle:GetAttribute("Kind") :: string?) or kind
+		local f = (vehicle:GetAttribute("Scale") :: number?) or 1
+		local moved = Vector3.new(pos.X - last.X, 0, pos.Z - last.Z).Magnitude
+		local speed = if dt > 0 then math.min(moved / dt, 80) else 0
+		local turn = speed * dt / ((ROLL[vkind] or ROLL.bike) * f) * math.pi * 2
 		rider.wheel += turn
-		rider.crank += turn * (if kind == "pedalo" then 1 else 0.45)
+		rider.crank += turn * (if vkind == "pedalo" then 1 else 0.45)
+		-- where the vehicle is
+		local vehicleCF: CFrame
+		local offset = character:GetAttribute("RideOffset")
+		local weld = vehicle.PrimaryPart and vehicle.PrimaryPart:FindFirstChild("BikeWeld")
+		if kind == "passenger" then
+			vehicleCF = (vehicle.PrimaryPart :: BasePart).CFrame
+		elseif weld and weld:IsA("Weld") then
+			vehicleCF = root.CFrame * weld.C0
+		elseif typeof(offset) == "CFrame" then
+			vehicleCF = root.CFrame * offset
+		else
+			continue
+		end
 		if kind ~= "passenger" then
-			for _, d in vehicle:GetDescendants() do
-				if d:IsA("Motor6D") then
-					d.Transform = CFrame.Angles(if d.Name == "CrankMotor" then -rider.crank else -rider.wheel, 0, 0)
+			if typeof(offset) == "CFrame" then
+				-- a townsperson's bike: carry every part along, turning the wheels
+				if not rider.parts then
+					npcParts(rider, vehicle)
+				end
+				local parts, rests, spins, cframes = rider.parts :: { BasePart }, rider.rests :: { CFrame }, rider.spins :: { any }, rider.cframes :: { CFrame }
+				for i, rest in rests do
+					local spin = spins[i]
+					if spin then
+						local a = if spin.kind == "crank" then rider.crank else rider.wheel
+						cframes[i] = vehicleCF * CFrame.new(spin.centre) * CFrame.Angles(-a, 0, 0) * CFrame.new(-spin.centre) * rest
+					else
+						cframes[i] = vehicleCF * rest
+					end
+				end
+				workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+			else
+				for _, d in vehicle:GetDescendants() do
+					if d:IsA("Motor6D") then
+						d.Transform = CFrame.Angles(if d.Name == "CrankMotor" then -rider.crank else -rider.wheel, 0, 0)
+					end
 				end
 			end
 		end
-		for _, pose in POSES[kind] or LEAN do
-			local j = motor(character, pose[1] :: string, pose[2] :: string)
-			if j then
-				j.Transform = pose[3] :: CFrame
-			end
+		-- the body: hips on the saddle, hands on the bars, feet on the pedals
+		if not rider.body then
+			rider.body = RideRig.measure(character)
 		end
-		if kind == "scooter" then
-			continue
-		end
-		-- legs follow the pedals: thighs forward, knees bending in turn
-		local reclined = kind == "pedalo"
-		for _, side in { "Right", "Left" } do
-			local a = rider.crank + (if side == "Left" then math.pi else 0)
-			local hip = motor(character, side .. "UpperLeg", side .. "Hip")
-			local knee = motor(character, side .. "LowerLeg", side .. "Knee")
-			if hip then
-				hip.Transform = if reclined then r(62 + 16 * math.sin(a)) else r(38 + 18 * math.sin(a))
+		local body = rider.body
+		local spec = RideRig.KINDS[vkind]
+		local place = if spec then (if kind == "passenger" then spec.passenger else spec.rider) else nil
+		if body and place then
+			-- a passenger pedals in step with the rider in front
+			local crank = rider.crank
+			if kind == "passenger" then
+				local front = vehicle.Parent
+				local ahead = if front and front:IsA("Model") then riders[front] else nil
+				crank = if ahead then ahead.crank else crank
 			end
-			if knee then
-				knee.Transform = if reclined then r(-30 - 26 * math.sin(a + 1.2)) else r(-50 - 28 * math.sin(a + 1.2))
+			local pose = RideRig.pose(body, root.CFrame, vehicleCF, place, f, crank)
+			for joint, cf in pose.transforms do
+				RideRig.set(joint, cf)
 			end
 		end
 	end
 end
 
 local function watchRider(character: Instance)
-	if character:IsA("Model") then
+	if character:IsA("Model") and not riders[character] then
 		riders[character] = { wheel = 0, crank = 0 }
 	end
 end
 
 local function stopRider(character: Instance)
 	if character:IsA("Model") then
+		local rider = riders[character]
 		riders[character] = nil
 		-- stand back up
-		for _, pair in JOINTS do
-			local j = motor(character, pair[1], pair[2])
-			if j then
-				j.Transform = CFrame.identity
+		local body = rider and rider.body
+		if body then
+			for _, j in RideRig.joints(body) do
+				RideRig.set(j, CFrame.identity)
 			end
 		end
 	end
@@ -172,7 +182,10 @@ function Bikes.start(root: GuiObject)
 	end
 	CollectionService:GetInstanceAddedSignal("BikeRider"):Connect(watchRider)
 	CollectionService:GetInstanceRemovedSignal("BikeRider"):Connect(stopRider)
-	RunService.RenderStepped:Connect(animate)
+	-- after Roblox's own animation step, so the pose sticks
+	RunService.Stepped:Connect(function(_, dt)
+		animate(dt)
+	end)
 
 	-- Hop off button --------------------------------------------------------
 	local C = Style.Colour

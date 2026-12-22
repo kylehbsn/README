@@ -10,7 +10,10 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+
+local Joints = require(ReplicatedStorage.Shared.Joints)
 
 local Rigs = {}
 
@@ -131,6 +134,7 @@ function Rigs.init()
 		end
 		local model = result :: Model
 		model.Name = "CodPerson"
+		Joints.classic(model) -- so our poses and walk cycles can turn the joints
 		quiet(model)
 		-- we colour each body part ourselves
 		local bc = model:FindFirstChildOfClass("BodyColors")
@@ -159,6 +163,20 @@ function Rigs.init()
 		templates[i] = model
 		template = template or model
 	end
+end
+
+-- Players' bodies too, so riders can be posed on every screen.
+function Rigs.watchPlayers()
+	local function onPlayer(player: Player)
+		if player.Character then
+			Joints.keepClassic(player.Character)
+		end
+		player.CharacterAdded:Connect(Joints.keepClassic)
+	end
+	for _, p in Players:GetPlayers() do
+		onPlayer(p)
+	end
+	Players.PlayerAdded:Connect(onPlayer)
 end
 
 function Rigs.ready(): boolean

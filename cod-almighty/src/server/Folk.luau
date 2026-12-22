@@ -12,6 +12,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Bikes = require(script.Parent.Bikes)
 local Rigs = require(script.Parent.Rigs)
 
 local Folk = {}
@@ -224,6 +225,8 @@ local function benchesIn(folder: Instance?): { BasePart }
 	return out
 end
 
+local BIKE_COLOURS = { Color3.fromRGB(40, 170, 170), Color3.fromRGB(230, 80, 70), Color3.fromRGB(250, 200, 50), Color3.fromRGB(70, 130, 220) }
+
 -- Dressed bodies for the walkers that client/Life moves about.
 local function templates(r: Random)
 	local folder = Instance.new("Folder")
@@ -266,11 +269,9 @@ local function templates(r: Random)
 					bend(m, side .. "UpperArm", side .. "Shoulder", CFrame.Angles(1.2, 0, 0))
 				end
 			elseif k.role == "cycle" then
-				for _, side in { "Left", "Right" } do
-					bend(m, side .. "UpperLeg", side .. "Hip", CFrame.Angles(1.1, 0, 0))
-					bend(m, side .. "LowerLeg", side .. "Knee", CFrame.Angles(-1.2, 0, 0))
-					bend(m, side .. "UpperArm", side .. "Shoulder", CFrame.Angles(1.2, 0, 0))
-				end
+				-- a proper hire bike, sized to them; every screen poses them on it
+				Bikes.npcVehicle(m, "bike", BIKE_COLOURS[(i % #BIKE_COLOURS) + 1])
+				m:SetAttribute("Riding", "bike")
 			end
 			m:SetAttribute("RootHeight", Rigs.rootHeight(m))
 			m:SetAttribute("HipDrop", hipDrop(m))

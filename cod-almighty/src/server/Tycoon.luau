@@ -725,6 +725,7 @@ end
 
 function Tycoon.start()
 	ErrorLog.start()
+	Rigs.watchPlayers()
 	Rigs.init() -- make the character template first (waits briefly for Roblox)
 	Saves.setLostLockHandler(function(player)
 		Remotes.SaveStatus:FireClient(player, SAVE_MESSAGES["lost-lock"])

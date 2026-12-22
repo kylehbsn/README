@@ -19,6 +19,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local RideRig = require(ReplicatedStorage.Shared.RideRig)
 local Build = require(script.Parent.Build)
 
 local Bikes = {}
@@ -35,14 +36,15 @@ local COLOURS = {
 local BLACK = Color3.fromRGB(25, 25, 28)
 local CHROME = Color3.fromRGB(200, 205, 210)
 
--- Bike geometry, in the bike's own space: ground at y = 0, front is -Z.
-local WHEEL = 2.2
-local FRONT = Vector3.new(0, WHEEL / 2, -1.75)
-local BACK = Vector3.new(0, WHEEL / 2, 1.75)
-local CRANK = Vector3.new(0, 0.85, 0.1)
-local SEAT = Vector3.new(0, 2.45, 0.5)
-local HEAD = Vector3.new(0, 2.35, -1.25)
-local BAR = Vector3.new(0, 3.3, -1.1)
+-- Bike geometry, in the bike's own space: ground at y = 0, front is -Z
+-- (shared with RideRig, which knows where the rider's hands and feet go).
+local WHEEL = RideRig.BIKE.wheel
+local FRONT = RideRig.BIKE.front
+local BACK = RideRig.BIKE.back
+local CRANK = RideRig.BIKE.crank
+local SEAT = RideRig.BIKE.seat
+local HEAD = RideRig.BIKE.head
+local BAR = RideRig.BIKE.bar
 
 type Kit = {
 	tube: (name: string, a: Vector3, b: Vector3, width: number, colour: Color3, material: Enum.Material?) -> BasePart,
@@ -126,14 +128,14 @@ local function makeBike(at: CFrame, colour: Color3): (Model, BasePart, { BasePar
 	-- stem, swept-back bars and grips
 	kit.tube("Stem", HEAD + Vector3.new(0, 0.25, 0), BAR, 0.12, CHROME)
 	for _, side in { -1, 1 } do
-		kit.tube("Bars", BAR, BAR + Vector3.new(side * 0.75, 0.05, 0.3), 0.1, CHROME)
-		kit.tube("Grip", BAR + Vector3.new(side * 0.75, 0.05, 0.3), BAR + Vector3.new(side * 0.95, 0.05, 0.5), 0.14, BLACK, Enum.Material.Rubber)
+		kit.tube("Bars", BAR, BAR + Vector3.new(side * 0.75, 0.05, 0.15), 0.1, CHROME)
+		kit.tube("Grip", BAR + Vector3.new(side * 0.75, 0.05, 0.15), BAR + Vector3.new(side * 0.95, 0.05, 0.35), 0.14, BLACK, Enum.Material.Rubber)
 	end
 	kit.block("Bell", Vector3.new(0.2, 0.2, 0.2), CFrame.new(BAR + Vector3.new(0.35, 0.12, 0.12)), CHROME, Enum.Material.Metal, "Ball")
 	-- wicker basket on the front and a rack over the back wheel
 	local wicker = Color3.fromRGB(180, 135, 80)
-	kit.block("Basket", Vector3.new(1.1, 0.75, 0.8), CFrame.new(HEAD + Vector3.new(0, 0.55, -0.6)), wicker, Enum.Material.Wood)
-	kit.block("BasketRim", Vector3.new(1.18, 0.08, 0.88), CFrame.new(HEAD + Vector3.new(0, 0.94, -0.6)), wicker:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Wood)
+	kit.block("Basket", Vector3.new(1.1, 0.75, 0.8), CFrame.new(HEAD + Vector3.new(0, 0.5, -0.8)), wicker, Enum.Material.Wood)
+	kit.block("BasketRim", Vector3.new(1.18, 0.08, 0.88), CFrame.new(HEAD + Vector3.new(0, 0.89, -0.8)), wicker:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Wood)
 	kit.block("Rack", Vector3.new(0.7, 0.08, 1.2), CFrame.new(BACK + Vector3.new(0, WHEEL / 2 + 0.2, -0.1)), BLACK, Enum.Material.Metal)
 	kit.tube("RackStay", BACK + Vector3.new(0.3, 0, 0), BACK + Vector3.new(0.3, WHEEL / 2 + 0.18, 0.3), 0.06, BLACK)
 	kit.tube("RackStay", BACK + Vector3.new(-0.3, 0, 0), BACK + Vector3.new(-0.3, WHEEL / 2 + 0.18, 0.3), 0.06, BLACK)
@@ -219,14 +221,14 @@ local WICKER = Color3.fromRGB(180, 135, 80)
 
 -- A tandem: the hirer pedals at the front; a friend can hop on the back
 -- (the back saddle is a Seat). Front is -Z.
-local T_FRONT = Vector3.new(0, WHEEL / 2, -3.0)
-local T_BACK = Vector3.new(0, WHEEL / 2, 2.6)
-local T_SEAT = Vector3.new(0, 2.45, -0.9)
-local T_SEAT2 = Vector3.new(0, 2.45, 1.5)
-local T_CRANK = Vector3.new(0, 0.85, -1.5)
-local T_CRANK2 = Vector3.new(0, 0.85, 0.9)
-local T_HEAD = Vector3.new(0, 2.35, -2.55)
-local T_BAR = Vector3.new(0, 3.3, -2.4)
+local T_FRONT = RideRig.TANDEM.front
+local T_BACK = RideRig.TANDEM.back
+local T_SEAT = RideRig.TANDEM.seat
+local T_SEAT2 = RideRig.TANDEM.seat2
+local T_CRANK = RideRig.TANDEM.crank
+local T_CRANK2 = RideRig.TANDEM.crank2
+local T_HEAD = RideRig.TANDEM.head
+local T_BAR = RideRig.TANDEM.bar
 local function makeTandem(at: CFrame, colour: Color3): (Model, BasePart, { BasePart }, { BasePart })
 	local model, kit, root = newKit(at)
 	model:SetAttribute("Kind", "tandem")
@@ -248,13 +250,13 @@ local function makeTandem(at: CFrame, colour: Color3): (Model, BasePart, { BaseP
 	kit.block("Saddle", Vector3.new(0.6, 0.18, 0.95), CFrame.new(T_SEAT + Vector3.new(0, 0.1, 0.05)), LEATHER, Enum.Material.Leather)
 	kit.tube("Stem", T_HEAD + up * 0.25, T_BAR, 0.12, CHROME)
 	for _, side in { -1, 1 } do
-		kit.tube("Bars", T_BAR, T_BAR + Vector3.new(side * 0.75, 0.05, 0.3), 0.1, CHROME)
-		kit.tube("Grip", T_BAR + Vector3.new(side * 0.75, 0.05, 0.3), T_BAR + Vector3.new(side * 0.95, 0.05, 0.5), 0.14, BLACK, Enum.Material.Rubber)
+		kit.tube("Bars", T_BAR, T_BAR + Vector3.new(side * 0.75, 0.05, 0.15), 0.1, CHROME)
+		kit.tube("Grip", T_BAR + Vector3.new(side * 0.75, 0.05, 0.15), T_BAR + Vector3.new(side * 0.95, 0.05, 0.35), 0.14, BLACK, Enum.Material.Rubber)
 	end
 	kit.block("Bell", Vector3.new(0.2, 0.2, 0.2), CFrame.new(T_BAR + Vector3.new(0.35, 0.12, 0.12)), CHROME, Enum.Material.Metal, "Ball")
 	-- the back rider's bars hang off the front seat post
-	local stoker = T_SEAT + Vector3.new(0, 0.55, 0.55)
-	kit.tube("StokerStem", T_SEAT + Vector3.new(0, -0.1, 0.2), stoker, 0.1, CHROME)
+	local stoker = RideRig.TANDEM.stoker
+	kit.tube("StokerStem", T_SEAT + Vector3.new(0, -0.15, 0.25), stoker + Vector3.new(0, 0, 0.1), 0.1, CHROME)
 	kit.tube("StokerBars", stoker + Vector3.new(-0.5, 0, 0.1), stoker + Vector3.new(0.5, 0, 0.1), 0.1, CHROME)
 	for _, side in { -1, 1 } do
 		kit.tube("Grip", stoker + Vector3.new(side * 0.4, 0, 0.1), stoker + Vector3.new(side * 0.55, 0, 0.1), 0.14, BLACK, Enum.Material.Rubber)
@@ -274,8 +276,8 @@ local function makeTandem(at: CFrame, colour: Color3): (Model, BasePart, { BaseP
 	seat.BottomSurface = Enum.SurfaceType.Smooth
 	seat.Parent = model
 	-- basket, rack and plate
-	kit.block("Basket", Vector3.new(1.1, 0.75, 0.8), CFrame.new(T_HEAD + Vector3.new(0, 0.55, -0.6)), WICKER, Enum.Material.Wood)
-	kit.block("BasketRim", Vector3.new(1.18, 0.08, 0.88), CFrame.new(T_HEAD + Vector3.new(0, 0.94, -0.6)), WICKER:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Wood)
+	kit.block("Basket", Vector3.new(1.1, 0.75, 0.8), CFrame.new(T_HEAD + Vector3.new(0, 0.5, -0.8)), WICKER, Enum.Material.Wood)
+	kit.block("BasketRim", Vector3.new(1.18, 0.08, 0.88), CFrame.new(T_HEAD + Vector3.new(0, 0.89, -0.8)), WICKER:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Wood)
 	kit.block("Rack", Vector3.new(0.7, 0.08, 1.0), CFrame.new(T_BACK + Vector3.new(0, WHEEL / 2 + 0.2, 0.1)), BLACK, Enum.Material.Metal)
 	local plate = kit.block("HirePlate", Vector3.new(0.8, 0.45, 0.04), CFrame.new(T_BACK + Vector3.new(0, WHEEL / 2 + 0.05, 0.62)), Color3.fromRGB(250, 250, 245))
 	Build.label(plate, Enum.NormalId.Back, "HIRE", Color3.fromRGB(30, 30, 35)).Font = Enum.Font.GothamBlack
@@ -292,7 +294,7 @@ end
 
 -- A mobility scooter: four little wheels, a comfy seat with arms, a tiller
 -- with a basket, and the tall orange flag. Front is -Z.
-local S_SEAT = Vector3.new(0, 1.9, 0.6)
+local S_SEAT = RideRig.SCOOTER.seat
 local function makeScooter(at: CFrame, colour: Color3): (Model, BasePart, { BasePart }, { BasePart })
 	local model, kit, root = newKit(at)
 	model:SetAttribute("Kind", "scooter")
@@ -320,7 +322,7 @@ local function makeScooter(at: CFrame, colour: Color3): (Model, BasePart, { Base
 		kit.tube("ArmPost", Vector3.new(side * 0.74, S_SEAT.Y - 0.1, S_SEAT.Z + 0.35), Vector3.new(side * 0.74, S_SEAT.Y + 0.32, S_SEAT.Z + 0.35), 0.08, CHROME)
 	end
 	-- tiller, handlebar, dashboard, mirrors
-	local top = Vector3.new(0, 2.7, -1.15)
+	local top = RideRig.SCOOTER.tiller
 	kit.tube("Tiller", Vector3.new(0, 1.2, -1.6), top, 0.22, colour)
 	kit.tube("Handlebar", top + Vector3.new(-0.65, 0.05, 0.1), top + Vector3.new(0.65, 0.05, 0.1), 0.12, trim)
 	for _, side in { -1, 1 } do
@@ -342,8 +344,8 @@ end
 
 -- A swan pedalo: two floats under a white swan, a bench seat and a paddle
 -- wheel under the tail. Its origin is the waterline deck; front is -Z.
-local P_SEAT = Vector3.new(0, 1.0, 0.4)
-local P_CRANK = Vector3.new(0, 0.75, -0.95)
+local P_SEAT = RideRig.PEDALO.seat
+local P_CRANK = RideRig.PEDALO.crank
 local P_PADDLE = Vector3.new(0, -0.05, 2.25)
 local function makePedalo(at: CFrame, colour: Color3): (Model, BasePart, { BasePart }, { BasePart })
 	local model, kit, root = newKit(at)
@@ -383,8 +385,9 @@ local function makePedalo(at: CFrame, colour: Color3): (Model, BasePart, { BaseP
 	kit.block("Saddle", Vector3.new(2.1, 0.25, 0.85), CFrame.new(P_SEAT - Vector3.new(0, 0.12, 0)), Color3.fromRGB(60, 120, 200), Enum.Material.Leather)
 	kit.block("Backrest", Vector3.new(2.1, 0.9, 0.2), CFrame.new(0, P_SEAT.Y + 0.4, P_SEAT.Z + 0.5) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(60, 120, 200), Enum.Material.Leather)
 	-- a steering lever beside the seat
-	kit.tube("Lever", Vector3.new(0.85, 0.7, -0.1), Vector3.new(0.85, 1.55, -0.3), 0.08, CHROME)
-	kit.block("LeverKnob", Vector3.new(0.18, 0.18, 0.18), CFrame.new(0.85, 1.58, -0.31), Color3.fromRGB(220, 50, 40), Enum.Material.SmoothPlastic, "Ball")
+	local knob = RideRig.PEDALO.lever
+	kit.tube("Lever", Vector3.new(knob.X, 0.7, -0.1), knob - Vector3.new(0, 0.03, -0.01), 0.08, CHROME)
+	kit.block("LeverKnob", Vector3.new(0.18, 0.18, 0.18), CFrame.new(knob), Color3.fromRGB(220, 50, 40), Enum.Material.SmoothPlastic, "Ball")
 	local plate = kit.block("HirePlate", Vector3.new(0.9, 0.35, 0.04), CFrame.new(0, 0.55, 2.08), Color3.fromRGB(250, 250, 245))
 	Build.label(plate, Enum.NormalId.Back, "PEDALO 7", Color3.fromRGB(30, 30, 35)).Font = Enum.Font.GothamBlack
 	-- pedals in the footwell and the paddle wheel under the tail: these turn
@@ -407,13 +410,66 @@ local function makePedalo(at: CFrame, colour: Color3): (Model, BasePart, { BaseP
 end
 
 type Maker = (at: CFrame, colour: Color3) -> (Model, BasePart, { BasePart }, { BasePart })
-local KINDS: { [string]: { make: Maker, seat: Vector3 } } = {
-	bike = { make = makeBike, seat = SEAT },
-	tandem = { make = makeTandem, seat = T_SEAT },
-	scooter = { make = makeScooter, seat = S_SEAT },
-	pedalo = { make = makePedalo, seat = P_SEAT },
+local KINDS: { [string]: { make: Maker } } = {
+	bike = { make = makeBike },
+	tandem = { make = makeTandem },
+	scooter = { make = makeScooter },
+	pedalo = { make = makePedalo },
 }
 Bikes.KINDS = { "bike", "tandem", "scooter", "pedalo" }
+
+-- Builds `kind` at `at`, scaled by `f` about its origin. Returns the model,
+-- its root, the wheels and the cranks. Each turning part keeps its axle
+-- ("Centre", scaled) and what turns it ("Spin": "wheel" or "crank").
+local function build(kind: string, at: CFrame, colour: Color3, f: number): (Model, BasePart, { BasePart }, { BasePart })
+	local model, root, spinners, turning = KINDS[kind].make(at, colour)
+	model:SetAttribute("Kind", kind)
+	model:SetAttribute("Scale", f)
+	if math.abs(f - 1) > 1e-3 then
+		model:ScaleTo(f)
+	end
+	for _, list in { spinners, turning } do
+		for _, p in list do
+			local centre = p:GetAttribute("Centre")
+			if typeof(centre) == "Vector3" then
+				p:SetAttribute("Centre", centre * f)
+			end
+			p:SetAttribute("Spin", if list == turning then "crank" else "wheel")
+		end
+	end
+	return model, root, spinners, turning
+end
+
+-- A vehicle for a townsperson to ride: everything anchored and placed under
+-- `character` (as it stands), each part remembering where it sits on the
+-- vehicle ("Rest") so screens can move it along and turn the wheels. Sets
+-- the character's "RideOffset" (root to vehicle) and "RideHeight" (root
+-- above the ground). Returns nil if the body can't be measured.
+function Bikes.npcVehicle(character: Model, kind: string, colour: Color3): Model?
+	local body = RideRig.measure(character)
+	local place = RideRig.KINDS[kind] and RideRig.KINDS[kind].rider
+	if not body or not place then
+		return nil
+	end
+	local f = RideRig.scale(body, kind)
+	local rootIn = RideRig.rootIn(body, place, f)
+	local at = body.root.CFrame * rootIn:Inverse()
+	local model, root = build(kind, at, colour, f)
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p:SetAttribute("Rest", root.CFrame:ToObjectSpace(p.CFrame))
+		end
+	end
+	local seat = model:FindFirstChild("BackSeat")
+	if seat and seat:IsA("Seat") then
+		seat.Disabled = true
+	end
+	character:SetAttribute("RideOffset", rootIn:Inverse())
+	character:SetAttribute("RideHeight", rootIn.Y)
+	model.Parent = character
+	return model
+end
 
 -- The sea for pedalos: where you launch (beside the jetty, facing out to
 -- sea) and where you come back to on the sand.
@@ -434,6 +490,7 @@ type Ride = {
 	conns: { RBXScriptConnection },
 }
 local riding: { [any]: Ride } = {}
+local seatPassenger: (seat: Seat, bikeRoot: BasePart, character: Model) -> ()
 
 function Bikes.isRiding(player: Player): boolean
 	return riding[player] ~= nil
@@ -480,6 +537,28 @@ function Bikes.hopOff(player: Player | Model)
 	end
 end
 
+-- Sits a tandem's back rider with their hips on the back saddle, facing
+-- forward (rather than wherever Roblox's seat would put them).
+seatPassenger = function(seat: Seat, bikeRoot: BasePart, character: Model)
+	local body = RideRig.measure(character)
+	local place = RideRig.KINDS.tandem.passenger
+	local bike = seat.Parent
+	if not body or not place or not bike then
+		return
+	end
+	local f = (bike:GetAttribute("Scale") :: number?) or 1
+	local rootIn = RideRig.rootIn(body, place, f)
+	local function fix()
+		local weld = seat:FindFirstChild("SeatWeld")
+		if weld and weld:IsA("Weld") then
+			weld.C0 = bikeRoot.CFrame:ToObjectSpace(seat.CFrame):Inverse() * rootIn
+			weld.C1 = CFrame.identity
+		end
+	end
+	fix()
+	task.defer(fix)
+end
+
 -- Puts this player on a hire (a bike unless `kind` says). Returns false if
 -- they can't ride just now.
 function Bikes.mount(player: Player, kind: string?): boolean
@@ -510,22 +589,23 @@ function Bikes.mountCharacter(player: Player | Model, character: Model?, kind: s
 	}
 	local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
 	-- how far the root is above the ground when standing
-	local ground = if r15 then humanoid.HipHeight + root.Size.Y / 2 else root.Size.Y / 2 + 2
-	ride.ground = ground
-	-- low seats (scooter, pedalo): sit the rider lower down
-	local seatGround = spec.seat.Y + 0.55
-	if r15 and seatGround < ground then
-		humanoid.HipHeight = seatGround - root.Size.Y / 2
-		ground = seatGround
+	ride.ground = if r15 then humanoid.HipHeight + root.Size.Y / 2 else root.Size.Y / 2 + 2
+	-- sized to the rider's legs, with the hips on the saddle: where the
+	-- root sits on the vehicle, and so how high it rides
+	local body = RideRig.measure(character)
+	local place = RideRig.KINDS[k].rider
+	local f = if body then RideRig.scale(body, k) else 1
+	local rootIn = if body then RideRig.rootIn(body, place, f) else CFrame.new(place.seat + Vector3.new(0, 1.2, 0))
+	if r15 then
+		humanoid.HipHeight = rootIn.Y - root.Size.Y / 2
 	end
 	if k == "pedalo" then
 		setGroup(character, "Pedalo")
-		character:PivotTo(LAUNCH * CFrame.new(0, ground + 0.1, spec.seat.Z))
+		character:PivotTo(LAUNCH * rootIn * CFrame.new(0, 0.1, 0))
 	end
 	local colour = COLOURS[math.random(1, #COLOURS)]
-	-- seat under the hips: the vehicle's origin is `ground` below, a little forward
-	local at = root.CFrame * CFrame.new(0, -ground, -spec.seat.Z)
-	local bike, bikeRoot, spinners, turning = spec.make(at, colour)
+	local at = root.CFrame * rootIn:Inverse()
+	local bike, bikeRoot, spinners, turning = build(k, at, colour, f)
 	for _, p in bike:GetDescendants() do
 		if p:IsA("BasePart") and p ~= bikeRoot then
 			local isSpinner = table.find(spinners, p) ~= nil or table.find(turning, p) ~= nil
@@ -553,7 +633,7 @@ function Bikes.mountCharacter(player: Player | Model, character: Model?, kind: s
 	weld.Name = "BikeWeld"
 	weld.Part0 = root
 	weld.Part1 = bikeRoot
-	weld.C0 = CFrame.new(0, -ground, -spec.seat.Z)
+	weld.C0 = rootIn:Inverse()
 	weld.Parent = bikeRoot
 	bike.Parent = character
 	ride.bike = bike
@@ -626,6 +706,7 @@ function Bikes.mountCharacter(player: Player | Model, character: Model?, kind: s
 					passenger = sat
 					sat:SetAttribute("Riding", "passenger")
 					CollectionService:AddTag(sat, "BikeRider")
+					seatPassenger(back, bikeRoot, sat)
 				end
 				prompt.Enabled = occupant == nil
 				humanoid.WalkSpeed = if occupant then kinds.tandem.DuoSpeed or kinds.tandem.Speed else kinds.tandem.Speed
@@ -728,7 +809,7 @@ end
 
 -- A parked one to look at (anchored, no prompt of its own).
 local function parked(folder: Instance, name: string, kind: string, at: CFrame, colour: Color3): Model
-	local model = KINDS[kind].make(at, colour)
+	local model = build(kind, at, colour, if kind == "bike" or kind == "tandem" then 0.85 else 1)
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored = true

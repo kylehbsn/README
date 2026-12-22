@@ -22,6 +22,7 @@ local Plot = require(S.Plot)
 local Weather = require(S.Weather)
 local Rival = require(S.Rival)
 local Bikes = require(S.Bikes)
+local RideRig = require(RS.Shared.RideRig)
 
 local out = {}
 local function step(name, fn)
@@ -31,6 +32,8 @@ end
 
 pcall(Rigs.init)
 World.build()
+local Folk = require(S.Folk)
+pcall(Folk.build, workspace:WaitForChild("Seafront"))
 
 -- Parts of `group` that overlap anything else in the world (ground surfaces
 -- they stand on don't count).
@@ -230,7 +233,6 @@ for _, kind in { "tandem", "scooter" } do
 			assert(friend:GetAttribute("Riding") == nil, "friend still tagged")
 			friend:Destroy()
 		else
-			assert(hum.HipHeight < hip, "scooter seat not lowered")
 			Bikes.hopOff(d)
 		end
 		assert(d:FindFirstChild("HireBike") == nil, "left behind")
@@ -239,6 +241,97 @@ for _, kind in { "tandem", "scooter" } do
 		d:Destroy()
 	end)
 end
+
+
+-- Poses a mounted dummy the way every screen does (turning the joints'
+-- C0 here, which the server does apply), then measures where hands, feet
+-- and hips really are against the grips, pedals and saddle.
+local function checkPose(d, v, place, label)
+	local body = RideRig.measure(d)
+	assert(body, "body has no classic joints")
+	local f = v:GetAttribute("Scale") or 1
+	local vcf = v.PrimaryPart.CFrame
+	local worst = 0
+	for _, crank in { 0, 1.6, 3.2, 4.8 } do
+		local pose = RideRig.pose(body, d.HumanoidRootPart.CFrame, vcf, place, f, crank)
+		local saved = {}
+		for j, t in pose.transforms do
+			saved[j] = j.C0
+			j.C0 = j.C0 * t
+		end
+		task.wait(0.1)
+		local function sole(name)
+			local foot = d:FindFirstChild(name)
+			return (foot.CFrame * CFrame.new(0, -foot.Size.Y / 2, 0)).Position
+		end
+		local hands = math.max((d.LeftHand.Position - vcf:PointToWorldSpace(place.grips.left * f)).Magnitude, (d.RightHand.Position - vcf:PointToWorldSpace(place.grips.right * f)).Magnitude)
+		local feet = math.max((sole("LeftFoot") - pose.feet.left).Magnitude, (sole("RightFoot") - pose.feet.right).Magnitude)
+		local seatTop = vcf:PointToWorldSpace(place.seat * f).Y
+		local lower = d.LowerTorso
+		local butt = lower.Position.Y - lower.Size.Y / 2 - seatTop
+		for j, c in saved do
+			j.C0 = c
+		end
+		worst = math.max(worst, hands)
+		assert(hands < 0.35, label .. ": hands " .. string.format("%.2f", hands) .. " from the grips")
+		assert(feet < 0.15, label .. ": feet " .. string.format("%.2f", feet) .. " off the pedals")
+		assert(butt > -0.05 and butt < 0.7, label .. ": hips " .. string.format("%.2f", butt) .. " above the saddle")
+	end
+	table.insert(out, string.format("     %s posed: hands within %.2f of the grips, feet on the pedals, scale %.2f", label, worst, f))
+end
+
+for _, kind in { "bike", "tandem", "scooter", "pedalo" } do
+	step(kind .. ": rider sits on it, hands on the grips, feet on the pedals", function()
+		local d, hum, root = dummyAt(Vector3.new(0, 500, -20))
+		assert(Bikes.mountCharacter(d, d, kind), "mount failed")
+		local v = d:FindFirstChild("HireBike")
+		if kind ~= "pedalo" then
+			d:PivotTo(CFrame.new(root.Position.X, 500 + hum.HipHeight + root.Size.Y / 2, root.Position.Z))
+		end
+		task.wait(0.3)
+		checkPose(d, v, RideRig.KINDS[kind].rider, kind)
+		if kind == "tandem" then
+			local friend, fh = dummyAt(Vector3.new(-6, 500, -16))
+			friend.HumanoidRootPart.Anchored = false
+			v.BackSeat:Sit(fh)
+			task.wait(0.6)
+			-- sat facing forward with the hips on the back saddle
+			local want = v.PrimaryPart.CFrame * RideRig.rootIn(RideRig.measure(friend), RideRig.KINDS.tandem.passenger, v:GetAttribute("Scale"))
+			local off = (friend.HumanoidRootPart.Position - want.Position).Magnitude
+			assert(off < 0.3, "passenger " .. string.format("%.2f", off) .. " from the back saddle")
+			friend.HumanoidRootPart.Anchored = true
+			checkPose(friend, v, RideRig.KINDS.tandem.passenger, "tandem passenger")
+			friend:Destroy()
+		end
+		Bikes.hopOff(d)
+		d:Destroy()
+	end)
+end
+
+step("townsfolk cyclists ride a real bike, posed like players", function()
+	local templates = RS:FindFirstChild("FolkTemplates")
+	assert(templates, "no folk templates")
+	local n = 0
+	for _, m in templates:GetChildren() do
+		if m:GetAttribute("Role") == "cycle" then
+			n += 1
+			local v = m:FindFirstChild("HireBike")
+			assert(v, m.Name .. " has no bike")
+			assert(typeof(m:GetAttribute("RideOffset")) == "CFrame", "no ride offset")
+			local root = m.HumanoidRootPart
+			-- the wheels reach the ground the client puts the root above
+			local h = m:GetAttribute("RideHeight")
+			local lowestY = math.huge
+			for _, p in v:GetDescendants() do
+				if p:IsA("BasePart") and p.Name == "Wheel" then
+					lowestY = math.min(lowestY, p.Position.Y - p.Size.Y / 2)
+				end
+			end
+			assert(math.abs((root.Position.Y - h) - lowestY) < 0.2, "wheels off the ground by " .. ((root.Position.Y - h) - lowestY))
+		end
+	end
+	assert(n >= 3, "cyclists " .. n)
+end)
 
 step("pedalo: launched onto the water, floats in it, back to the beach after", function()
 	local d, hum, root = dummyAt(Vector3.new(0, 500, 10))
