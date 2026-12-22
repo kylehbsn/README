@@ -223,4 +223,52 @@ step("staff are indoors", function()
 	end
 end)
 
+-- The seaside beyond the plots (world coordinates)
+local function walkWorld(path)
+	for i = 1, #path - 1 do
+		local a, b = path[i], path[i + 1]
+		local dist = math.sqrt((b[1] - a[1]) ^ 2 + (b[3] - a[3]) ^ 2)
+		local n = math.max(1, math.ceil(dist / 0.5))
+		for k = 0, n do
+			local t = k / n
+			local x, z = a[1] + (b[1] - a[1]) * t, a[3] + (b[3] - a[3]) * t
+			local y = a[2] + (b[2] - a[2]) * t
+			local hits = workspace:GetPartBoundsInBox(CFrame.new(x, y + 3.4, z), Vector3.new(2.2, 4.4, 1.4), params)
+			if #hits > 0 then
+				local names = {}
+				for _, h in hits do
+					table.insert(names, h.Name)
+				end
+				error(string.format("blocked at (%.1f, %.1f, %.1f) by %s", x, y, z, table.concat(names, ",")))
+			end
+			-- and there's ground underfoot
+			local down = workspace:Raycast(Vector3.new(x, y + 1, z), Vector3.new(0, -3, 0))
+			if not down then
+				error(string.format("nothing underfoot at (%.1f, %.1f, %.1f)", x, y, z))
+			end
+		end
+	end
+end
+step("walk into the funfair and up the cliff walk", function()
+	walkWorld({ { -318, 0, 8 }, { -338, 0, 12 }, { -338, 0, 26 }, { -459, 0, 26 }, { -459, 0, 146 }, { -459, 0, 150.5 } })
+	walkWorld({ { -452, 0, 150.5 }, { -408, 9.75, 150.5 }, { -402, 9.75, 150.5 }, { -402, 9.75, 155.9 }, { -408, 9.75, 155.9 } })
+	walkWorld({ { -408, 9.75, 155.9 }, { -452, 19.5, 155.9 }, { -459, 19.5, 155.9 }, { -459, 19.5, 150.5 }, { -452, 19.5, 150.5 } })
+	walkWorld({ { -452, 19.5, 150.5 }, { -408, 29.25, 150.5 }, { -402, 29.25, 150.5 }, { -402, 29.25, 155.9 }, { -408, 29.25, 155.9 } })
+	walkWorld({ { -408, 29.25, 155.9 }, { -452, 39, 155.9 }, { -459, 39, 155.9 }, { -459, 39, 168 }, { -432, 39, 174 } })
+end)
+step("walk to the harbour, the shops and the golf", function()
+	walkWorld({ { 318, 0, 8 }, { 330, 0, 8 }, { 346, 0, 18 }, { 380, 0, 40 }, { 400, 0, 52 }, { 420, 0, 62 } })
+	walkWorld({ { 330, 0, 8 }, { 334, 0, 14 }, { 376, 0, -26 } })
+end)
+step("no walking off the ends into the sea", function()
+	for _, x in { -400, 400 } do
+		local hits = workspace:GetPartBoundsInBox(CFrame.new(x, 3, 67.5), Vector3.new(2, 2, 1), params)
+		assert(#hits > 0, "the sea edge is open at x " .. x)
+	end
+	for _, side in { -1, 1 } do
+		local hits = workspace:GetPartBoundsInBox(CFrame.new(side * 471, 3, 40), Vector3.new(1, 2, 2), params)
+		assert(#hits > 0, "the end of the plaza is open on side " .. side)
+	end
+end)
+
 return table.concat(out, "\n")

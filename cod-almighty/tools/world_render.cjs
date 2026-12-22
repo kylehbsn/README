@@ -84,6 +84,17 @@ const VIEWS = {
 	west_air: { pos: [-300, 160, 40], look: [-420, 0, 40], fov: 70 },
 	east_air: { pos: [300, 160, 40], look: [420, 0, 40], fov: 70 },
 	end_eye: { pos: [P[3][0] + 1.5, 8.8, 115], look: [P[3][0] - 6, 5, 141], fov: 75 },
+	fair_air: { pos: [-330, 70, -20], look: [-400, 0, 45], fov: 65 },
+	fair_eye: { pos: [-330, 6, 20], look: [-370, 5, 45], fov: 70 },
+	cliff_eye: { pos: [-440, 12, 100], look: [-430, 20, 155], fov: 70 },
+	cliff_top: { pos: [-436, 45, 180], look: [-380, 30, 60], fov: 70 },
+	harbour_air: { pos: [340, 70, -10], look: [410, 0, 80], fov: 65 },
+	harbour_eye: { pos: [380, 6, 40], look: [420, 2, 90], fov: 70 },
+	shops_eye: { pos: [370, 6, 14], look: [336, 5, 30], fov: 70 },
+	golf_eye: { pos: [380, 12, -30], look: [350, 0, -5], fov: 70 },
+	prom_eye: { pos: [-110, 5, 4], look: [-60, 3, 14], fov: 70 },
+	beach_eye: { pos: [90, 8, 20], look: [100, 0, 50], fov: 70 },
+	gardens: { pos: [0, 20, -150], look: [0, 3, -120], fov: 70 },
 };
 
 const html = `<!doctype html><html><head><style>html,body{margin:0;background:#000}</style>

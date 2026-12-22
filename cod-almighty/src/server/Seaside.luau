@@ -346,6 +346,7 @@ local function stall(parent: Instance, c: Vector3, title: string, colour: Color3
 		end
 	else
 		-- doughnuts: a fryer, a glass case and a heap of sugared rings
+		trim(model, { Name = "DoughnutBench", Size = Vector3.new(4.4, 3.1, 1.8), CFrame = CFrame.new(c + Vector3.new(-1.5, 1.55, 0.6)), Color = Color3.fromRGB(200, 200, 205), Material = Enum.Material.DiamondPlate })
 		trim(model, { Name = "DoughnutFryer", Size = Vector3.new(4, 0.8, 1.6), CFrame = CFrame.new(c + Vector3.new(-1.5, 3.5, 0.6)), Color = Color3.fromRGB(190, 190, 200), Material = Enum.Material.Metal })
 		trim(model, { Name = "DoughnutCase", Size = Vector3.new(3, 1.4, 0.9), CFrame = CFrame.new(c + Vector3.new(2.6, 3.8, -2.6)), Color = Color3.fromRGB(210, 230, 240), Material = Enum.Material.Glass, Transparency = 0.4 })
 		for k = 0, 5 do
@@ -835,7 +836,7 @@ local function washingLines(parent: Instance)
 	local r = Random.new(5)
 	local clothes = { WHITE, BLUE, RED, YELLOW, Color3.fromRGB(240, 150, 190), Color3.fromRGB(120, 200, 140), Color3.fromRGB(60, 60, 70) }
 	for x = -400, 400, 34 do
-		local z0 = -114
+		local z0 = -111.2 -- the backs of the houses
 		-- a little fence round the garden
 		trim(folder, { Name = "GardenFence", Size = Vector3.new(16, 3, 0.3), CFrame = CFrame.new(x, 1.4, z0 - 14), Color = Color3.fromRGB(140, 110, 80), Material = Enum.Material.WoodPlanks })
 		for _, dx in { -8, 8 } do
@@ -929,8 +930,20 @@ function Seaside.build(parent: Instance)
 	for k = 0, 2 do
 		trim(east, { Name = "Nets", Size = Vector3.new(4, 0.8 + k * 0.1, 3), CFrame = CFrame.new(386 + k * 0.8, 0.4 + k * 0.6, 60 - k * 0.3) * CFrame.Angles(0, k * 0.4, 0), Color = ({ Color3.fromRGB(60, 120, 90), Color3.fromRGB(200, 80, 60), Color3.fromRGB(60, 100, 160) })[k + 1], Material = Enum.Material.Fabric })
 	end
-	trim(east, { Name = "Anchor", Size = Vector3.new(0.6, 4, 0.6), CFrame = CFrame.new(364, 2, 26), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
-	trim(east, { Name = "Anchor", Size = Vector3.new(3.6, 0.6, 0.6), CFrame = CFrame.new(364, 0.6, 26), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
+	-- an old ship's anchor on a plinth
+	local iron = Color3.fromRGB(70, 55, 45)
+	local plinth = solid(east, { Name = "AnchorPlinth", Size = Vector3.new(4, 1.2, 2.4), CFrame = CFrame.new(364, 0.6, 26), Color = STONE, Material = Enum.Material.Granite })
+	Build.texture(plinth, "stone", 3, 3, nil, Color3.fromRGB(230, 225, 210))
+	local base = CFrame.new(364, 1.2, 26)
+	trim(east, { Name = "Anchor", Size = Vector3.new(0.5, 5, 0.5), CFrame = base * CFrame.new(0, 3.1, 0), Color = iron, Material = Enum.Material.CorrodedMetal })
+	trim(east, { Name = "Anchor", Size = Vector3.new(2.8, 0.4, 0.4), CFrame = base * CFrame.new(0, 4.9, 0), Color = iron, Material = Enum.Material.CorrodedMetal })
+	trim(east, { Name = "AnchorRing", shape = "Cylinder", Size = Vector3.new(0.2, 1.1, 1.1), CFrame = base * CFrame.new(0, 5.9, 0) * CFrame.Angles(0, math.pi / 2, 0), Color = iron, Material = Enum.Material.CorrodedMetal })
+	for side = -1, 1, 2 do
+		-- the curved arms, sweeping up to pointed flukes
+		trim(east, { Name = "Anchor", Size = Vector3.new(1.8, 0.45, 0.45), CFrame = base * CFrame.new(side * 0.8, 0.95, 0) * CFrame.Angles(0, 0, side * 0.35), Color = iron, Material = Enum.Material.CorrodedMetal })
+		trim(east, { Name = "Anchor", Size = Vector3.new(0.45, 1.4, 0.45), CFrame = base * CFrame.new(side * 1.75, 1.7, 0) * CFrame.Angles(0, 0, side * -0.25), Color = iron, Material = Enum.Material.CorrodedMetal })
+		trim(east, { Name = "AnchorFluke", shape = "Wedge", Size = Vector3.new(0.5, 0.8, 0.9), CFrame = base * CFrame.new(side * 1.95, 2.6, 0) * CFrame.Angles(0, math.pi / 2, 0), Color = iron, Material = Enum.Material.CorrodedMetal })
+	end
 	lifeboatStation(east)
 	rockShop(east, Vector3.new(336, 0, 30))
 	souvenirStall(east, Vector3.new(352, 0, 28))

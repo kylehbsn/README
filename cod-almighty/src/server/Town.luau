@@ -706,7 +706,9 @@ function Town.build(parent: Instance, length: number, crossings: { number })
 		while planted < 12 do
 			local at = Vector3.new(cx + d:NextNumber(-52, 52), 0, d:NextNumber(-76, 12))
 			-- keep off the paths, the beds and the bandstand
-			if math.abs(at.Z + 32) > 8 and math.abs(at.X - band.X) > 8 and (at - band).Magnitude > 26 then
+			-- (the east park's south half has the crazy golf and putting green)
+			local golf = side == 1 and at.Z > -30
+			if not golf and math.abs(at.Z + 32) > 8 and math.abs(at.X - band.X) > 8 and (at - band).Magnitude > 26 then
 				tree(folder, at, d, 1.6, 2.2)
 				planted += 1
 			end

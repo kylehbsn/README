@@ -18,6 +18,7 @@ local Plot = require(S.Plot)
 
 Rigs.init()
 World.build()
+require(S.Folk).build(workspace:WaitForChild("Seafront"))
 require(S.Leaderboard).start()
 require(S.Likes).startBoard(function()
 	return { { name = "Kyle", likes = 3 } }
