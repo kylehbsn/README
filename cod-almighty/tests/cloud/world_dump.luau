@@ -52,52 +52,26 @@ Bikes.start(workspace.Seafront, Instance.new("RemoteEvent"), {
 	end,
 	notify = function() end,
 })
-local rider = Rigs.rig({ skin = Color3.fromRGB(230, 190, 160), shirt = Color3.fromRGB(240, 120, 60), trousers = Color3.fromRGB(50, 70, 120), build = 2 })
-if rider then
-	local hum = rider:FindFirstChildOfClass("Humanoid")
-	local root = rider:FindFirstChild("HumanoidRootPart")
-	rider:PivotTo(CFrame.new(-258, hum.HipHeight + root.Size.Y / 2, 9) * CFrame.Angles(0, math.rad(-80), 0))
-	rider.Name = "BikeRiderDemo"
-	rider.Parent = workspace
-	for _, p in rider:GetDescendants() do
-		if p:IsA("BasePart") then
-			p.Anchored = false
-		end
+-- someone on each hire, posed the way every screen poses them (turning the
+-- joints' C0, which the server applies so the dump shows it)
+local RideRig = require(RS.Shared.RideRig)
+local function posed(r, place, vehicle, crank)
+	local body = RideRig.measure(r)
+	if not body or not vehicle then
+		return
 	end
-	root.Anchored = true
-	Bikes.mountCharacter(rider, rider)
-	for _, j in {
-		{ "UpperTorso", "Waist", CFrame.Angles(math.rad(-12), 0, 0) },
-		{ "RightUpperArm", "RightShoulder", CFrame.Angles(math.rad(50), 0, math.rad(8)) },
-		{ "LeftUpperArm", "LeftShoulder", CFrame.Angles(math.rad(50), 0, math.rad(-8)) },
-		{ "RightUpperLeg", "RightHip", CFrame.Angles(math.rad(50), 0, 0) },
-		{ "LeftUpperLeg", "LeftHip", CFrame.Angles(math.rad(25), 0, 0) },
-		{ "RightLowerLeg", "RightKnee", CFrame.Angles(math.rad(-70), 0, 0) },
-		{ "LeftLowerLeg", "LeftKnee", CFrame.Angles(math.rad(-40), 0, 0) },
-	} do
-		local part = rider:FindFirstChild(j[1])
-		for _, m in (if part then part:GetChildren() else {}) do
-			if m:IsA("Motor6D") and m.Name == j[2] then
-				if not pcall(function()
-					m.C0 = m.C0 * j[3]
-				end) then
-					pcall(function()
-						m.Transform = j[3]
-					end)
-				end
-			end
-		end
+	local pose = RideRig.pose(body, r.HumanoidRootPart.CFrame, vehicle.PrimaryPart.CFrame, place, vehicle:GetAttribute("Scale") or 1, crank)
+	for j, t in pose.transforms do
+		j.C0 = j.C0 * t
 	end
-	task.wait(0.3)
 end
--- someone on each of the other hires
-for _, demo in { { "tandem", Vector3.new(-246, 0, 10), -90 }, { "scooter", Vector3.new(-262, 0, 12.5), 160 }, { "pedalo", Vector3.new(0, 0, 0), 0 } } do
-	local r = Rigs.rig({ skin = Color3.fromRGB(200, 150, 110), shirt = Color3.fromRGB(60, 160, 120), trousers = Color3.fromRGB(60, 60, 70), build = 2 })
+for i, demo in { { "bike", Vector3.new(-258, 0, 9), -80 }, { "tandem", Vector3.new(-246, 0, 10), -90 }, { "scooter", Vector3.new(-262, 0, 12.5), 160 }, { "pedalo", Vector3.new(0, 0, 0), 0 } } do
+	local r = Rigs.rig({ skin = Color3.fromRGB(200, 150, 110), shirt = if i % 2 == 0 then Color3.fromRGB(60, 160, 120) else Color3.fromRGB(240, 120, 60), trousers = Color3.fromRGB(60, 60, 70), build = 2 })
 	if r then
 		local hum = r:FindFirstChildOfClass("Humanoid")
 		local root = r:FindFirstChild("HumanoidRootPart")
 		r:PivotTo(CFrame.new(demo[2] + Vector3.new(0, hum.HipHeight + root.Size.Y / 2, 0)) * CFrame.Angles(0, math.rad(demo[3]), 0))
-		r.Name = "RiderDemo_" .. demo[1]
+		r.Name = if demo[1] == "bike" then "BikeRiderDemo" else "RiderDemo_" .. demo[1]
 		r.Parent = workspace
 		root.Anchored = true
 		Bikes.mountCharacter(r, r, demo[1])
@@ -105,8 +79,47 @@ for _, demo in { { "tandem", Vector3.new(-246, 0, 10), -90 }, { "scooter", Vecto
 		-- settle to the riding hip height (the test rig is anchored)
 		local floorY = if demo[1] == "pedalo" then -2.3 else 0
 		r:PivotTo(CFrame.new(at.X, floorY + hum.HipHeight + root.Size.Y / 2, at.Z) * at.Rotation)
+		local v = r:FindFirstChild("HireBike")
+		task.wait(0.1)
+		posed(r, RideRig.KINDS[demo[1]].rider, v, 0.7)
+		if demo[1] == "tandem" and v then
+			local friend = Rigs.rig({ skin = Color3.fromRGB(240, 200, 170), shirt = Color3.fromRGB(90, 140, 230), trousers = Color3.fromRGB(40, 40, 50), build = 1 })
+			if friend then
+				friend.Name = "RiderDemo_passenger"
+				friend:PivotTo(at * CFrame.new(0, 0, 3))
+				friend.Parent = workspace
+				v.BackSeat:Sit(friend:FindFirstChildOfClass("Humanoid"))
+				task.wait(0.4)
+				friend.HumanoidRootPart.Anchored = true
+				posed(friend, RideRig.KINDS.tandem.passenger, v, 0.7)
+			end
+		end
 	end
 end
+-- a townsperson cycling along the cycle lane (as client/Life places them)
+local templates = RS:FindFirstChild("FolkTemplates")
+for _, m in (if templates then templates:GetChildren() else {}) do
+	if m:GetAttribute("Role") == "cycle" then
+		local c = m:Clone()
+		local root = c.HumanoidRootPart
+		local cf = CFrame.lookAt(Vector3.new(-236, c:GetAttribute("RideHeight"), 1.7), Vector3.new(-237, c:GetAttribute("RideHeight"), 1.7))
+		root.Anchored = true
+		root.CFrame = cf
+		c.Name = "CyclistDemo"
+		c.Parent = workspace
+		local v = c.HireBike
+		local vcf = cf * c:GetAttribute("RideOffset")
+		for _, p in v:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.CFrame = vcf * p:GetAttribute("Rest")
+			end
+		end
+		task.wait(0.1)
+		posed(c, RideRig.KINDS.bike.rider, v, 2.2)
+		break
+	end
+end
+task.wait(0.3)
 -- Greasy Gary parked outside plot 2, and the rating board on plot 1
 local Rival = require(S.Rival)
 local fake = { Name = "Fake", DisplayName = "Fake", Parent = game, UserId = -2 }
