@@ -59,7 +59,7 @@ local function fryer(folder: Instance, ctx: Ctx, x: number, z: number, size: num
 		Color = OIL,
 		Material = Enum.Material.Neon,
 	})
-	part(folder, { Name = "Handle", Size = Vector3.new(0.3, 0.3, 2), CFrame = at(x, h + 0.5, z + d / 2 + 0.1), Color = STEEL, CanCollide = false })
+	part(folder, { Name = "Handle", Size = Vector3.new(0.3, 0.3, 2), CFrame = at(x, h + 0.15, z + d / 2 + 0.1), Color = STEEL, CanCollide = false })
 	steam(oil, 3 + size * 2)
 	local bubbles = Instance.new("ParticleEmitter")
 	bubbles.Rate = 6
@@ -461,6 +461,10 @@ local builders: { [string]: Builder } = {
 		if not Build.decal(board, "shop_sign", Enum.NormalId.Front) then
 			Build.label(board, Enum.NormalId.Front, "COD ALMIGHTY", Color3.fromRGB(255, 230, 90))
 		end
+		-- bolted to the roof on two steel legs
+		for _, x in { -4.5, 4.5 } do
+			part(folder, { Name = "SignLeg", Size = Vector3.new(0.3, 0.6, 0.3), CFrame = ctx.at(x, ctx.info.roofY + 0.3, 7.2), Color = STEEL })
+		end
 	end,
 	sausage = function(folder, ctx)
 		part(folder, {
@@ -470,6 +474,11 @@ local builders: { [string]: Builder } = {
 			CFrame = ctx.at(-4, ctx.info.roofY + 2.5, 4) * CFrame.Angles(0, 0, math.rad(20)),
 			Color = Color3.fromRGB(190, 95, 60),
 		})
+		-- speared on a giant fork stood on the roof
+		part(folder, { Name = "SausageFork", Size = Vector3.new(0.25, 2.3, 0.25), CFrame = ctx.at(-4, ctx.info.roofY + 1.15, 4), Color = STEEL })
+		for _, dz in { -0.25, 0.25 } do
+			part(folder, { Name = "SausageFork", Size = Vector3.new(0.12, 0.9, 0.12), CFrame = ctx.at(-4, ctx.info.roofY + 2.6, 4 + dz), Color = STEEL })
+		end
 	end,
 	deckchairs = function(folder, ctx)
 		local at = ctx.at
@@ -1429,7 +1438,7 @@ local builders: { [string]: Builder } = {
 				end
 			end
 		end
-		sign("PrizeSign", ix1 - 0.2, 6.6, pz0, ix1 - 0.13, 8, pz1, "PRIZES", Color3.fromRGB(255, 230, 90), Enum.NormalId.Left)
+		sign("PrizeSign", ix1 - 0.18, 6.6, pz0, ix1 - 0.11, 8, pz1, "PRIZES", Color3.fromRGB(255, 230, 90), Enum.NormalId.Left)
 
 		-- the change booth by the door
 		local kx0, kx1, kz0, kz1 = ix0 + 0.2, ix0 + 4, iz0 + 0.2, iz0 + 2.4
@@ -1437,6 +1446,9 @@ local builders: { [string]: Builder } = {
 		slab("ChangeBooth", kx1 - 0.4, 0.06, kz0 + 0.4, kx1, 3.2, kz1, Color3.fromRGB(240, 235, 225), Enum.Material.SmoothPlastic, true)
 		slab("ChangeCounter", kx0, 3.2, kz0 - 0.1, kx1 + 0.1, 3.35, kz1 + 0.1, GOLD, Enum.Material.Metal)
 		sign("ChangeSign", kx0 + 0.4, 5.2, kz1 - 0.08, kx1 - 0.2, 6.2, kz1, "CHANGE", Color3.fromRGB(120, 240, 255), Enum.NormalId.Back)
+		for _, rx in { kx0 + 0.7, kx1 - 0.5 } do
+			slab("ChangeSignRod", rx - 0.03, 6.2, kz1 - 0.07, rx + 0.03, h - 0.2, kz1 - 0.01, Color3.fromRGB(150, 150, 155), Enum.Material.Metal)
+		end
 		for c = 0, 3 do
 			trimPart(folder, { Name = "CoinStack", shape = "Cylinder", Size = Vector3.new(0.3 + c * 0.08, 0.35, 0.35), CFrame = at(kx0 + 0.6 + c * 0.5, 3.35 + (0.3 + c * 0.08) / 2, kz0 + 0.6) * UPRIGHT, Color = GOLD, Material = Enum.Material.Metal })
 		end

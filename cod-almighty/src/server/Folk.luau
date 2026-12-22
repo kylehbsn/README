@@ -197,6 +197,8 @@ local function sandcastleKid(parent: Instance, r: Random, at: Vector3)
 	end
 	local flag = piece({ Name = "CastleFlag", Size = Vector3.new(0.05, 0.4, 0.5), CFrame = CFrame.new(castle + Vector3.new(0, 3, 0.25)), Color = Color3.fromRGB(240, 70, 70), Anchored = true, CanCollide = false, CanQuery = false })
 	flag.Parent = parent
+	local stick = piece({ Name = "CastleFlagStick", Size = Vector3.new(0.05, 1, 0.05), CFrame = CFrame.new(castle + Vector3.new(0, 2.8, 0)), Color = Color3.fromRGB(200, 170, 120), Anchored = true, CanCollide = false, CanQuery = false })
+	stick.Parent = parent
 	local bucket = piece({ Name = "Bucket", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 0.8, 0.8), CFrame = CFrame.new(at + Vector3.new(1.6, 0.45, -1)) * CFrame.Angles(0, 0, math.pi / 2), Color = SWIM[r:NextInteger(1, #SWIM)], Anchored = true, CanCollide = false, CanQuery = false })
 	bucket.Parent = parent
 	local m = person(r, "child")
@@ -342,7 +344,7 @@ function Folk.build(seafront: Instance)
 	stand(folder, r, "old", Vector3.new(398, 0, 55.2), Vector3.new(398, 0, 70))
 	stand(folder, r, "adult", Vector3.new(402.4, 0, 55.4), Vector3.new(401, 0, 70))
 	-- golfers on the crazy golf
-	stand(folder, r, "adult", Vector3.new(338, 0.3, -15), Vector3.new(350, 0.3, -15))
+	stand(folder, r, "adult", Vector3.new(341.5, 0.3, -15), Vector3.new(350, 0.3, -15))
 	stand(folder, r, "child", Vector3.new(352.5, 0.3, 3), Vector3.new(362, 0.3, 3))
 	-- funfair: people at the stalls and waiting by the carousel
 	stand(folder, r, "child", Vector3.new(-440, 0, 53.6), Vector3.new(-440, 0, 60))

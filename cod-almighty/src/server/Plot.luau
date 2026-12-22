@@ -189,7 +189,8 @@ function Plot.new(index: number): Plot
 		return Build.part(model, props :: any)
 	end
 	local function tat(x: number, y: number, z: number): CFrame
-		return self:at(15 + x, y, 7.5 + z)
+		-- (x 17: clear of the shop's corner pillar and drainpipe at every stage)
+		return self:at(17 + x, y, 7.5 + z)
 	end
 	local stand = till("TillStand", Vector3.new(4.4, 2.8, 2.2), tat(0, 1.5, 0), Color3.fromRGB(150, 100, 60), Enum.Material.WoodPlanks)
 	Build.texture(stand, "planks", 4, 4)
@@ -228,11 +229,11 @@ function Plot.new(index: number): Plot
 	till("TipJar", Vector3.new(0.6, 0.45, 0.45), tat(-1.95, 3.4, 0.7) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(225, 240, 245), Enum.Material.Glass, { shape = "Cylinder", Transparency = 0.5 })
 	till("TipCoins", Vector3.new(0.2, 0.38, 0.38), tat(-1.95, 3.2, 0.7) * CFrame.Angles(0, 0, math.pi / 2), gold, Enum.Material.Metal, { shape = "Cylinder" })
 	-- collect mat: a dark rubber surround with the glowing golden pad inside
-	till("TillMat", Vector3.new(5.6, 0.2, 4.6), self:at(15, 0.15, 11), Color3.fromRGB(45, 42, 40), Enum.Material.Rubber, { CanCollide = false })
+	till("TillMat", Vector3.new(5.6, 0.2, 4.6), self:at(17, 0.15, 11), Color3.fromRGB(45, 42, 40), Enum.Material.Rubber, { CanCollide = false })
 	local pad = Build.part(model, {
 		Name = "TillPad",
 		Size = Vector3.new(4.8, 0.3, 3.8),
-		CFrame = self:at(15, 0.25, 11),
+		CFrame = self:at(17, 0.25, 11),
 		Color = Build.rgb(Config.Colours.Till),
 		Material = Enum.Material.Neon,
 		CanCollide = false,
