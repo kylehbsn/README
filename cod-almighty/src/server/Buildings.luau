@@ -85,14 +85,14 @@ Buildings.Info.Pier = Buildings.Info.Shop
 -- a wide platform. The beach and sea around it are kept clear (see World).
 Buildings.Pier = {
 	y = 3.8, -- top of the deck
-	x0 = -1, -- the walkway (and ramp) between these
-	x1 = 4,
+	x0 = -6, -- the walkway (and ramp) between these: about 5 m wide
+	x1 = 9,
 	rampZ0 = 30, -- ramp foot on the promenade
 	walkZ0 = 35.6, -- top of the ramp, just short of the railing
 	platZ0 = 92, -- the platform at the end
-	platZ1 = 124,
-	platX0 = -12,
-	platX1 = 15,
+	platZ1 = 162, -- the platform is about 27 m by 23 m, room for life-size rides
+	platX0 = -38,
+	platX1 = 41,
 	shoreZ = 86, -- where the sand meets the sea (the sea wall)
 }
 
@@ -801,17 +801,17 @@ local function pier(folder: Instance, at: At)
 		local post = Build.part(folder, {
 			Name = "PierLeg",
 			shape = "Cylinder",
-			Size = Vector3.new(h, 0.9, 0.9),
+			Size = Vector3.new(h, 1.4, 1.4), -- about 0.5 m across, like real piles
 			CFrame = at(x, bottom + h / 2, z) * upright,
 			Color = pile:Lerp(Color3.fromRGB(70, 60, 55), (x * 7 + z) % 3 / 6),
 			Material = Enum.Material.Wood,
 		})
 		post.CastShadow = true
 		if bottom < -2 then
-			trim({ Name = "PierLegWeed", shape = "Cylinder", Size = Vector3.new(1.4, 1, 1), CFrame = at(x, -2.6, z) * upright, Color = weed, Material = Enum.Material.Grass })
+			trim({ Name = "PierLegWeed", shape = "Cylinder", Size = Vector3.new(1.4, 1.5, 1.5), CFrame = at(x, -2.6, z) * upright, Color = weed, Material = Enum.Material.Grass })
 		end
 		-- an iron collar where the pile meets the beam
-		trim({ Name = "PierLegCollar", shape = "Cylinder", Size = Vector3.new(0.3, 1.02, 1.02), CFrame = at(x, P.y - deckT - 0.75, z) * upright, Color = Color3.fromRGB(50, 50, 55), Material = Enum.Material.Metal })
+		trim({ Name = "PierLegCollar", shape = "Cylinder", Size = Vector3.new(0.3, 1.55, 1.55), CFrame = at(x, P.y - deckT - 0.75, z) * upright, Color = Color3.fromRGB(50, 50, 55), Material = Enum.Material.Metal })
 	end
 	-- a cap beam across the top of each row of piles, carrying the deck
 	local function capBeam(x0: number, x1: number, z: number)
@@ -832,11 +832,12 @@ local function pier(folder: Instance, at: At)
 		end
 	end
 	for z = 40, P.platZ0 - 4, 8 do
-		leg(P.x0 + 0.4, z)
-		leg(P.x1 - 0.4, z)
+		leg(P.x0 + 0.7, z)
+		leg(P.x1 - 0.7, z)
+		leg((P.x0 + P.x1) / 2, z) -- a middle pile: the walkway is 5 m wide
 		capBeam(P.x0 - 0.3, P.x1 + 0.3, z)
 		if (z - 40) % 16 == 0 then
-			brace(P.x0 + 0.4, P.x1 - 0.4, z, if z < P.shoreZ then -2 else -10)
+			brace(P.x0 + 0.7, P.x1 - 0.7, z, if z < P.shoreZ then -2 else -10)
 		end
 	end
 	for z = P.platZ0 + 2, P.platZ1 - 1, 10 do
@@ -846,7 +847,7 @@ local function pier(folder: Instance, at: At)
 		capBeam(P.platX0 - 0.3, P.platX1 + 0.3, z)
 	end
 	-- stringers under the walkway, and edge boards (fascia) all round the deck
-	for _, x in { P.x0 + 0.4, P.x1 - 0.4 } do
+	for _, x in { P.x0 + 0.7, (P.x0 + P.x1) / 2, P.x1 - 0.7 } do
 		trim({ Name = "PierStringer", Size = Vector3.new(0.5, 0.5, P.platZ0 - P.walkZ0), CFrame = at(x, P.y - deckT - 0.25, (P.walkZ0 + P.platZ0) / 2), Color = dark, Material = Enum.Material.Wood })
 	end
 	local function fascia(x0: number, z0: number, x1: number, z1: number)
@@ -976,14 +977,14 @@ local function pier(folder: Instance, at: At)
 	guard(P.platX0, P.platZ0, P.platX0, P.platZ1)
 	guard(P.platX1, P.platZ0, P.platX1, P.platZ1)
 	guard(P.platX0, P.platZ1, P.platX1, P.platZ1)
-	-- An entrance arch at the top of the ramp: two iron columns standing on
-	-- the sand beside the deck, a curved crown with the name, and lanterns.
+	-- An entrance arch at the top of the ramp (about 4.5 m to the board):
+	-- two iron columns standing on the sand beside the deck, a curved crown with the name, and lanterns.
 	local archZ = 37.4 -- just clear of the sea wall below
 	local navy = Color3.fromRGB(30, 45, 85)
 	local cream = Color3.fromRGB(245, 240, 225)
 	local gilt = Color3.fromRGB(215, 175, 80)
 	for _, x in { P.x0 - 0.5, P.x1 + 0.5 } do
-		local h = P.y + 8.1 + 2 -- from the sand (y -2) up to the crown
+		local h = P.y + 13.1 + 2 -- from the sand (y -2) up to the crown
 		trim({ Name = "PierArchPlinth", Size = Vector3.new(1.3, 1.2, 1.3), CFrame = at(x, -1.4, archZ), Color = Color3.fromRGB(200, 195, 185), Material = Enum.Material.Concrete })
 		Build.part(folder, {
 			Name = "PierArchPost",
@@ -993,23 +994,23 @@ local function pier(folder: Instance, at: At)
 			Color = cream,
 			Material = Enum.Material.Metal,
 		})
-		for _, y in { P.y + 0.2, P.y + 7.6 } do
+		for _, y in { P.y + 0.2, P.y + 12.6 } do
 			trim({ Name = "PierArchCollar", shape = "Cylinder", Size = Vector3.new(0.3, 0.95, 0.95), CFrame = at(x, y, archZ) * upright, Color = gilt, Material = Enum.Material.Metal })
 		end
-		trim({ Name = "PierArchFinial", shape = "Ball", Size = Vector3.new(0.8, 0.8, 0.8), CFrame = at(x, P.y + 8.5, archZ), Color = gilt, Material = Enum.Material.Metal })
+		trim({ Name = "PierArchFinial", shape = "Ball", Size = Vector3.new(0.8, 0.8, 0.8), CFrame = at(x, P.y + 13.5, archZ), Color = gilt, Material = Enum.Material.Metal })
 	end
 	local span = w + 1
 	local sign = Build.part(folder, {
 		Name = "PierArchSign",
-		Size = Vector3.new(span, 1.4, 0.3),
-		CFrame = at(cx, P.y + 6.9, archZ),
+		Size = Vector3.new(span, 2.2, 0.3),
+		CFrame = at(cx, P.y + 11.9, archZ),
 		Color = navy,
 	})
-	trim({ Name = "PierArchFrame", Size = Vector3.new(span + 0.2, 0.18, 0.4), CFrame = at(cx, P.y + 7.65, archZ), Color = gilt, Material = Enum.Material.Metal })
-	trim({ Name = "PierArchFrame", Size = Vector3.new(span + 0.2, 0.18, 0.4), CFrame = at(cx, P.y + 6.15, archZ), Color = gilt, Material = Enum.Material.Metal })
+	trim({ Name = "PierArchFrame", Size = Vector3.new(span + 0.2, 0.18, 0.4), CFrame = at(cx, P.y + 13.05, archZ), Color = gilt, Material = Enum.Material.Metal })
+	trim({ Name = "PierArchFrame", Size = Vector3.new(span + 0.2, 0.18, 0.4), CFrame = at(cx, P.y + 10.75, archZ), Color = gilt, Material = Enum.Material.Metal })
 	-- a half-moon crown above the board
-	trim({ Name = "PierArchCrown", shape = "Cylinder", Size = Vector3.new(0.25, 3, 3), CFrame = at(cx, P.y + 7.7, archZ) * CFrame.Angles(0, math.pi / 2, 0), Color = navy })
-	trim({ Name = "PierArchStar", shape = "Ball", Size = Vector3.new(0.5, 0.5, 0.5), CFrame = at(cx, P.y + 9.35, archZ), Color = gilt, Material = Enum.Material.Neon })
+	trim({ Name = "PierArchCrown", shape = "Cylinder", Size = Vector3.new(0.25, 4, 4), CFrame = at(cx, P.y + 13.1, archZ) * CFrame.Angles(0, math.pi / 2, 0), Color = navy })
+	trim({ Name = "PierArchStar", shape = "Ball", Size = Vector3.new(0.5, 0.5, 0.5), CFrame = at(cx, P.y + 15.15, archZ), Color = gilt, Material = Enum.Material.Neon })
 	for _, face in { Enum.NormalId.Back, Enum.NormalId.Front } do
 		local t = Build.label(sign, face, "PIER", cream)
 		t.Font = Enum.Font.Bodoni

@@ -62,7 +62,7 @@ const VIEWS = {
 	my_pier: { pos: [P[3][0] - 45, 40, 30], look: [P[3][0], 2, 85], fov: 60 },
 	pier_walk: { pos: [P[3][0] + 1.5, 9, 6], look: [P[3][0] + 1.5, 6, 70], fov: 70 },
 	pier_end: { pos: [P[3][0] + 1.5, 11, 66], look: [P[3][0] + 1.5, 6, 104], fov: 75 },
-	sign_close: { pos: [P[3][0] + 1.5, 8.3, 58], look: [P[3][0] + 1.5, 12.5, 72.6], fov: 70 },
+	sign_close: { pos: [P[3][0] + 1.5, 8.3, 56], look: [P[3][0] + 1.5, 15, 72.6], fov: 70 },
 	sign_far: { pos: [P[3][0] + 1.5, 9, 22], look: [P[3][0] + 1.5, 10, 72], fov: 55 },
 	bench_eye: { pos: [P[3][0] - 3, 8.3, 85], look: [P[3][0] - 10.6, 5, 83.5], fov: 70 },
 	lamps_eye: { pos: [P[3][0] + 1.5, 8.3, 38], look: [P[3][0] + 1.5, 7, 60], fov: 70 },
@@ -72,6 +72,14 @@ const VIEWS = {
 	fishing_eye: { pos: [P[3][0] + 1.5, 8.3, 32], look: [P[3][0] + 3, 5, 44], fov: 70 },
 	cart_eye: { pos: [P[3][0] + 1.5, 8.3, 82], look: [P[3][0] - 7.5, 5, 76.5], fov: 70 },
 	pier_side: { pos: [P[3][0] + 40, 14, 100], look: [P[3][0], 6, 98], fov: 65 },
+	pier_air: { pos: [P[3][0] - 70, 70, 30], look: [P[3][0], 10, 110], fov: 60 },
+	wheel_eye: { pos: [P[3][0] + 4, 8.8, 96], look: [P[3][0] - 24, 26, 108], fov: 75 },
+	wheel_far: { pos: [P[3][0] + 1.5, 9, 10], look: [P[3][0] - 10, 22, 100], fov: 65 },
+	helter_eye: { pos: [P[3][0] + 6, 8.8, 80], look: [P[3][0] + 28, 22, 98], fov: 75 },
+	arcade_eye: { pos: [P[3][0] + 27, 8.8, 104], look: [P[3][0] + 27, 7, 140], fov: 75 },
+	arcade_in: { pos: [P[3][0] + 27, 8.8, 120], look: [P[3][0] + 27, 6, 141], fov: 75 },
+	kiosk_eye: { pos: [P[3][0] + 1.5, 8.8, 70], look: [P[3][0] + 14, 6, 80], fov: 70 },
+	end_eye: { pos: [P[3][0] + 1.5, 8.8, 115], look: [P[3][0] - 6, 5, 141], fov: 75 },
 };
 
 const html = `<!doctype html><html><head><style>html,body{margin:0;background:#000}</style>

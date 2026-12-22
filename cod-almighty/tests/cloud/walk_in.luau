@@ -88,11 +88,17 @@ end)
 step("walk out along the pier", function()
 	local P = Buildings.Pier
 	local y, x = P.y, (P.x0 + P.x1) / 2
-	walk(pier, { { x, 0, 24 }, { x, 0, P.rampZ0 }, { x, y, P.walkZ0 }, { x, y, P.platZ0 }, { x, y, 118 } })
-	-- round the platform: to the kiosk hatch, the benches and the telescopes
-	walk(pier, { { x, y, 100 }, { 7.5, y, 96.5 } })
-	walk(pier, { { x, y, 100 }, { -8.5, y, 103.5 } })
-	walk(pier, { { x, y, 112 }, { 11.5, y, 119.6 } })
+	walk(pier, { { x, 0, 24 }, { x, 0, P.rampZ0 }, { x, y, P.walkZ0 }, { x, y, P.platZ0 }, { x, y, 150 } })
+	-- round the platform: to the kiosk and ice cream hatches, the wheel's
+	-- boarding platform, the helter skelter door, the arcade, the benches
+	-- and the telescopes
+	walk(pier, { { x, y, 100 }, { 8.5, y, 99.5 } })
+	walk(pier, { { x, y, 100 }, { -4.5, y, 100.5 } })
+	walk(pier, { { x, y, 128 }, { -14, y, 128 }, { -14.6, y, 128 }, { -16.6, y + 1.2, 128 }, { -24, y + 1.2, 128 } })
+	walk(pier, { { x, y, 106 }, { 28, y, 107 } })
+	walk(pier, { { x, y, 132 }, { 27, y, 134 }, { 27, y, 152 } })
+	walk(pier, { { x, y, 150 }, { -12.5, y, 156 } })
+	walk(pier, { { x, y, 150 }, { 6, y, 157.5 } })
 end)
 step("the pier's sea gate is open only on a pier", function()
 	assert(pier.seaGate.CanCollide == false, "pier plot's sea gate is shut")
@@ -139,19 +145,22 @@ step("pier rides are set up and swing clear", function()
 	end
 	-- same maths as the client's Rides: turn about the hub's own X axis
 	local hubCF = hub.CFrame
-	local hang = hub:GetAttribute("Hang")
 	for _, g in folder:GetChildren() do
-		if g.Name == "Gondola" then
-			local anchor = hubCF:PointToObjectSpace(g.Position + Vector3.new(0, hang, 0))
-			for k = 0, 35 do
-				local a = k / 36 * math.pi * 2
-				local pos = (hubCF * CFrame.Angles(a, 0, 0) * CFrame.new(anchor)).Position - Vector3.new(0, hang, 0)
+		if string.sub(g.Name, 1, 7) == "Gondola" then
+			local pivot = g:GetAttribute("Pivot")
+			local anchor = hubCF:PointToObjectSpace(pivot)
+			local offset = g.Position - pivot
+			for k = 0, 47 do
+				local a = k / 48 * math.pi * 2
+				local pos = (hubCF * CFrame.Angles(a, 0, 0) * CFrame.new(anchor)).Position + offset
 				clash(CFrame.new(pos), g.Size * 0.95, "gondola")
-				clash(CFrame.new(pos + Vector3.new(0, 1.9, 0)), Vector3.new(1.8, 2.6, 1.2), "rider")
+				if g.Name == "Gondola" then
+					clash(CFrame.new(pos + Vector3.new(0, 1.9, 0)), Vector3.new(1.8, 2.6, 1.2), "rider")
+				end
 			end
 		end
 	end
-	-- helter skelter rider (radius 3.1, from the top down to the deck)
+	-- helter skelter rider (same path as the client, from the door's numbers)
 	local tower
 	for _, t in CS:GetTagged("HelterSkelter") do
 		if pier.model:IsAncestorOf(t) then
@@ -162,12 +171,13 @@ step("pier rides are set up and swing clear", function()
 	local qp2 = OverlapParams.new()
 	qp2.FilterType = Enum.RaycastFilterType.Exclude
 	qp2.FilterDescendantsInstances = { tower.Parent }
-	local c = tower.Position
-	local deck = c.Y - tower.Size.X / 2
-	for k = 0, 60 do
-		local s = k / 60
-		local a = s * 2.5 * math.pi * 2
-		local pos = Vector3.new(c.X + math.cos(a) * 3.1, deck + 12 - s * 11 + 1.6, c.Z + math.sin(a) * 3.1)
+	local c = tower:GetAttribute("Centre")
+	local deck = c.Y
+	local turns, top, R, start = tower:GetAttribute("Turns"), tower:GetAttribute("Top"), tower:GetAttribute("SlideR"), tower:GetAttribute("Start")
+	for k = 0, 160 do
+		local s = k / 160
+		local a = start + s * turns * math.pi * 2
+		local pos = Vector3.new(c.X + math.cos(a) * R, deck + top - 1 - s * (top - 2) + 1.6, c.Z + math.sin(a) * R)
 		for _, h in workspace:GetPartBoundsInBox(CFrame.new(pos), Vector3.new(1.6, 2.4, 1.6), qp2) do
 			if h.Transparency < 1 and h.Name ~= "PierPlatform" then
 				error("slider hits " .. h:GetFullName() .. " at " .. tostring(s))

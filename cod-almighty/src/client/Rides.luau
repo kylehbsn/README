@@ -33,7 +33,9 @@ local player = Players.LocalPlayer
 -- Big wheels ------------------------------------------------------------------
 
 type Spinner = { part: BasePart, rel: CFrame }
-type Hanger = { part: BasePart, anchor: Vector3, rot: CFrame, hang: number }
+-- A car part hangs from its pivot (on the rim) and stays upright: it sits
+-- `offset` from the pivot wherever the wheel has turned it to.
+type Hanger = { part: BasePart, anchor: Vector3, rot: CFrame, offset: Vector3 }
 type Wheel = {
 	hub: BasePart,
 	hubCF: CFrame,
@@ -65,13 +67,18 @@ local function addWheel(inst: Instance)
 			if p.Name == "Spoke" or p.Name == "Rim" or p.Name == "WheelBulb" then
 				table.insert(w.spinners, { part = p, rel = w.hubCF:ToObjectSpace(p.CFrame) })
 				table.insert(w.parts, p)
-			elseif p.Name == "Gondola" then
-				local h = if type(hang) == "number" then hang else 1.4
+			elseif string.sub(p.Name, 1, 7) == "Gondola" then
+				local pivot = p:GetAttribute("Pivot")
+				if typeof(pivot) ~= "Vector3" then
+					local h = if type(hang) == "number" then hang else 1.4
+					pivot = p.Position + UP * h
+				end
+				local pv = pivot :: Vector3
 				table.insert(w.gondolas, {
 					part = p,
-					anchor = w.hubCF:PointToObjectSpace(p.Position + UP * h),
+					anchor = w.hubCF:PointToObjectSpace(pv),
 					rot = p.CFrame.Rotation,
-					hang = h,
+					offset = p.Position - pv,
 				})
 				table.insert(w.parts, p)
 			end
@@ -81,7 +88,7 @@ local function addWheel(inst: Instance)
 end
 
 local function gondolaPos(w: Wheel, g: Hanger, angle: number): Vector3
-	return (w.hubCF * CFrame.Angles(angle, 0, 0) * CFrame.new(g.anchor)).Position - UP * g.hang
+	return (w.hubCF * CFrame.Angles(angle, 0, 0) * CFrame.new(g.anchor)).Position + g.offset
 end
 
 local function spinWheels()
@@ -189,6 +196,9 @@ local function rideWheel(prompt: ProximityPrompt)
 	local best: Hanger? = nil
 	local lowest = math.huge
 	for _, g in wheel.gondolas do
+		if g.part.Name ~= "Gondola" then
+			continue -- board the car itself, not its roof or arms
+		end
 		local y = gondolaPos(wheel, g, angle0).Y
 		if y < lowest then
 			lowest = y
@@ -218,23 +228,37 @@ local function slide(prompt: ProximityPrompt)
 	if not tower or not tower:IsA("BasePart") then
 		return
 	end
-	local turns = tower:GetAttribute("Turns")
-	local top = tower:GetAttribute("Top")
-	local nTurns = if type(turns) == "number" then turns else 2.5
-	local topY = if type(top) == "number" then top else 12
-	local centre = tower.Position
-	local deck = centre.Y - tower.Size.X / 2
-	local CLIMB, SLIDE, R = 1.2, 4.2, 3.1
+	-- the ride's shape comes from attributes on the part with the prompt
+	-- (the door at the foot of the tower), with the old small tower's
+	-- numbers as a fallback
+	local function num(name: string, default: number): number
+		local v = tower:GetAttribute(name)
+		return if type(v) == "number" then v else default
+	end
+	local nTurns = num("Turns", 2.5)
+	local topY = num("Top", 12)
+	local R = num("SlideR", 3.1)
+	local start = num("Start", 0)
+	local CLIMB, SLIDE = num("Climb", 1.2), num("Slide", 4.2)
+	local exitR = num("ExitR", 4.6)
+	local c = tower:GetAttribute("Centre")
+	local centre: Vector3, deck: number
+	if typeof(c) == "Vector3" then
+		centre, deck = c, c.Y
+	else
+		centre = tower.Position
+		deck = centre.Y - tower.Size.X / 2
+	end
 	local function at(s: number): Vector3
-		local a = s * nTurns * math.pi * 2
-		local h = topY - s * (topY - 1)
+		local a = start + s * nTurns * math.pi * 2
+		local h = topY - 1 - s * (topY - 2)
 		return Vector3.new(centre.X + math.cos(a) * R, deck + h + 1.6, centre.Z + math.sin(a) * R)
 	end
 	local played = false
 	ride(function(elapsed: number): CFrame?
 		if elapsed < CLIMB then
 			-- up the stairs inside the tower
-			local y = deck + 3 + (topY - 1) * (elapsed / CLIMB)
+			local y = deck + 3 + (topY - 2) * (elapsed / CLIMB)
 			return CFrame.new(centre.X, y, centre.Z)
 		end
 		local s = (elapsed - CLIMB) / SLIDE
@@ -255,8 +279,8 @@ local function slide(prompt: ProximityPrompt)
 		end
 		return CFrame.lookAt(pos, pos + dir)
 	end, function(): CFrame
-		local a = nTurns * math.pi * 2
-		local out = Vector3.new(centre.X + math.cos(a) * 4.6, deck + 3, centre.Z + math.sin(a) * 4.6)
+		local a = start + nTurns * math.pi * 2
+		local out = Vector3.new(centre.X + math.cos(a) * exitR, deck + 3, centre.Z + math.sin(a) * exitR)
 		return CFrame.new(out)
 	end, true, false)
 end

@@ -263,16 +263,16 @@ function World.build(): Folder
 		table.insert(lampXs, x)
 		Build.part(deco, {
 			Name = "Lamp",
-			Size = Vector3.new(0.6, 10, 0.6),
-			CFrame = CFrame.new(x, 5, 14.5),
+			Size = Vector3.new(0.7, 14, 0.7), -- about 4.8 m, like a real promenade lamp
+			CFrame = CFrame.new(x, 7, 14.5),
 			Color = Color3.fromRGB(40, 150, 140),
 			Material = Enum.Material.Metal,
 		})
 		local lampTop = Build.part(deco, {
 			Name = "LampTop",
 			shape = "Ball",
-			Size = Vector3.new(1.6, 1.6, 1.6),
-			CFrame = CFrame.new(x, 10.5, 14.5),
+			Size = Vector3.new(1.8, 1.8, 1.8),
+			CFrame = CFrame.new(x, 14.6, 14.5),
 			Color = Color3.fromRGB(255, 250, 220),
 			Material = Enum.Material.Neon,
 		})
@@ -285,7 +285,7 @@ function World.build(): Folder
 		glow.Parent = lampTop
 		CollectionService:AddTag(glow, "NightLight")
 		CollectionService:AddTag(lampTop, "RushLamp")
-		local top = Vector3.new(x, 9.6, 14.5)
+		local top = Vector3.new(x, 13.6, 14.5)
 		if prev then
 			bunting(deco, prev, top, 8)
 		end

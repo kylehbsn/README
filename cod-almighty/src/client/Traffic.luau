@@ -17,7 +17,7 @@ local CARS_PER_LANE = 5
 local CRUISE = 22 -- studs per second
 local ACCEL = 14
 local BRAKE = 30
-local CAR_LENGTH = 8
+local CAR_LENGTH = 12.4 -- about 4.2 m
 
 local COLOURS = {
 	Color3.fromRGB(210, 50, 50),
@@ -63,24 +63,28 @@ end
 local function makeCar(folder: Instance, lane: number, x: number, colour: Color3, tall: boolean): Car
 	local car: Car = { x = x, speed = CRUISE, lane = lane, pieces = {} }
 	local glass = Color3.fromRGB(150, 200, 230)
-	local h = if tall then 2.6 else 1.6
+	-- life size: about 4.2 m long, 1.8 m wide and 1.5 m tall (1.9 m for a
+	-- people carrier)
+	local W = 5.3
+	local h = if tall then 3 else 1.9
 	-- body, cabin and windows (the car's front is +x in its own space)
-	piece(folder, car, { Name = "CarBody", Size = Vector3.new(CAR_LENGTH, 1.6, 3.8), Color = colour }, CFrame.new(0, 1.5, 0))
-	piece(folder, car, { Name = "CarCabin", Size = Vector3.new(4.6, h, 3.4), Color = colour }, CFrame.new(-0.6, 2.3 + h / 2, 0))
-	piece(folder, car, { Name = "CarWindows", Size = Vector3.new(4.7, h * 0.7, 3.5), Color = glass, Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false }, CFrame.new(-0.6, 2.3 + h * 0.55, 0))
-	piece(folder, car, { Name = "CarBumper", Size = Vector3.new(0.4, 0.5, 3.9), Color = Color3.fromRGB(60, 60, 64) }, CFrame.new(CAR_LENGTH / 2, 0.9, 0))
-	piece(folder, car, { Name = "CarBumper", Size = Vector3.new(0.4, 0.5, 3.9), Color = Color3.fromRGB(60, 60, 64) }, CFrame.new(-CAR_LENGTH / 2, 0.9, 0))
+	piece(folder, car, { Name = "CarBody", Size = Vector3.new(CAR_LENGTH, 1.7, W), Color = colour }, CFrame.new(0, 1.75, 0))
+	piece(folder, car, { Name = "CarCabin", Size = Vector3.new(CAR_LENGTH * 0.58, h, W - 0.5), Color = colour }, CFrame.new(-0.8, 2.6 + h / 2, 0))
+	piece(folder, car, { Name = "CarWindows", Size = Vector3.new(CAR_LENGTH * 0.58 + 0.1, h * 0.7, W - 0.4), Color = glass, Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false }, CFrame.new(-0.8, 2.6 + h * 0.55, 0))
+	piece(folder, car, { Name = "CarBumper", Size = Vector3.new(0.4, 0.6, W + 0.1), Color = Color3.fromRGB(60, 60, 64) }, CFrame.new(CAR_LENGTH / 2, 1.1, 0))
+	piece(folder, car, { Name = "CarBumper", Size = Vector3.new(0.4, 0.6, W + 0.1), Color = Color3.fromRGB(60, 60, 64) }, CFrame.new(-CAR_LENGTH / 2, 1.1, 0))
 	for _, side in { -1, 1 } do
-		piece(folder, car, { Name = "Headlight", Size = Vector3.new(0.2, 0.5, 0.8), Color = Color3.fromRGB(255, 250, 220), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(CAR_LENGTH / 2 + 0.05, 1.7, side * 1.3))
-		piece(folder, car, { Name = "TailLight", Size = Vector3.new(0.2, 0.4, 0.7), Color = Color3.fromRGB(220, 30, 30), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(-CAR_LENGTH / 2 - 0.05, 1.7, side * 1.35))
-		for _, fx in { -2.6, 2.6 } do
+		piece(folder, car, { Name = "Headlight", Size = Vector3.new(0.2, 0.6, 1.1), Color = Color3.fromRGB(255, 250, 220), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(CAR_LENGTH / 2 + 0.05, 2, side * 1.9))
+		piece(folder, car, { Name = "TailLight", Size = Vector3.new(0.2, 0.5, 0.9), Color = Color3.fromRGB(220, 30, 30), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(-CAR_LENGTH / 2 - 0.05, 2, side * 1.95))
+		piece(folder, car, { Name = "Mirror", Size = Vector3.new(0.4, 0.4, 0.5), Color = colour, CanCollide = false }, CFrame.new(1.9, 3, side * (W / 2 + 0.2)))
+		for _, fx in { -CAR_LENGTH * 0.32, CAR_LENGTH * 0.32 } do
 			piece(folder, car, {
 				Name = "Wheel",
 				Shape = Enum.PartType.Cylinder,
-				Size = Vector3.new(0.7, 1.5, 1.5),
+				Size = Vector3.new(0.8, 1.9, 1.9),
 				Color = Color3.fromRGB(25, 25, 28),
 				CanCollide = false,
-			}, CFrame.new(fx, 0.75, side * 1.75) * CFrame.Angles(0, math.pi / 2, 0))
+			}, CFrame.new(fx, 0.95, side * (W / 2 - 0.2)) * CFrame.Angles(0, math.pi / 2, 0))
 		end
 	end
 	return car
@@ -121,13 +125,13 @@ local function room(car: Car, walkers: { Vector3 }): number
 	end
 	for _, pos in walkers do
 		-- someone in this lane in front of the car
-		if math.abs(pos.Z - lane.z) < 4.5 then
+		if math.abs(pos.Z - lane.z) < 5 then
 			consider((pos.X - front) * lane.dir - 3)
 		end
 		-- someone on (or stepping onto) a zebra crossing: stop at the line
 		for _, cx in crossings do
-			if math.abs(pos.X - cx) < 4.5 then
-				local line = cx - lane.dir * 4
+			if math.abs(pos.X - cx) < 6 then
+				local line = cx - lane.dir * 5.5
 				consider((line - front) * lane.dir)
 			end
 		end

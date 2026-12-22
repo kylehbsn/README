@@ -148,7 +148,7 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		-- shop front: big window, awning and a sign
 		local shopWindow = solid(parent, { Name = "ShopWindow", Size = Vector3.new(w - 6, 4.2, 0.3), CFrame = CFrame.new(x - 1.5, 2.8, frontZ + 0.1), Color = glass, Material = Enum.Material.Glass, Transparency = 0.15 })
 		CollectionService:AddTag(shopWindow, "NightGlow")
-		local shopDoor = solid(parent, { Name = "Door", Size = Vector3.new(2.4, 4.8, 0.3), CFrame = CFrame.new(x + w / 2 - 2.6, 1.9, frontZ + 0.1), Color = shop.colour })
+		local shopDoor = solid(parent, { Name = "Door", Size = Vector3.new(2.6, 5.8, 0.3), CFrame = CFrame.new(x + w / 2 - 2.6, 2.4, frontZ + 0.1), Color = shop.colour })
 		local paint = Build.decal(shopDoor, "front_door", Enum.NormalId.Back)
 		if paint then
 			paint.Color3 = shop.colour
@@ -169,12 +169,12 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		local bayGlass = solid(parent, { Name = "BayGlass", Size = Vector3.new(5, 3.2, 1.7), CFrame = CFrame.new(x - w / 4, 2.8, frontZ + 0.85), Color = glass, Material = Enum.Material.Glass, Transparency = 0.1 })
 		CollectionService:AddTag(bayGlass, "NightGlow")
 		local doorColour = DOOR_COLOURS[(index % #DOOR_COLOURS) + 1]
-		local door = solid(parent, { Name = "Door", Size = Vector3.new(2.6, 5.2, 0.3), CFrame = CFrame.new(x + w / 4, 2.1, frontZ + 0.1), Color = doorColour })
+		local door = solid(parent, { Name = "Door", Size = Vector3.new(2.8, 6.2, 0.3), CFrame = CFrame.new(x + w / 4, 2.6, frontZ + 0.1), Color = doorColour })
 		local paint = Build.decal(door, "front_door", Enum.NormalId.Back)
 		if paint then
 			paint.Color3 = doorColour:Lerp(Color3.new(1, 1, 1), 0.15)
 		end
-		solid(parent, { Name = "DoorCase", Size = Vector3.new(3.4, 0.5, 0.5), CFrame = CFrame.new(x + w / 4, 4.9, frontZ + 0.2), Color = STONE })
+		solid(parent, { Name = "DoorCase", Size = Vector3.new(3.6, 0.5, 0.5), CFrame = CFrame.new(x + w / 4, 5.95, frontZ + 0.2), Color = STONE })
 		solid(parent, { Name = "BayRoof", Size = Vector3.new(6.4, 0.4, 2), CFrame = CFrame.new(x - w / 4, 5, frontZ + 0.9), Color = Color3.fromRGB(60, 62, 70) })
 		solid(parent, { Name = "BaySill", Size = Vector3.new(6.4, 0.3, 2), CFrame = CFrame.new(x - w / 4, 0.45, frontZ + 0.9), Color = STONE })
 		solid(parent, { Name = "DoorStep", Size = Vector3.new(3.4, 0.4, 1.2), CFrame = CFrame.new(x + w / 4, -0.3, frontZ + 0.6), Color = Color3.fromRGB(200, 200, 195) })
@@ -208,7 +208,7 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 end
 
 local function tree(parent: Instance, at: Vector3, r: Random)
-	local s = r:NextNumber(0.8, 1.3)
+	local s = r:NextNumber(1.5, 2.1) -- 6 to 9 m tall, like real street and park trees
 	solid(parent, {
 		Name = "Trunk",
 		shape = "Cylinder",
@@ -279,7 +279,7 @@ end
 -- Zebra crossings over the back street: white stripes, give-way lines,
 -- zig-zags and a flashing Belisha beacon at each end. The client's Traffic
 -- makes cars stop for anyone on (or about to step onto) one.
-Town.CrossingWidth = 5
+Town.CrossingWidth = 8 -- about 2.7 m, like a real zebra
 Town.RoadZ = { -79.2, -40.8 } -- kerb to kerb
 
 local function zebra(folder: Instance, cx: number)
@@ -319,20 +319,20 @@ local function zebra(folder: Instance, cx: number)
 	for _, z in { Town.RoadZ[1] - 1.6, Town.RoadZ[2] + 1.4 } do
 		for _, side in { -1, 1 } do
 			local x = cx + side * (w / 2 + 0.6)
-			for k = 0, 7 do
+			for k = 0, 9 do -- about 2.7 m tall, like a real Belisha beacon
 				solid(folder, {
 					Name = "BeaconPole",
 					shape = "Cylinder",
-					Size = Vector3.new(0.75, 0.35, 0.35),
-					CFrame = CFrame.new(x, 0.375 + k * 0.75, z) * CFrame.Angles(0, 0, math.pi / 2),
+					Size = Vector3.new(0.8, 0.4, 0.4),
+					CFrame = CFrame.new(x, 0.4 + k * 0.8, z) * CFrame.Angles(0, 0, math.pi / 2),
 					Color = if k % 2 == 0 then Color3.fromRGB(30, 30, 32) else white,
 				})
 			end
 			local globe = solid(folder, {
 				Name = "Beacon",
 				shape = "Ball",
-				Size = Vector3.new(1.1, 1.1, 1.1),
-				CFrame = CFrame.new(x, 6.5, z),
+				Size = Vector3.new(1.3, 1.3, 1.3),
+				CFrame = CFrame.new(x, 8.6, z),
 				Color = Color3.fromRGB(255, 160, 30),
 				Material = Enum.Material.Neon,
 			})
@@ -348,16 +348,16 @@ local IRON = Color3.fromRGB(35, 45, 50)
 
 local function streetLamp(parent: Instance, x: number, z: number)
 	solid(parent, { Name = "LampBase", shape = "Cylinder", Size = Vector3.new(1.4, 1, 1), CFrame = CFrame.new(x, 0.7, z) * CFrame.Angles(0, 0, math.pi / 2), Color = IRON, Material = Enum.Material.Metal })
-	solid(parent, { Name = "LampPost", shape = "Cylinder", Size = Vector3.new(9, 0.45, 0.45), CFrame = CFrame.new(x, 5, z) * CFrame.Angles(0, 0, math.pi / 2), Color = IRON, Material = Enum.Material.Metal })
-	solid(parent, { Name = "LampArm", Size = Vector3.new(0.3, 0.3, 1.8), CFrame = CFrame.new(x, 9.2, z + 0.8), Color = IRON, Material = Enum.Material.Metal })
+	solid(parent, { Name = "LampPost", shape = "Cylinder", Size = Vector3.new(14, 0.5, 0.5), CFrame = CFrame.new(x, 7.5, z) * CFrame.Angles(0, 0, math.pi / 2), Color = IRON, Material = Enum.Material.Metal })
+	solid(parent, { Name = "LampArm", Size = Vector3.new(0.3, 0.3, 1.8), CFrame = CFrame.new(x, 14.2, z + 0.8), Color = IRON, Material = Enum.Material.Metal })
 	local lantern = solid(parent, {
 		Name = "Lantern",
 		Size = Vector3.new(1, 1.3, 1),
-		CFrame = CFrame.new(x, 8.6, z + 1.6),
+		CFrame = CFrame.new(x, 13.6, z + 1.6),
 		Color = Color3.fromRGB(255, 240, 200),
 		Material = Enum.Material.Neon,
 	})
-	solid(parent, { Name = "LanternCap", shape = "Wedge", Size = Vector3.new(1.4, 0.5, 1.4), CFrame = CFrame.new(x, 9.5, z + 1.6), Color = IRON, Material = Enum.Material.Metal })
+	solid(parent, { Name = "LanternCap", shape = "Wedge", Size = Vector3.new(1.4, 0.5, 1.4), CFrame = CFrame.new(x, 14.5, z + 1.6), Color = IRON, Material = Enum.Material.Metal })
 	local glow = Instance.new("PointLight")
 	glow.Range = 16
 	glow.Brightness = 1.4
@@ -441,28 +441,29 @@ local function flowerBed(parent: Instance, at: Vector3, w: number, d: number, r:
 	end
 end
 
--- An ironwork bandstand with a striped roof.
+-- An ironwork bandstand with a striped roof (about 7.5 m across, posts
+-- about 3.3 m).
 local function bandstand(parent: Instance, at: Vector3)
 	local teal = Color3.fromRGB(40, 150, 140)
-	solid(parent, { Name = "BandstandBase", shape = "Cylinder", Size = Vector3.new(1.4, 15, 15), CFrame = CFrame.new(at + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(225, 220, 205), Material = Enum.Material.Concrete })
+	solid(parent, { Name = "BandstandBase", shape = "Cylinder", Size = Vector3.new(1.4, 22, 22), CFrame = CFrame.new(at + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(225, 220, 205), Material = Enum.Material.Concrete })
 	for k = 0, 7 do
 		local a = k / 8 * math.pi * 2
-		local off = Vector3.new(math.cos(a) * 6.6, 0, math.sin(a) * 6.6)
-		solid(parent, { Name = "BandstandPost", shape = "Cylinder", Size = Vector3.new(7, 0.4, 0.4), CFrame = CFrame.new(at + off + Vector3.new(0, 4.7, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.new(1, 1, 1), Material = Enum.Material.Metal })
+		local off = Vector3.new(math.cos(a) * 9.9, 0, math.sin(a) * 9.9)
+		solid(parent, { Name = "BandstandPost", shape = "Cylinder", Size = Vector3.new(9.6, 0.5, 0.5), CFrame = CFrame.new(at + off + Vector3.new(0, 6, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.new(1, 1, 1), Material = Enum.Material.Metal })
 	end
-	solid(parent, { Name = "BandstandRail", shape = "Cylinder", Size = Vector3.new(0.3, 13.4, 13.4), CFrame = CFrame.new(at + Vector3.new(0, 2.4, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.new(1, 1, 1), Transparency = 0.5 })
+	solid(parent, { Name = "BandstandRail", shape = "Cylinder", Size = Vector3.new(0.3, 20, 20), CFrame = CFrame.new(at + Vector3.new(0, 4.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.new(1, 1, 1), Transparency = 0.5 })
 	for k = 0, 3 do
-		local size = 16 - k * 4
+		local size = 24 - k * 6
 		solid(parent, {
 			Name = "BandstandRoof",
 			shape = "Cylinder",
 			Size = Vector3.new(1, size, size),
-			CFrame = CFrame.new(at + Vector3.new(0, 8.4 + k * 0.9, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+			CFrame = CFrame.new(at + Vector3.new(0, 11.3 + k * 0.9, 0)) * CFrame.Angles(0, 0, math.pi / 2),
 			Color = if k % 2 == 0 then teal else Color3.new(1, 1, 1),
 			Material = Enum.Material.Metal,
 		})
 	end
-	solid(parent, { Name = "BandstandFinial", shape = "Ball", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(at + Vector3.new(0, 12.4, 0)), Color = Color3.fromRGB(255, 200, 50), Material = Enum.Material.Metal })
+	solid(parent, { Name = "BandstandFinial", shape = "Ball", Size = Vector3.new(1.2, 1.2, 1.2), CFrame = CFrame.new(at + Vector3.new(0, 15.1, 0)), Color = Color3.fromRGB(255, 200, 50), Material = Enum.Material.Metal })
 end
 
 -- Rolling countryside behind the town: hedgerows between the fields, a few
@@ -478,32 +479,42 @@ local function countryside(parent: Instance, r: Random)
 	end
 	local farms = { Vector3.new(-420, 0, -180), Vector3.new(-160, 0, -250), Vector3.new(260, 0, -175), Vector3.new(480, 0, -245) }
 	for i, at in farms do
-		local w = 18
-		local wall = solid(parent, { Name = "Farmhouse", Size = Vector3.new(w, 10, 12), CFrame = CFrame.new(at + Vector3.new(0, 5, 0)), Color = Color3.fromRGB(235, 228, 210), Material = Enum.Material.Plaster })
+		-- a two-storey farmhouse (about 10 m wide, 6 m to the eaves) and a
+		-- big timber barn (10 m by 9 m, 5.5 m to the eaves)
+		local w, d = 30, 20
+		local wall = solid(parent, { Name = "Farmhouse", Size = Vector3.new(w, 18, d), CFrame = CFrame.new(at + Vector3.new(0, 9, 0)), Color = Color3.fromRGB(235, 228, 210), Material = Enum.Material.Plaster })
 		Build.texture(wall, "stone", 8, 8, nil, Color3.fromRGB(245, 240, 225))
-		roof(parent, at.X, at.Z, 9.9, w, 12, 5, Color3.fromRGB(80, 85, 100), "slate")
-		local barn = solid(parent, { Name = "Barn", Size = Vector3.new(16, 8, 14), CFrame = CFrame.new(at + Vector3.new(22, 4, 4)), Color = Color3.fromRGB(160, 55, 45), Material = Enum.Material.WoodPlanks })
+		roof(parent, at.X, at.Z, 17.9, w, d, 8, Color3.fromRGB(80, 85, 100), "slate")
+		local barn = solid(parent, { Name = "Barn", Size = Vector3.new(30, 16, 26), CFrame = CFrame.new(at + Vector3.new(38, 8, 6)), Color = Color3.fromRGB(160, 55, 45), Material = Enum.Material.WoodPlanks })
 		barn.CastShadow = true
-		roof(parent, at.X + 22, at.Z + 4, 7.9, 16, 14, 4, Color3.fromRGB(70, 70, 75), "slate")
+		roof(parent, at.X + 38, at.Z + 6, 15.9, 30, 26, 7, Color3.fromRGB(70, 70, 75), "slate")
 		for _ = 1, 4 + i do
-			local sheep = at + Vector3.new(r:NextNumber(-40, 40), 0, r:NextNumber(12, 20))
-			solid(parent, { Name = "Sheep", shape = "Ball", Size = Vector3.new(3, 2.2, 2), CFrame = CFrame.new(sheep + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, r:NextNumber(0, 6.28), 0), Color = Color3.fromRGB(245, 245, 240) })
-			solid(parent, { Name = "SheepHead", shape = "Ball", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(sheep + Vector3.new(1.5, 2, 0)), Color = Color3.fromRGB(40, 40, 40) })
+			-- sheep about 1.3 m long, grazing in the field in front
+			local sheep = at + Vector3.new(r:NextNumber(-40, 40), 0, r:NextNumber(24, 40))
+			solid(parent, { Name = "Sheep", shape = "Ball", Size = Vector3.new(4, 2.9, 2.6), CFrame = CFrame.new(sheep + Vector3.new(0, 2, 0)) * CFrame.Angles(0, r:NextNumber(0, 6.28), 0), Color = Color3.fromRGB(245, 245, 240) })
+			solid(parent, { Name = "SheepHead", shape = "Ball", Size = Vector3.new(1.3, 1.3, 1.3), CFrame = CFrame.new(sheep + Vector3.new(2, 2.7, 0)), Color = Color3.fromRGB(40, 40, 40) })
 		end
 	end
-	-- the village church
+	-- the village church: a nave about 17 m long and 6 m to the eaves, and a
+	-- tower with a spire about 22 m tall
 	local c = Vector3.new(0, 0, -240)
-	local nave = solid(parent, { Name = "Church", Size = Vector3.new(30, 12, 14), CFrame = CFrame.new(c + Vector3.new(0, 6, 0)), Color = Color3.fromRGB(205, 200, 185), Material = Enum.Material.Limestone })
+	local stoneC = Color3.fromRGB(205, 200, 185)
+	local nave = solid(parent, { Name = "Church", Size = Vector3.new(50, 18, 24), CFrame = CFrame.new(c + Vector3.new(0, 9, 0)), Color = stoneC, Material = Enum.Material.Limestone })
 	Build.texture(nave, "stone", 6, 6, nil, Color3.fromRGB(235, 230, 215))
-	local tower = solid(parent, { Name = "ChurchTower", Size = Vector3.new(8, 22, 8), CFrame = CFrame.new(c + Vector3.new(18, 11, 0)), Color = Color3.fromRGB(205, 200, 185), Material = Enum.Material.Limestone })
+	local tower = solid(parent, { Name = "ChurchTower", Size = Vector3.new(14, 38, 14), CFrame = CFrame.new(c + Vector3.new(31, 19, 0)), Color = stoneC, Material = Enum.Material.Limestone })
 	Build.texture(tower, "stone", 6, 6, nil, Color3.fromRGB(235, 230, 215))
 	-- a spire from shrinking blocks
 	for k = 0, 7 do
-		local s = 7.6 - k * 0.95
-		solid(parent, { Name = "Spire", Size = Vector3.new(s, 2.2, s), CFrame = CFrame.new(c + Vector3.new(18, 23 + k * 2.2, 0)), Color = Color3.fromRGB(85, 90, 100), Material = Enum.Material.Slate })
+		local s = 13 - k * 1.6
+		solid(parent, { Name = "Spire", Size = Vector3.new(s, 3.6, s), CFrame = CFrame.new(c + Vector3.new(31, 39.8 + k * 3.6, 0)), Color = Color3.fromRGB(85, 90, 100), Material = Enum.Material.Slate })
 	end
-	solid(parent, { Name = "ChurchClock", shape = "Cylinder", Size = Vector3.new(0.3, 3.4, 3.4), CFrame = CFrame.new(c + Vector3.new(18, 17, 4.1)) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(250, 245, 230) })
-	roof(parent, c.X, c.Z, 11.9, 30, 14, 6, Color3.fromRGB(85, 90, 100), "slate")
+	solid(parent, { Name = "ChurchClock", shape = "Cylinder", Size = Vector3.new(0.3, 5.6, 5.6), CFrame = CFrame.new(c + Vector3.new(31, 30, 7.1)) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(250, 245, 230) })
+	-- tall arched windows down the nave and a door in the tower
+	for k = -2, 2 do
+		solid(parent, { Name = "ChurchWindow", Size = Vector3.new(3, 8, 0.2), CFrame = CFrame.new(c + Vector3.new(k * 8.5, 9, 12.05)), Color = Color3.fromRGB(70, 90, 130), Material = Enum.Material.Glass })
+	end
+	solid(parent, { Name = "ChurchDoor", Size = Vector3.new(4.5, 8, 0.2), CFrame = CFrame.new(c + Vector3.new(31, 4, 7.05)), Color = Color3.fromRGB(100, 65, 40), Material = Enum.Material.Wood })
+	roof(parent, c.X, c.Z, 17.9, 50, 24, 10, Color3.fromRGB(85, 90, 100), "slate")
 end
 
 function Town.build(parent: Instance, length: number, crossings: { number })
