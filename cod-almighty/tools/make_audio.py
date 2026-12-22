@@ -324,4 +324,79 @@ if not ONLY or "PierMusic" in ONLY:
     pm[: len(tail)] += tail
     save("PierMusic", lowpass(pm, 5500), 0.6)
 
+# ---------------------------------------------------------------- places (sound zones)
+# Foghorn: the lighthouse's deep two-tone horn on misty mornings (3.5s)
+if not ONLY or "Foghorn" in ONLY:
+    fh = np.zeros(int(3.6 * SR))
+    for at, f, d in ((0.0, 98, 1.5), (1.65, 82, 1.8)):
+        t = t_of(d)
+        x = saw(f, t) + 0.6 * saw(f * 1.005, t) + 0.4 * np.sin(2 * np.pi * f * 0.5 * t)
+        mix_into(fh, at, lowpass(x, 600) * env(len(t), 0.25, 0.5), 0.6)
+    save("Foghorn", lowpass(fh, 900), 0.7)
+
+# IceCreamChime: a short original tinkly tune from the ice cream van (5s)
+if not ONLY or "IceCreamChime" in ONLY:
+    ic = np.zeros(int(5.2 * SR))
+
+    def tink(f, dur):
+        t = t_of(dur)
+        return (np.sin(2 * np.pi * f * t) + 0.4 * np.sin(2 * np.pi * f * 2.76 * t) + 0.2 * np.sin(2 * np.pi * f * 5.4 * t)) * np.exp(-4 * t)
+
+    tune = [("G5", 0.25), ("E5", 0.25), ("C6", 0.5), ("B5", 0.25), ("A5", 0.25), ("G5", 0.5), ("F5", 0.25), ("A5", 0.25), ("G5", 0.25), ("E5", 0.25), ("D5", 0.5), ("C5", 0.75)]
+    pos = 0.0
+    for nn, d in tune:
+        mix_into(ic, pos, tink(freq(nn), 0.9), 0.4)
+        pos += d * 1.15
+    save("IceCreamChime", lowpass(ic, 7000), 0.55)
+
+# TownLoop: birdsong in the gardens and a far-off hum of the town (loops, 12s)
+if not ONLY or "TownLoop" in ONLY:
+    n = int(12.25 * SR)
+    hum = lowpass(lowpass(rng.uniform(-1, 1, n), 250), 400) * 2.5
+    birds = np.zeros(n)
+    for _ in range(26):
+        at = rng.uniform(0, 11.6)
+        base = rng.uniform(2600, 4200)
+        for k in range(rng.integers(2, 6)):
+            d = rng.uniform(0.05, 0.14)
+            t = t_of(d)
+            f = base * (1 + 0.25 * np.sin(np.pi * t / d)) * rng.uniform(0.9, 1.1)
+            chirp = np.sin(2 * np.pi * np.cumsum(f) / SR) * env(len(t), 0.01, 0.03)
+            mix_into(birds, at + k * (d + 0.03), chirp, rng.uniform(0.1, 0.25))
+    save("TownLoop", loop_join(hum + birds), 0.45)
+
+# HarbourLoop: water slapping the quay and rigging clinking on masts (loops, 10s)
+if not ONLY or "HarbourLoop" in ONLY:
+    n = int(10.25 * SR)
+    t = np.arange(n) / SR
+    lap = lowpass(rng.uniform(-1, 1, n), 700) * (0.4 + 0.6 * np.sin(np.pi * t / 2.5) ** 4) * 2
+    clinks = np.zeros(n)
+    for _ in range(18):
+        at = rng.uniform(0, 9.8)
+        f = rng.uniform(1800, 2600)
+        d = 0.35
+        tt = t_of(d)
+        x = (np.sin(2 * np.pi * f * tt) + 0.5 * np.sin(2 * np.pi * f * 2.3 * tt)) * np.exp(-14 * tt)
+        mix_into(clinks, at, x, rng.uniform(0.08, 0.2))
+    save("HarbourLoop", loop_join(lap + clinks), 0.45)
+
+# ArcadeLoop: bleeps, pings and coins dropping inside the arcade (loops, 8s)
+if not ONLY or "ArcadeLoop" in ONLY:
+    n = int(8.25 * SR)
+    al = lowpass(rng.uniform(-1, 1, n), 300) * 0.6
+    notes = ["C5", "E5", "G5", "A5", "C6", "D6", "E6", "G6"]
+    for _ in range(60):
+        at = rng.uniform(0, 7.9)
+        d = rng.uniform(0.05, 0.12)
+        tt = t_of(d)
+        nn = notes[rng.integers(0, len(notes))]
+        mix_into(al, at, squareish(freq(nn), tt, 0.25) * env(len(tt), 0.003, 0.02), rng.uniform(0.04, 0.1))
+    for _ in range(10):
+        at = rng.uniform(0, 7.6)
+        for k in range(rng.integers(3, 7)):
+            tt = t_of(0.12)
+            f = rng.uniform(3000, 4200)
+            mix_into(al, at + k * rng.uniform(0.04, 0.08), np.sin(2 * np.pi * f * tt) * np.exp(-30 * tt), 0.1)
+    save("ArcadeLoop", loop_join(lowpass(al, 7000)), 0.45)
+
 print("made", ", ".join(sorted(ONLY)) if ONLY else "everything")

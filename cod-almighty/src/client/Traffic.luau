@@ -9,6 +9,8 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Sounds = require(script.Parent.Sounds)
+
 local Traffic = {}
 
 local ROAD = { z0 = -79.2, z1 = -40.8 }
@@ -31,7 +33,7 @@ local COLOURS = {
 }
 
 type Piece = { part: BasePart, offset: CFrame }
-type Car = { x: number, speed: number, lane: number, pieces: { Piece } }
+type Car = { x: number, speed: number, lane: number, pieces: { Piece }, len: number, kind: string, wait: number, lastStop: number, chimeAt: number, chimePart: BasePart? }
 
 local cars: { Car } = {}
 local parts: { BasePart } = {}
@@ -60,8 +62,69 @@ local function piece(folder: Instance, car: Car, props: { [string]: any }, offse
 	table.insert(parts, p)
 end
 
+local function newCar(lane: number, x: number, len: number, kind: string): Car
+	return { x = x, speed = CRUISE, lane = lane, pieces = {}, len = len, kind = kind, wait = 0, lastStop = 0, chimeAt = 0, chimePart = nil }
+end
+
+local function wheels(folder: Instance, car: Car, xs: { number }, W: number, d: number)
+	for _, side in { -1, 1 } do
+		for _, fx in xs do
+			piece(folder, car, {
+				Name = "Wheel",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.8, d, d),
+				Color = Color3.fromRGB(25, 25, 28),
+				CanCollide = false,
+			}, CFrame.new(fx, d / 2, side * (W / 2 - 0.2)) * CFrame.Angles(0, math.pi / 2, 0))
+		end
+	end
+end
+
+-- A big box on wheels: a bus (with windows down the side), a delivery van
+-- or an ice cream van. Front is +x.
+local BUS_LENGTH = 33 -- about 11 m
+local function makeBig(folder: Instance, lane: number, x: number, kind: string): Car
+	local len = if kind == "bus" then BUS_LENGTH elseif kind == "van" then 17 else 16
+	local car = newCar(lane, x, len, kind)
+	local W = if kind == "bus" then 7.4 else 6
+	local H = if kind == "bus" then 9.6 else 7.6
+	local glass = Color3.fromRGB(120, 160, 190)
+	local body = if kind == "bus" then Color3.fromRGB(200, 30, 40) elseif kind == "van" then Color3.fromRGB(245, 245, 245) else Color3.fromRGB(255, 190, 210)
+	piece(folder, car, { Name = "VehicleBody", Size = Vector3.new(len, H - 1.2, W), Color = body }, CFrame.new(0, 1.2 + (H - 1.2) / 2, 0))
+	piece(folder, car, { Name = "VehicleRoof", Size = Vector3.new(len - 0.4, 0.3, W - 0.4), Color = if kind == "bus" then Color3.fromRGB(245, 245, 240) else body }, CFrame.new(0, H + 0.15, 0))
+	piece(folder, car, { Name = "Windscreen", Size = Vector3.new(0.2, H * 0.32, W - 0.6), Color = glass, Material = Enum.Material.Glass, CanCollide = false }, CFrame.new(len / 2 + 0.05, H * 0.68, 0))
+	piece(folder, car, { Name = "CarBumper", Size = Vector3.new(0.4, 0.7, W + 0.1), Color = Color3.fromRGB(50, 50, 55) }, CFrame.new(len / 2, 1.3, 0))
+	piece(folder, car, { Name = "CarBumper", Size = Vector3.new(0.4, 0.7, W + 0.1), Color = Color3.fromRGB(50, 50, 55) }, CFrame.new(-len / 2, 1.3, 0))
+	for _, side in { -1, 1 } do
+		piece(folder, car, { Name = "Headlight", Size = Vector3.new(0.2, 0.6, 1), Color = Color3.fromRGB(255, 250, 220), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(len / 2 + 0.05, 2.2, side * (W / 2 - 0.9)))
+		piece(folder, car, { Name = "TailLight", Size = Vector3.new(0.2, 0.8, 0.6), Color = Color3.fromRGB(220, 30, 30), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(-len / 2 - 0.05, 2.4, side * (W / 2 - 0.5)))
+		if kind == "bus" then
+			-- a long row of windows each side and a cream band
+			piece(folder, car, { Name = "BusWindows", Size = Vector3.new(len - 6, 2.6, 0.1), Color = glass, Material = Enum.Material.Glass, CanCollide = false }, CFrame.new(-1.5, 6.6, side * (W / 2 + 0.03)))
+			piece(folder, car, { Name = "BusBand", Size = Vector3.new(len, 0.5, 0.1), Color = Color3.fromRGB(245, 230, 180), CanCollide = false }, CFrame.new(0, 4.8, side * (W / 2 + 0.03)))
+		else
+			piece(folder, car, { Name = "CabWindow", Size = Vector3.new(3.4, 2, 0.1), Color = glass, Material = Enum.Material.Glass, CanCollide = false }, CFrame.new(len / 2 - 2.6, H * 0.66, side * (W / 2 + 0.03)))
+		end
+	end
+	if kind == "bus" then
+		piece(folder, car, { Name = "BusDestination", Size = Vector3.new(0.15, 1, W - 1.6), Color = Color3.fromRGB(255, 170, 30), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(len / 2 + 0.1, H - 0.9, 0))
+		wheels(folder, car, { len / 2 - 5, -len / 2 + 6 }, W, 2.8)
+	elseif kind == "van" then
+		piece(folder, car, { Name = "VanStripe", Size = Vector3.new(len - 6, 0.8, W + 0.06), Color = Color3.fromRGB(40, 120, 200), CanCollide = false }, CFrame.new(-2.4, 4, 0))
+		wheels(folder, car, { len / 2 - 3.4, -len / 2 + 3.4 }, W, 2.3)
+	else
+		-- the ice cream van: a cone on the roof, and it chimes as it goes
+		piece(folder, car, { Name = "IceSkirt", Size = Vector3.new(len + 0.05, 1.6, W + 0.05), Color = Color3.fromRGB(250, 250, 250), CanCollide = false }, CFrame.new(0, 2, 0))
+		piece(folder, car, { Name = "RoofScoop", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 2.2, 2.2), Color = Color3.fromRGB(255, 240, 220), CanCollide = false }, CFrame.new(-2, H + 2.6, 0))
+		piece(folder, car, { Name = "RoofCone", Size = Vector3.new(1.2, 2, 1.2), Color = Color3.fromRGB(220, 170, 100), CanCollide = false }, CFrame.new(-2, H + 1.2, 0))
+		wheels(folder, car, { len / 2 - 3, -len / 2 + 3 }, W, 2.2)
+		car.chimePart = car.pieces[1].part
+	end
+	return car
+end
+
 local function makeCar(folder: Instance, lane: number, x: number, colour: Color3, tall: boolean): Car
-	local car: Car = { x = x, speed = CRUISE, lane = lane, pieces = {} }
+	local car = newCar(lane, x, CAR_LENGTH, "car")
 	local glass = Color3.fromRGB(150, 200, 230)
 	-- life size: about 4.2 m long, 1.8 m wide and 1.5 m tall (1.9 m for a
 	-- people carrier)
@@ -109,7 +172,7 @@ end
 -- How far the car can go before it must stop (math.huge if the road is clear).
 local function room(car: Car, walkers: { Vector3 }): number
 	local lane = LANES[car.lane]
-	local front = car.x + lane.dir * CAR_LENGTH / 2
+	local front = car.x + lane.dir * car.len / 2
 	local best = math.huge
 	local function consider(ahead: number)
 		if ahead > -1 and ahead < best then
@@ -119,7 +182,7 @@ local function room(car: Car, walkers: { Vector3 }): number
 	-- the car in front in the same lane
 	for _, other in cars do
 		if other ~= car and other.lane == car.lane then
-			local back = other.x - lane.dir * CAR_LENGTH / 2
+			local back = other.x - lane.dir * other.len / 2
 			consider((back - front) * lane.dir - 2.5)
 		end
 	end
@@ -139,12 +202,39 @@ local function room(car: Car, walkers: { Vector3 }): number
 	return best
 end
 
+-- Bus stops (the shelters on the far pavement, on the +x lane).
+local stops: { number } = {}
+
 local function step(dt: number)
 	local walkers = people()
 	local i = 0
+	local now = os.clock()
 	for _, car in cars do
 		local lane = LANES[car.lane]
 		local gap = room(car, walkers)
+		if car.kind == "bus" and lane.dir == 1 then
+			-- pull up with the doors by each shelter, wait, then move off
+			if car.wait > 0 then
+				car.wait -= dt
+				gap = 0
+			elseif now - car.lastStop > 8 then
+				for _, sx in stops do
+					local stopAt = sx + 4 - car.len / 2 -- the front stops just past the shelter
+					local ahead = (stopAt + car.len / 2) - (car.x + car.len / 2)
+					if ahead > -0.5 and ahead < gap then
+						gap = ahead
+						if ahead < 0.6 and car.speed < 1 then
+							car.wait = 6
+							car.lastStop = now
+						end
+					end
+				end
+			end
+		end
+		if car.chimePart and now > car.chimeAt then
+			car.chimeAt = now + 45 + math.random() * 30
+			Sounds.at("IceCreamChime", car.chimePart, 140, 0.5)
+		end
 		-- the speed you could still stop from within the gap
 		local safe = if gap == math.huge then CRUISE else math.sqrt(math.max(0, 2 * BRAKE * math.max(0, gap - 0.5)))
 		local want = math.min(CRUISE, safe)
@@ -199,10 +289,22 @@ function Traffic.start()
 	folder.Name = "Traffic"
 	folder.Parent = workspace
 	local r = Random.new(99)
+	for _, m in CollectionService:GetTagged("BusStop") do
+		if m:IsA("BasePart") then
+			table.insert(stops, m.Position.X)
+		end
+	end
+	-- one bus, a delivery van and the ice cream van among the cars
+	local big = { [1] = { [1] = "bus", [4] = "icecream" }, [2] = { [2] = "van" } }
 	for laneIndex = 1, #LANES do
 		for k = 1, CARS_PER_LANE do
-			local x = -halfLength + (k - 0.5 + r:NextNumber(-0.2, 0.2)) * (2 * halfLength / CARS_PER_LANE)
-			table.insert(cars, makeCar(folder, laneIndex, x, COLOURS[r:NextInteger(1, #COLOURS)], r:NextNumber() < 0.3))
+			local x = -halfLength + (k - 0.5 + r:NextNumber(-0.1, 0.1)) * (2 * halfLength / CARS_PER_LANE)
+			local kind = big[laneIndex][k]
+			if kind then
+				table.insert(cars, makeBig(folder, laneIndex, x, kind))
+			else
+				table.insert(cars, makeCar(folder, laneIndex, x, COLOURS[r:NextInteger(1, #COLOURS)], r:NextNumber() < 0.3))
+			end
 		end
 	end
 	RunService.Heartbeat:Connect(step)

@@ -77,6 +77,31 @@ local DOOR_COLOURS = {
 }
 local STONE = Color3.fromRGB(225, 220, 205)
 
+local function trimPart(parent: Instance, props: { [string]: any }): BasePart
+	props.CanCollide = false
+	props.CanQuery = false
+	props.CanTouch = false
+	return Build.part(parent, props)
+end
+
+-- A hanging basket of flowers on a little iron bracket from the wall.
+local BASKET_FLOWERS = { Color3.fromRGB(255, 100, 160), Color3.fromRGB(255, 200, 40), Color3.fromRGB(180, 110, 255), Color3.fromRGB(255, 255, 250), Color3.fromRGB(240, 70, 70) }
+local function hangingBasket(parent: Instance, at: Vector3, index: number)
+	trimPart(parent, { Name = "BasketBracket", Size = Vector3.new(0.15, 0.15, 1.1), CFrame = CFrame.new(at + Vector3.new(0, 1, -0.5)), Color = Color3.fromRGB(35, 35, 40), Material = Enum.Material.Metal })
+	trimPart(parent, { Name = "BasketChain", Size = Vector3.new(0.06, 0.9, 0.06), CFrame = CFrame.new(at + Vector3.new(0, 0.55, 0)), Color = Color3.fromRGB(35, 35, 40), Material = Enum.Material.Metal })
+	trimPart(parent, { Name = "Basket", shape = "Ball", Size = Vector3.new(1.3, 0.9, 1.3), CFrame = CFrame.new(at), Color = Color3.fromRGB(70, 140, 60), Material = Enum.Material.Grass })
+	for k = 0, 4 do
+		local a = k / 5 * math.pi * 2
+		trimPart(parent, {
+			Name = "Flower",
+			shape = "Ball",
+			Size = Vector3.new(0.4, 0.4, 0.4),
+			CFrame = CFrame.new(at + Vector3.new(math.cos(a) * 0.55, 0.3 - (k % 2) * 0.5, math.sin(a) * 0.55)),
+			Color = BASKET_FLOWERS[((index + k) % #BASKET_FLOWERS) + 1],
+		})
+	end
+end
+
 local function house(parent: Instance, x: number, w: number, r: Random, index: number)
 	local z = -100 -- front face at about z = -89
 	local d = 22
@@ -164,6 +189,21 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		})
 		local sign = solid(parent, { Name = "ShopSign", Size = Vector3.new(w - 3, 1.6, 0.3), CFrame = CFrame.new(x, 7.6, frontZ + 0.2), Color = Color3.fromRGB(30, 40, 60) })
 		Build.label(sign, Enum.NormalId.Back, shop.text, Color3.fromRGB(255, 230, 140))
+		-- a chalkboard A-board out on the pavement
+		local board = CFrame.new(x - w / 4, 0, frontZ + 3.2)
+		for side = -1, 1, 2 do
+			local face = trimPart(parent, {
+				Name = "ABoard",
+				Size = Vector3.new(2, 3, 0.15),
+				CFrame = board * CFrame.new(0, 1.45, side * 0.4) * CFrame.Angles(side * 0.26, 0, 0),
+				Color = Color3.fromRGB(40, 45, 45),
+			})
+			if side == 1 then
+				Build.label(face, Enum.NormalId.Back, "OPEN\nCome in!", Color3.fromRGB(250, 250, 240))
+			end
+		end
+		trimPart(parent, { Name = "ABoardFrame", Size = Vector3.new(2.2, 0.2, 1), CFrame = board * CFrame.new(0, 2.95, 0), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
+		hangingBasket(parent, Vector3.new(x - w / 2 + 0.9, 7.6, frontZ + 1), index)
 	else
 		solid(parent, { Name = "Bay", Size = Vector3.new(6, 4.4, 1.6), CFrame = CFrame.new(x - w / 4, 2.6, frontZ + 0.8), Color = frame })
 		local bayGlass = solid(parent, { Name = "BayGlass", Size = Vector3.new(5, 3.2, 1.7), CFrame = CFrame.new(x - w / 4, 2.8, frontZ + 0.85), Color = glass, Material = Enum.Material.Glass, Transparency = 0.1 })
@@ -178,6 +218,9 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		solid(parent, { Name = "BayRoof", Size = Vector3.new(6.4, 0.4, 2), CFrame = CFrame.new(x - w / 4, 5, frontZ + 0.9), Color = Color3.fromRGB(60, 62, 70) })
 		solid(parent, { Name = "BaySill", Size = Vector3.new(6.4, 0.3, 2), CFrame = CFrame.new(x - w / 4, 0.45, frontZ + 0.9), Color = STONE })
 		solid(parent, { Name = "DoorStep", Size = Vector3.new(3.4, 0.4, 1.2), CFrame = CFrame.new(x + w / 4, -0.3, frontZ + 0.6), Color = Color3.fromRGB(200, 200, 195) })
+		if index % 2 == 0 then
+			hangingBasket(parent, Vector3.new(x + w / 4 + 2.6, 5.6, frontZ + 0.9), index)
+		end
 	end
 	for storey = 1, storeys - 1 do
 		local y = storey * 7 + 3
@@ -408,7 +451,8 @@ local function busShelter(parent: Instance, x: number, z: number)
 	solid(parent, { Name = "ShelterRoof", Size = Vector3.new(8.8, 0.3, 3.2), CFrame = CFrame.new(x, 7.1, z), Color = frame, Material = Enum.Material.Metal })
 	solid(parent, { Name = "ShelterBack", Size = Vector3.new(8, 5.4, 0.1), CFrame = CFrame.new(x, 3.6, z - 1.2), Color = Color3.fromRGB(210, 230, 240), Material = Enum.Material.Glass, Transparency = 0.5 })
 	solid(parent, { Name = "ShelterSeat", Size = Vector3.new(5, 0.3, 0.9), CFrame = CFrame.new(x, 1.8, z - 0.6), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
-	solid(parent, { Name = "BusStopPole", Size = Vector3.new(0.25, 8, 0.25), CFrame = CFrame.new(x + 5.4, 4, z + 1.3), Color = Color3.fromRGB(150, 150, 150), Material = Enum.Material.Metal })
+	local pole = solid(parent, { Name = "BusStopPole", Size = Vector3.new(0.25, 8, 0.25), CFrame = CFrame.new(x + 5.4, 4, z + 1.3), Color = Color3.fromRGB(150, 150, 150), Material = Enum.Material.Metal })
+	CollectionService:AddTag(pole, "BusStop") -- the bus pulls up here (client/Traffic)
 	local sign = solid(parent, { Name = "BusStopSign", shape = "Cylinder", Size = Vector3.new(0.15, 1.8, 1.8), CFrame = CFrame.new(x + 5.4, 8.4, z + 1.3) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(240, 240, 240) })
 	Build.label(sign, Enum.NormalId.Right, "BUS", Color3.fromRGB(200, 30, 35))
 	Build.label(sign, Enum.NormalId.Left, "BUS", Color3.fromRGB(200, 30, 35))
@@ -655,7 +699,9 @@ function Town.build(parent: Instance, length: number, crossings: { number })
 		end
 		hedge(folder, CFrame.new(cx, -0.1, -81), 118, 3.5)
 		hedge(folder, CFrame.new(cx + side * 59, -0.1, -32) * CFrame.Angles(0, math.pi / 2, 0), 98, 3.5)
-		solid(folder, { Name = "ParkWall", Size = Vector3.new(1.2, 2.4, 100), CFrame = CFrame.new(side * (length / 2 + 0.6), 0.7, -32), Color = Color3.fromRGB(215, 205, 185), Material = Enum.Material.Limestone })
+		-- the wall stops short of the promenade, so you can stroll into the
+		-- park (and on to the funfair or the harbour)
+		solid(folder, { Name = "ParkWall", Size = Vector3.new(1.2, 2.4, 80), CFrame = CFrame.new(side * (length / 2 + 0.6), 0.7, -42), Color = Color3.fromRGB(215, 205, 185), Material = Enum.Material.Limestone })
 		local planted = 0
 		while planted < 12 do
 			local at = Vector3.new(cx + d:NextNumber(-52, 52), 0, d:NextNumber(-76, 12))
@@ -665,8 +711,7 @@ function Town.build(parent: Instance, length: number, crossings: { number })
 				planted += 1
 			end
 		end
-		-- invisible edge so nobody walks off the end
-		Build.part(folder, { Name = "EndWall", Size = Vector3.new(1, 20, 160), CFrame = CFrame.new(side * (length / 2 + 2), 9, -12), Transparency = 1 })
+		-- the edges beyond the park are walled by Seaside.bounds
 	end
 	-- a few street trees on the far pavement, near the kerb so their crowns
 	-- clear the house fronts

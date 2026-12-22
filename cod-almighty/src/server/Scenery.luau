@@ -56,6 +56,13 @@ function Scenery.lighting()
 		Brightness = 0.02,
 		TintColor = Color3.fromRGB(255, 250, 240),
 	})
+	-- a starry night sky with a good-sized moon
+	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+	sky.StarCount = 3000
+	sky.MoonAngularSize = 14
+	sky.SunAngularSize = 18
+	sky.CelestialBodiesShown = true
+	sky.Parent = Lighting
 	local clouds = Instance.new("Clouds")
 	clouds.Cover = 0.45
 	clouds.Density = 0.6
@@ -262,40 +269,12 @@ local function lighthouse(parent: Instance, base: Vector3)
 	CollectionService:AddTag(beam, "LighthouseBeam")
 end
 
--- A long old pier out to sea past the end of the promenade (scenery only).
-local function pier(parent: Instance, x: number)
-	local wood = Color3.fromRGB(150, 110, 75)
-	local deckY = 5
-	local z0, z1 = 70, 230
-	plain(parent, { Name = "PierDeck", Size = Vector3.new(14, 1, z1 - z0), CFrame = CFrame.new(x, deckY, (z0 + z1) / 2), Color = wood, Material = Enum.Material.WoodPlanks })
-	for z = z0 + 4, z1 - 4, 16 do
-		for side = -1, 1 do
-			plain(parent, { Name = "PierLeg", Size = Vector3.new(1, 16, 1), CFrame = CFrame.new(x + side * 6, deckY - 8, z), Color = Color3.fromRGB(90, 70, 55), Material = Enum.Material.Wood })
-		end
-	end
-	for side = -1, 1, 2 do
-		plain(parent, { Name = "PierRail", Size = Vector3.new(0.4, 0.4, z1 - z0), CFrame = CFrame.new(x + side * 6.8, deckY + 3, (z0 + z1) / 2), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
-		-- posts hold the rail up off the deck
-		for z = z0 + 1, z1 - 1, 8 do
-			plain(parent, { Name = "PierPost", Size = Vector3.new(0.4, 2.6, 0.4), CFrame = CFrame.new(x + side * 6.8, deckY + 1.6, z), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
-		end
-	end
-	-- pavilion at the end, with a dome and flags
-	local pz = z1 - 12
-	plain(parent, { Name = "Pavilion", Size = Vector3.new(20, 10, 20), CFrame = CFrame.new(x, deckY + 5.5, pz), Color = Color3.fromRGB(250, 245, 230) })
-	plain(parent, { Name = "PavilionBand", Size = Vector3.new(20.4, 1.2, 20.4), CFrame = CFrame.new(x, deckY + 9.5, pz), Color = Color3.fromRGB(40, 150, 140) })
-	plain(parent, { Name = "PavilionDome", shape = "Ball", Size = Vector3.new(16, 12, 16), CFrame = CFrame.new(x, deckY + 11, pz), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
-	plain(parent, { Name = "FlagPole", Size = Vector3.new(0.3, 6, 0.3), CFrame = CFrame.new(x, deckY + 19, pz), Color = Color3.new(1, 1, 1) })
-	plain(parent, { Name = "Flag", Size = Vector3.new(0.1, 1.6, 2.6), CFrame = CFrame.new(x, deckY + 21, pz + 1.4), Color = Color3.fromRGB(240, 80, 80) })
-end
-
--- Headland lighthouse and the far pier.
+-- Headland lighthouse (the east end has the harbour, see Seaside).
 function Scenery.landmarks(parent: Instance, length: number)
 	local folder = Instance.new("Folder")
 	folder.Name = "Landmarks"
 	folder.Parent = parent
 	lighthouse(folder, Vector3.new(-length / 2 - 40, 39, 168))
-	pier(folder, length / 2 + 40)
 end
 
 -- Little things that make the sand look lived in: shells, seaweed,

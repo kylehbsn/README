@@ -57,10 +57,33 @@ local function setNight(on: boolean)
 	end
 	night = on
 	workspace:SetAttribute("Night", on)
+	-- the lights come on (and go off) one by one along the front, west to
+	-- east, over a few seconds, rather than all at once
 	for _, tag in { "NightLight", "NightGlow" } do
 		for _, inst in CollectionService:GetTagged(tag) do
-			applyNight(inst)
+			local holder = if inst:IsA("BasePart") then inst else inst.Parent
+			local x = if holder and holder:IsA("BasePart") then holder.Position.X else 0
+			task.delay(math.clamp((x + 480) / 960, 0, 1) * 8 + math.random() * 0.4, function()
+				if night == on then
+					applyNight(inst)
+				end
+			end)
 		end
+	end
+end
+
+-- Misty mornings: on some mornings a sea mist rolls in at dawn and lifts by
+-- mid-morning (the lighthouse sounds its foghorn; see client/Sky).
+local mistDay = -1
+local mistToday = false
+local function updateMist(cycle: number, clock: number)
+	if cycle ~= mistDay then
+		mistDay = cycle
+		mistToday = math.random() < 0.6
+	end
+	local on = mistToday and clock >= 4.4 and clock < 8.4
+	if workspace:GetAttribute("Mist") ~= on then
+		workspace:SetAttribute("Mist", on)
 	end
 end
 
@@ -120,6 +143,7 @@ end
 function Weather.start()
 	workspace:SetAttribute("Night", false)
 	workspace:SetAttribute("Raining", false)
+	workspace:SetAttribute("Mist", false)
 	for _, tag in { "NightLight", "NightGlow" } do
 		CollectionService:GetInstanceAddedSignal(tag):Connect(applyNight)
 	end
@@ -128,9 +152,13 @@ function Weather.start()
 	task.spawn(function()
 		while true do
 			if Config.Ambience.DayNightEnabled then
-				local clock = Weather.clockAt((os.clock() + offset) / Config.Ambience.CycleSeconds)
+				local t = (os.clock() + offset) / Config.Ambience.CycleSeconds
+				local clock = Weather.clockAt(t)
 				Lighting.ClockTime = clock
 				setNight(Weather.isNight(clock))
+				-- a "day" starts at nightfall here, so a misty morning
+				-- follows the night before it
+				updateMist(math.floor(t + 0.2), clock)
 			end
 			if Config.Ambience.DrizzleEnabled and os.clock() >= nextDrizzleAt then
 				nextDrizzleAt = os.clock() + Config.Ambience.DrizzleSeconds + rng:NextNumber(Config.Ambience.DrizzleMinGap, Config.Ambience.DrizzleMaxGap)

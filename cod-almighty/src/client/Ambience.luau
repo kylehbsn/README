@@ -86,8 +86,11 @@ local function startSea()
 			end
 		end
 		local wash = math.sin(t * 0.7)
+		-- the foam follows the tide up and down the beach (see Sky)
+		local tide = workspace:GetAttribute("TideZ")
+		local tideShift = if type(tide) == "number" then tide - 65.5 else 0
 		for part, base in foam do
-			part.CFrame = base * CFrame.new(0, 0, wash * 1.6)
+			part.CFrame = (base + Vector3.new(0, 0, tideShift)) * CFrame.new(0, 0, wash * 1.6)
 			part.Transparency = 0.35 + 0.4 * (wash * 0.5 + 0.5)
 		end
 		local isNight = workspace:GetAttribute("Night") == true

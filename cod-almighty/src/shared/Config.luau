@@ -463,6 +463,11 @@ Config.Sounds = {
 	Whoosh = 121277041937711, -- helter skelter
 	ArcadeWin = 118785007436248,
 	ArcadeMiss = 106928794821044,
+	Foghorn = 82398550810513, -- lighthouse horn on misty mornings
+	IceCreamChime = 85710959315454, -- the ice cream van's tune
+	TownLoop = 129571613379678, -- birdsong and a far-off town hum, by the houses and parks
+	HarbourLoop = 89592429722909, -- water on the quay and rigging clinks, at the harbour
+	ArcadeLoop = 78175605101014, -- bleeps and coins inside the pier arcades
 }
 
 -- Colours (bright seaside palette), as { red, green, blue } from 0 to 255

@@ -645,6 +645,11 @@ Config.Sounds = {
 	Whoosh = 121277041937711, -- helter skelter
 	ArcadeWin = 118785007436248,
 	ArcadeMiss = 106928794821044,
+	Foghorn = 82398550810513, -- lighthouse horn on misty mornings
+	IceCreamChime = 85710959315454, -- the ice cream van's tune
+	TownLoop = 129571613379678, -- birdsong and a far-off town hum, by the houses and parks
+	HarbourLoop = 89592429722909, -- water on the quay and rigging clinks, at the harbour
+	ArcadeLoop = 78175605101014, -- bleeps and coins inside the pier arcades
 }
 
 -- Colours (bright seaside palette), as { red, green, blue } from 0 to 255
@@ -4515,6 +4520,370 @@ return Events
       </Item>
       <Item class="ModuleScript" referent="23">
         <Properties>
+          <string name="Name">Folk</string>
+          <string name="Source"><![CDATA[--!strict
+-- Townsfolk who are just there for the atmosphere (looks only, nobody
+-- here buys anything or touches money):
+--  * Standing still or sitting, made here: people on the benches eating
+--    chips, sunbathers on towels, children by their sandcastles, the
+--    lifeguard, the fishmonger and shoppers, golfers and a couple on the
+--    cliff-top bench.
+--  * Walking about, made on each device by client/Life from the dressed
+--    templates put in ReplicatedStorage.FolkTemplates here.
+-- They use the same Roblox-style bodies as the customers (see Rigs).
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Rigs = require(script.Parent.Rigs)
+
+local Folk = {}
+
+local SKINS = { Color3.fromRGB(255, 220, 190), Color3.fromRGB(230, 185, 145), Color3.fromRGB(190, 135, 95), Color3.fromRGB(120, 80, 55) }
+local SHIRTS = {
+	Color3.fromRGB(240, 90, 90),
+	Color3.fromRGB(90, 160, 240),
+	Color3.fromRGB(250, 200, 70),
+	Color3.fromRGB(120, 200, 110),
+	Color3.fromRGB(200, 120, 220),
+	Color3.fromRGB(255, 150, 70),
+	Color3.fromRGB(245, 245, 240),
+	Color3.fromRGB(40, 60, 110),
+}
+local TROUSERS = { Color3.fromRGB(50, 60, 90), Color3.fromRGB(70, 70, 75), Color3.fromRGB(110, 85, 60), Color3.fromRGB(40, 90, 140), Color3.fromRGB(200, 190, 160) }
+local HAIRS = { Color3.fromRGB(60, 40, 25), Color3.fromRGB(230, 190, 110), Color3.fromRGB(25, 25, 30), Color3.fromRGB(170, 70, 40) }
+local GREY = { Color3.fromRGB(200, 200, 205), Color3.fromRGB(235, 235, 235) }
+local SWIM = { Color3.fromRGB(240, 70, 90), Color3.fromRGB(40, 120, 220), Color3.fromRGB(250, 200, 40), Color3.fromRGB(30, 30, 40) }
+
+export type Kind = "adult" | "child" | "old" | "swim" | "staff"
+
+local function piece(props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	return p
+end
+
+-- A dressed person, or nil if Roblox couldn't make the body.
+local function person(r: Random, kind: Kind, colour: Color3?): Model?
+	local skin = SKINS[r:NextInteger(1, #SKINS)]
+	local shirt = colour or SHIRTS[r:NextInteger(1, #SHIRTS)]
+	local trousers = TROUSERS[r:NextInteger(1, #TROUSERS)]
+	local hair = HAIRS[r:NextInteger(1, #HAIRS)]
+	if kind == "swim" then
+		shirt = skin
+		trousers = SWIM[r:NextInteger(1, #SWIM)]
+	elseif kind == "old" then
+		hair = GREY[r:NextInteger(1, #GREY)]
+	end
+	local model = Rigs.rig({
+		skin = skin,
+		shirt = shirt,
+		trousers = trousers,
+		scale = if kind == "child" then r:NextNumber(0.62, 0.72) else r:NextNumber(0.95, 1.05),
+	})
+	if not model then
+		return nil
+	end
+	model.Name = "Townsfolk"
+	local head = Rigs.size(model, "Head")
+	-- hair: a rounded cap on the head
+	local hairPart = piece({ Name = "Hair", Size = Vector3.new(head.X * 1.06, head.Y * 0.55, head.Z * 1.08), Color = hair })
+	local turn = Rigs.shape(hairPart, "dome")
+	Rigs.attach(model, "Head", hairPart, CFrame.new(0, head.Y * 0.22, 0.04) * turn)
+	if kind ~= "swim" and kind ~= "staff" and r:NextNumber() < 0.35 then
+		-- a sun hat
+		local hat = piece({ Name = "SunHat", Size = Vector3.new(0.25, head.X * 1.7, head.X * 1.7), Color = if r:NextNumber() < 0.5 then Color3.fromRGB(245, 235, 200) else SHIRTS[r:NextInteger(1, #SHIRTS)] })
+		Rigs.attach(model, "Head", hat, CFrame.new(0, head.Y * 0.42, 0) * Rigs.shape(hat, "cylinder"))
+	end
+	return model
+end
+
+local function joint(model: Model, partName: string, jointName: string): Motor6D?
+	local p = model:FindFirstChild(partName)
+	local j = p and p:FindFirstChild(jointName)
+	return if j and j:IsA("Motor6D") then j else nil
+end
+
+-- Bend a joint (turning its C0, so the pose sticks).
+local function bend(model: Model, partName: string, jointName: string, angles: CFrame)
+	local j = joint(model, partName, jointName)
+	if j then
+		j.C0 = j.C0 * angles
+	end
+end
+
+-- Root height above the hips' bottom, from the body as made.
+local function hipDrop(model: Model): number
+	local root = model.PrimaryPart
+	local lower = model:FindFirstChild("LowerTorso")
+	if not root or not lower or not lower:IsA("BasePart") then
+		return 0.6
+	end
+	return root.Position.Y - (lower.Position.Y - lower.Size.Y / 2)
+end
+
+local function sitPose(model: Model)
+	for _, side in { "Left", "Right" } do
+		bend(model, side .. "UpperLeg", side .. "Hip", CFrame.Angles(math.pi / 2, 0, 0))
+		bend(model, side .. "LowerLeg", side .. "Knee", CFrame.Angles(-math.pi / 2, 0, 0))
+	end
+end
+
+-- A cone of chips in the right hand.
+local function chips(model: Model)
+	local cone = piece({ Name = "Cone", Size = Vector3.new(0.5, 0.8, 0.5), Color = Color3.fromRGB(240, 235, 220) })
+	Rigs.attach(model, "RightHand", cone, CFrame.new(0, -0.1, -0.35))
+	local inside = piece({ Name = "ConeChips", Size = Vector3.new(0.45, 0.3, 0.45), Color = Color3.fromRGB(255, 205, 90) })
+	Rigs.attach(model, "RightHand", inside, CFrame.new(0, 0.35, -0.35))
+	model:SetAttribute("Eating", true)
+end
+
+local function place(model: Model, cf: CFrame, parent: Instance)
+	model:PivotTo(cf)
+	model.Parent = parent
+end
+
+-- Standing at `at` (ground), facing `toward`.
+local function stand(parent: Instance, r: Random, kind: Kind, at: Vector3, toward: Vector3, colour: Color3?): Model?
+	local m = person(r, kind, colour)
+	if not m then
+		return nil
+	end
+	local h = Rigs.rootHeight(m)
+	local p = at + Vector3.new(0, h, 0)
+	place(m, CFrame.lookAt(p, Vector3.new(toward.X, p.Y, toward.Z)), parent)
+	return m
+end
+
+-- Sitting on a seat whose top is at `seat`, facing along `facing`.
+local function sit(parent: Instance, r: Random, kind: Kind, seat: Vector3, facing: Vector3, eating: boolean): Model?
+	local m = person(r, kind)
+	if not m then
+		return nil
+	end
+	local drop = hipDrop(m)
+	sitPose(m)
+	if eating then
+		chips(m)
+	end
+	local p = seat + Vector3.new(0, drop + 0.35, 0) - facing.Unit * 0.3
+	place(m, CFrame.lookAt(p, p + Vector3.new(facing.X, 0, facing.Z)), parent)
+	return m
+end
+
+-- Lying on a beach towel, face up, head towards `head`.
+local function sunbathe(parent: Instance, r: Random, at: Vector3, angle: number)
+	local towel = piece({
+		Name = "Towel",
+		Size = Vector3.new(3.4, 0.08, 6.6),
+		CFrame = CFrame.new(at + Vector3.new(0, 0.04, 0)) * CFrame.Angles(0, angle, 0),
+		Color = SHIRTS[r:NextInteger(1, #SHIRTS)],
+		Material = Enum.Material.Fabric,
+		Anchored = true,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	})
+	towel.Parent = parent
+	local stripe = towel:Clone()
+	stripe.Name = "TowelStripe"
+	stripe.Size = Vector3.new(3.42, 0.09, 1)
+	stripe.Color = Color3.fromRGB(250, 250, 245)
+	stripe.Parent = parent
+	local m = person(r, "swim")
+	if not m then
+		return
+	end
+	-- arms by the sides, lying flat (the body's front faces the sky)
+	local depth = Rigs.size(m, "UpperTorso").Z
+	local cf = CFrame.new(at + Vector3.new(0, depth / 2 + 0.1, 0)) * CFrame.Angles(0, angle, 0) * CFrame.Angles(math.pi / 2, 0, 0)
+	place(m, cf, parent)
+	-- a pair of sunglasses
+	local head = Rigs.size(m, "Head")
+	local shades = piece({ Name = "Sunglasses", Size = Vector3.new(head.X * 0.8, 0.2, 0.08), Color = Color3.fromRGB(20, 20, 25) })
+	Rigs.attach(m, "Head", shades, CFrame.new(0, head.Y * 0.08, -head.Z / 2 - 0.02))
+end
+
+-- A child sitting on the sand by a sandcastle, with a bucket and spade.
+local function sandcastleKid(parent: Instance, r: Random, at: Vector3)
+	local sand = Color3.fromRGB(225, 195, 130)
+	local castle = at + Vector3.new(0, 0, -2.6)
+	for k, s in { 2.4, 1.7, 1 } do
+		local tier = piece({ Name = "Castle", Size = Vector3.new(s, 0.8, s), CFrame = CFrame.new(castle + Vector3.new(0, k * 0.8 - 0.4, 0)), Color = sand, Material = Enum.Material.Sand, Anchored = true, CanCollide = false, CanQuery = false })
+		tier.Parent = parent
+	end
+	local flag = piece({ Name = "CastleFlag", Size = Vector3.new(0.05, 0.4, 0.5), CFrame = CFrame.new(castle + Vector3.new(0, 3, 0.25)), Color = Color3.fromRGB(240, 70, 70), Anchored = true, CanCollide = false, CanQuery = false })
+	flag.Parent = parent
+	local bucket = piece({ Name = "Bucket", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 0.8, 0.8), CFrame = CFrame.new(at + Vector3.new(1.6, 0.45, -1)) * CFrame.Angles(0, 0, math.pi / 2), Color = SWIM[r:NextInteger(1, #SWIM)], Anchored = true, CanCollide = false, CanQuery = false })
+	bucket.Parent = parent
+	local m = person(r, "child")
+	if not m then
+		return
+	end
+	local drop = hipDrop(m)
+	sitPose(m)
+	-- reaching forward to pat the sand
+	for _, side in { "Left", "Right" } do
+		bend(m, side .. "UpperArm", side .. "Shoulder", CFrame.Angles(1.1, 0, 0))
+	end
+	local p = at + Vector3.new(0, drop - 0.05, 0)
+	place(m, CFrame.lookAt(p, Vector3.new(castle.X, p.Y, castle.Z)), parent)
+end
+
+local function benchesIn(folder: Instance?): { BasePart }
+	local out = {}
+	if folder then
+		for _, d in folder:GetDescendants() do
+			if d:IsA("BasePart") and d.Name == "BenchSeat" then
+				table.insert(out, d)
+			end
+		end
+	end
+	return out
+end
+
+-- Dressed bodies for the walkers that client/Life moves about.
+local function templates(r: Random)
+	local folder = Instance.new("Folder")
+	folder.Name = "FolkTemplates"
+	type Entry = { kind: Kind, role: string }
+	local kinds: { Entry } = {}
+	for _ = 1, 6 do
+		table.insert(kinds, { kind = "adult", role = "stroll" } :: Entry)
+	end
+	for _ = 1, 3 do
+		table.insert(kinds, { kind = "adult", role = "eat" } :: Entry)
+	end
+	for _ = 1, 3 do
+		table.insert(kinds, { kind = "old", role = "stroll" } :: Entry)
+	end
+	for _ = 1, 3 do
+		table.insert(kinds, { kind = "child", role = "stroll" } :: Entry)
+	end
+	for _ = 1, 3 do
+		table.insert(kinds, { kind = "adult", role = "dog" } :: Entry)
+	end
+	for _ = 1, 2 do
+		table.insert(kinds, { kind = "adult", role = "pram" } :: Entry)
+	end
+	for _ = 1, 4 do
+		table.insert(kinds, { kind = "swim", role = "paddle" } :: Entry)
+	end
+	for _ = 1, 3 do
+		table.insert(kinds, { kind = "adult", role = "cycle" } :: Entry)
+	end
+	for i, k in kinds do
+		local m = person(r, k.kind)
+		if m then
+			m.Name = "Folk" .. i
+			m:SetAttribute("Role", k.role)
+			if k.role == "eat" then
+				chips(m)
+			elseif k.role == "pram" then
+				for _, side in { "Left", "Right" } do
+					bend(m, side .. "UpperArm", side .. "Shoulder", CFrame.Angles(1.2, 0, 0))
+				end
+			elseif k.role == "cycle" then
+				for _, side in { "Left", "Right" } do
+					bend(m, side .. "UpperLeg", side .. "Hip", CFrame.Angles(1.1, 0, 0))
+					bend(m, side .. "LowerLeg", side .. "Knee", CFrame.Angles(-1.2, 0, 0))
+					bend(m, side .. "UpperArm", side .. "Shoulder", CFrame.Angles(1.2, 0, 0))
+				end
+			end
+			m:SetAttribute("RootHeight", Rigs.rootHeight(m))
+			m:SetAttribute("HipDrop", hipDrop(m))
+			-- the device tags its own copies, so the templates aren't animated
+			CollectionService:RemoveTag(m, Rigs.TAG)
+			m.Parent = folder
+		end
+	end
+	folder.Parent = ReplicatedStorage
+end
+
+function Folk.build(seafront: Instance)
+	if not Rigs.ready() then
+		return
+	end
+	local r = Random.new(2024)
+	local folder = Instance.new("Folder")
+	folder.Name = "Townsfolk"
+	folder.Parent = seafront
+
+	-- people on the promenade benches, eating chips and looking at the sea
+	local seats = benchesIn(seafront:FindFirstChild("PromenadeLife"))
+	for i, seat in seats do
+		if i % 2 == 1 then
+			local top = seat.Position + Vector3.new(0, seat.Size.Y / 2, 0)
+			sit(folder, r, if i % 3 == 0 then "old" else "adult", top + Vector3.new(-1.1, 0, 0), Vector3.new(0, 0, 1), true)
+			if i % 4 == 1 then
+				sit(folder, r, "child", top + Vector3.new(1.2, 0, 0), Vector3.new(0, 0, 1), true)
+			end
+		end
+	end
+	local seaside = seafront:FindFirstChild("Seaside")
+	-- the funfair benches, the cliff top and the harbour benches
+	for i, seat in benchesIn(seaside) do
+		if i % 2 == 1 then
+			local top = seat.Position + Vector3.new(0, seat.Size.Y / 2, 0)
+			sit(folder, r, "old", top + Vector3.new(-1.1, 0, 0), Vector3.new(0, 0, 1), i % 3 == 0)
+			sit(folder, r, "adult", top + Vector3.new(1.1, 0, 0), Vector3.new(0, 0, 1), false)
+		end
+	end
+
+	-- sunbathers and children on the beach (clear of steps, piers and pools)
+	local spots = {
+		{ -300, 40, 0.2 },
+		{ -246, 44, -0.3 },
+		{ -160, 36, 0.1 },
+		{ -100, 42, 0.4 },
+		{ -20, 38, -0.2 },
+		{ 22, 44, 0.3 },
+		{ 64, 50, -0.1 },
+		{ 152, 36, 0.2 },
+		{ 196, 42, -0.4 },
+		{ 250, 40, 0.1 },
+		{ 306, 44, -0.2 },
+	}
+	for _, s in spots do
+		sunbathe(folder, r, Vector3.new(s[1], -2, s[2]), s[3])
+	end
+	for _, at in { Vector3.new(-140, -2, 50), Vector3.new(30, -2, 54), Vector3.new(118, -2, 44), Vector3.new(258, -2, 54) } do
+		sandcastleKid(folder, r, at)
+	end
+
+	-- the lifeguard, keeping an eye on the water from the hut
+	stand(folder, r, "staff", Vector3.new(100, 3.2, 51.8), Vector3.new(100, 3, 90), Color3.fromRGB(230, 50, 50))
+
+	-- the harbour: the fishmonger behind the stall and two customers
+	stand(folder, r, "staff", Vector3.new(400, 0, 60.4), Vector3.new(400, 0, 40), Color3.fromRGB(245, 245, 245))
+	stand(folder, r, "old", Vector3.new(398, 0, 55.2), Vector3.new(398, 0, 70))
+	stand(folder, r, "adult", Vector3.new(402.4, 0, 55.4), Vector3.new(401, 0, 70))
+	-- golfers on the crazy golf
+	stand(folder, r, "adult", Vector3.new(338, 0.3, -15), Vector3.new(350, 0.3, -15))
+	stand(folder, r, "child", Vector3.new(352.5, 0.3, 3), Vector3.new(362, 0.3, 3))
+	-- funfair: people at the stalls and waiting by the carousel
+	stand(folder, r, "child", Vector3.new(-440, 0, 53.6), Vector3.new(-440, 0, 60))
+	stand(folder, r, "adult", Vector3.new(-377, 0, 53.8), Vector3.new(-377, 0, 60))
+	stand(folder, r, "adult", Vector3.new(-335, 0, 53.8), Vector3.new(-335, 0, 60))
+	stand(folder, r, "child", Vector3.new(-362, 0, 30), Vector3.new(-350, 0, 42))
+	stand(folder, r, "adult", Vector3.new(-364, 0, 29), Vector3.new(-350, 0, 42))
+	-- people on the cliff top admiring the view
+	stand(folder, r, "adult", Vector3.new(-412, 39, 169.6), Vector3.new(-412, 39, 150))
+
+	templates(r)
+end
+
+return Folk
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="24">
+        <Properties>
           <string name="Name">Gulls</string>
           <string name="Source"><![CDATA[--!strict
 -- Seagull raids. After a warning, a few gulls fly in from the sea and circle
@@ -4828,7 +5197,7 @@ return Gulls
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="24">
+      <Item class="ModuleScript" referent="25">
         <Properties>
           <string name="Name">Leaderboard</string>
           <string name="Source"><![CDATA[--!strict
@@ -4924,7 +5293,7 @@ return Leaderboard
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="26">
         <Properties>
           <string name="Name">Likes</string>
           <string name="Source"><![CDATA[--!strict
@@ -4990,7 +5359,7 @@ return Likes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">Plot</string>
           <string name="Source"><![CDATA[--!strict
@@ -5575,7 +5944,7 @@ return Plot
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">PlotDecor</string>
           <string name="Source"><![CDATA[--!strict
@@ -5710,7 +6079,7 @@ return PlotDecor
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">RateLimit</string>
           <string name="Source"><![CDATA[--!strict
@@ -5746,7 +6115,7 @@ return RateLimit
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
@@ -5846,7 +6215,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">Rigs</string>
           <string name="Source"><![CDATA[--!strict
@@ -6059,7 +6428,7 @@ return Rigs
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="31">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">Rush</string>
           <string name="Source"><![CDATA[--!strict
@@ -6138,7 +6507,7 @@ return Rush
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">Saves</string>
           <string name="Source"><![CDATA[--!strict
@@ -6331,7 +6700,7 @@ return Saves
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">Scenery</string>
           <string name="Source"><![CDATA[--!strict
@@ -6392,6 +6761,13 @@ function Scenery.lighting()
 		Brightness = 0.02,
 		TintColor = Color3.fromRGB(255, 250, 240),
 	})
+	-- a starry night sky with a good-sized moon
+	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+	sky.StarCount = 3000
+	sky.MoonAngularSize = 14
+	sky.SunAngularSize = 18
+	sky.CelestialBodiesShown = true
+	sky.Parent = Lighting
 	local clouds = Instance.new("Clouds")
 	clouds.Cover = 0.45
 	clouds.Density = 0.6
@@ -6598,40 +6974,12 @@ local function lighthouse(parent: Instance, base: Vector3)
 	CollectionService:AddTag(beam, "LighthouseBeam")
 end
 
--- A long old pier out to sea past the end of the promenade (scenery only).
-local function pier(parent: Instance, x: number)
-	local wood = Color3.fromRGB(150, 110, 75)
-	local deckY = 5
-	local z0, z1 = 70, 230
-	plain(parent, { Name = "PierDeck", Size = Vector3.new(14, 1, z1 - z0), CFrame = CFrame.new(x, deckY, (z0 + z1) / 2), Color = wood, Material = Enum.Material.WoodPlanks })
-	for z = z0 + 4, z1 - 4, 16 do
-		for side = -1, 1 do
-			plain(parent, { Name = "PierLeg", Size = Vector3.new(1, 16, 1), CFrame = CFrame.new(x + side * 6, deckY - 8, z), Color = Color3.fromRGB(90, 70, 55), Material = Enum.Material.Wood })
-		end
-	end
-	for side = -1, 1, 2 do
-		plain(parent, { Name = "PierRail", Size = Vector3.new(0.4, 0.4, z1 - z0), CFrame = CFrame.new(x + side * 6.8, deckY + 3, (z0 + z1) / 2), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
-		-- posts hold the rail up off the deck
-		for z = z0 + 1, z1 - 1, 8 do
-			plain(parent, { Name = "PierPost", Size = Vector3.new(0.4, 2.6, 0.4), CFrame = CFrame.new(x + side * 6.8, deckY + 1.6, z), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
-		end
-	end
-	-- pavilion at the end, with a dome and flags
-	local pz = z1 - 12
-	plain(parent, { Name = "Pavilion", Size = Vector3.new(20, 10, 20), CFrame = CFrame.new(x, deckY + 5.5, pz), Color = Color3.fromRGB(250, 245, 230) })
-	plain(parent, { Name = "PavilionBand", Size = Vector3.new(20.4, 1.2, 20.4), CFrame = CFrame.new(x, deckY + 9.5, pz), Color = Color3.fromRGB(40, 150, 140) })
-	plain(parent, { Name = "PavilionDome", shape = "Ball", Size = Vector3.new(16, 12, 16), CFrame = CFrame.new(x, deckY + 11, pz), Color = Color3.fromRGB(40, 150, 140), Material = Enum.Material.Metal })
-	plain(parent, { Name = "FlagPole", Size = Vector3.new(0.3, 6, 0.3), CFrame = CFrame.new(x, deckY + 19, pz), Color = Color3.new(1, 1, 1) })
-	plain(parent, { Name = "Flag", Size = Vector3.new(0.1, 1.6, 2.6), CFrame = CFrame.new(x, deckY + 21, pz + 1.4), Color = Color3.fromRGB(240, 80, 80) })
-end
-
--- Headland lighthouse and the far pier.
+-- Headland lighthouse (the east end has the harbour, see Seaside).
 function Scenery.landmarks(parent: Instance, length: number)
 	local folder = Instance.new("Folder")
 	folder.Name = "Landmarks"
 	folder.Parent = parent
 	lighthouse(folder, Vector3.new(-length / 2 - 40, 39, 168))
-	pier(folder, length / 2 + 40)
 end
 
 -- Little things that make the sand look lived in: shells, seaweed,
@@ -6920,7 +7268,964 @@ return Scenery
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="35">
+        <Properties>
+          <string name="Name">Seaside</string>
+          <string name="Source"><![CDATA[--!strict
+-- The seaside beyond the plots, to wander round (looks only: nothing here
+-- touches money or the tycoon):
+--  * West end: a funfair by the park (carousel, bumper cars, stalls) and
+--    a cliff walk out over the water and up to a viewpoint on the cliff top.
+--  * East end: a little fishing harbour (moored boats, a fish stall, lobster
+--    pots, a lifeboat station with a slipway), a rock shop and a souvenir
+--    stall, and crazy golf and a putting green in the park.
+--  * On the main beach: a lifeguard hut with red and yellow flags.
+--  * Behind the houses: back gardens with washing lines.
+-- Moving bits (carousel, bumper cars, windmill, lifeboat, washing) are
+-- animated on each device by client/Life, from tags set here.
+-- Sizes are life size: 1 stud is about 0.34 m.
+
+local CollectionService = game:GetService("CollectionService")
+
+local Build = require(script.Parent.Build)
+
+local Seaside = {}
+
+local WHITE = Color3.fromRGB(250, 250, 245)
+local RED = Color3.fromRGB(220, 60, 60)
+local YELLOW = Color3.fromRGB(255, 205, 50)
+local BLUE = Color3.fromRGB(60, 120, 220)
+local TEAL = Color3.fromRGB(40, 150, 140)
+local GOLD = Color3.fromRGB(230, 185, 80)
+local NAVY = Color3.fromRGB(30, 40, 80)
+local WOOD = Color3.fromRGB(150, 110, 75)
+local DARKWOOD = Color3.fromRGB(95, 70, 50)
+local STONE = Color3.fromRGB(200, 195, 182)
+local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- cylinders lie along X
+
+-- solid: you can walk on it or bump into it
+local function solid(parent: Instance, props: Build.PartProps): BasePart
+	return Build.part(parent, props)
+end
+
+-- trim: looks only (no collisions, clicks or touches)
+local function trim(parent: Instance, props: Build.PartProps): BasePart
+	props.CanCollide = false
+	props.CanQuery = false
+	props.CanTouch = false
+	return Build.part(parent, props)
+end
+
+-- an invisible wall so nobody walks off the edge (or into the sea)
+local function guard(parent: Instance, x0: number, z0: number, x1: number, z1: number, y0: number?, y1: number?)
+	local lo, hi = y0 or -6, y1 or 30
+	Build.part(parent, {
+		Name = "Guard",
+		Size = Vector3.new(math.max(1, math.abs(x1 - x0)), hi - lo, math.max(1, math.abs(z1 - z0))),
+		CFrame = CFrame.new((x0 + x1) / 2, (lo + hi) / 2, (z0 + z1) / 2),
+		Transparency = 1,
+		CanQuery = false,
+		CastShadow = false,
+	})
+end
+
+local function glow(p: BasePart): BasePart
+	CollectionService:AddTag(p, "NightGlow")
+	return p
+end
+
+local function bulb(parent: Instance, pos: Vector3, colour: Color3?)
+	glow(trim(parent, { Name = "Bulb", shape = "Ball", Size = Vector3.new(0.4, 0.4, 0.4), CFrame = CFrame.new(pos), Color = colour or YELLOW, Material = Enum.Material.Neon }))
+end
+
+-- A railing (teal iron, chest high) from a to b on ground at height y.
+-- Only the top rail collides.
+local function railing(parent: Instance, a: Vector3, b: Vector3)
+	local len = (b - a).Magnitude
+	if len < 0.5 then
+		return
+	end
+	local mid = (a + b) / 2
+	local look = CFrame.lookAt(mid, b)
+	solid(parent, { Name = "Rail", Size = Vector3.new(0.3, 0.3, len), CFrame = look + Vector3.new(0, 3, 0), Color = TEAL, Material = Enum.Material.Metal })
+	trim(parent, { Name = "RailMid", Size = Vector3.new(0.2, 0.2, len), CFrame = look + Vector3.new(0, 1.5, 0), Color = TEAL, Material = Enum.Material.Metal })
+	local n = math.max(1, math.floor(len / 4))
+	for i = 0, n do
+		local p = a:Lerp(b, i / n)
+		trim(parent, { Name = "RailPost", Size = Vector3.new(0.3, 3, 0.3), CFrame = CFrame.new(p + Vector3.new(0, 1.5, 0)), Color = TEAL, Material = Enum.Material.Metal })
+	end
+end
+
+-- A striped awning roof made of slats (rises towards -Z in `cf` space).
+local function awning(parent: Instance, cf: CFrame, w: number, d: number, a: Color3, b: Color3)
+	local n = math.max(2, math.floor(w / 1.2))
+	for i = 0, n - 1 do
+		trim(parent, {
+			Name = "Awning",
+			Size = Vector3.new(w / n + 0.02, 0.2, d),
+			CFrame = cf * CFrame.new(-w / 2 + (i + 0.5) * w / n, 0, 0) * CFrame.Angles(math.rad(-15), 0, 0),
+			Color = if i % 2 == 0 then a else b,
+			Material = Enum.Material.Fabric,
+		})
+	end
+end
+
+-- A seated bench (seat 45 cm), facing along `cf`'s look direction.
+local function bench(parent: Instance, cf: CFrame)
+	solid(parent, { Name = "BenchSeat", Size = Vector3.new(5, 0.3, 1.5), CFrame = cf * CFrame.new(0, 1.35, 0), Color = WOOD, Material = Enum.Material.WoodPlanks })
+	trim(parent, { Name = "BenchBack", Size = Vector3.new(5, 1.3, 0.25), CFrame = cf * CFrame.new(0, 2.4, 0.75) * CFrame.Angles(math.rad(-10), 0, 0), Color = WOOD, Material = Enum.Material.WoodPlanks })
+	for _, dx in { -2.2, 2.2 } do
+		trim(parent, { Name = "BenchLeg", Size = Vector3.new(0.25, 1.35, 1.4), CFrame = cf * CFrame.new(dx, 0.67, 0), Color = Color3.fromRGB(40, 45, 45), Material = Enum.Material.Metal })
+	end
+end
+
+-- The plaza at each end of the promenade (level with it), with a sea wall
+-- on the sea side and a railing and steps down to the beach.
+local function plaza(parent: Instance, side: number, material: Enum.Material, texture: string)
+	local inner, outer = side * 324, side * 470
+	local x0, x1 = math.min(inner, outer), math.max(inner, outer)
+	local slab = solid(parent, {
+		Name = "Plaza",
+		Size = Vector3.new(x1 - x0, 1, 48),
+		CFrame = CFrame.new((x0 + x1) / 2, -0.5, 42),
+		Color = Color3.fromRGB(215, 210, 200),
+		Material = material,
+	})
+	Build.texture(slab, texture, 8, 8, { Enum.NormalId.Top })
+	-- sea wall face, down into the water
+	local face = solid(parent, { Name = "SeaWallFace", Size = Vector3.new(x1 - x0, 16, 1.2), CFrame = CFrame.new((x0 + x1) / 2, -8, 66.6), Color = STONE, Material = Enum.Material.Limestone })
+	Build.texture(face, "stone", 6, 6, nil, Color3.fromRGB(230, 225, 210))
+	trim(parent, { Name = "Coping", Size = Vector3.new(x1 - x0, 0.3, 1.6), CFrame = CFrame.new((x0 + x1) / 2, 0.1, 66.4), Color = Color3.fromRGB(180, 175, 165), Material = Enum.Material.Granite })
+	-- the end wall of the plaza, down to the water too
+	solid(parent, { Name = "SeaWallFace", Size = Vector3.new(1.2, 16, 49), CFrame = CFrame.new(outer + side * 0.6, -8, 42.4), Color = STONE, Material = Enum.Material.Limestone })
+	-- the beach side: a retaining wall, a railing and steps down at z 38..44
+	solid(parent, { Name = "RetainingWall", Size = Vector3.new(1, 2.2, 50), CFrame = CFrame.new(inner + side * 0.5 - side * 1, -1.1, 41), Color = STONE, Material = Enum.Material.Limestone })
+	local rx = inner - side * 0.3
+	railing(parent, Vector3.new(rx, 0, 18.5), Vector3.new(rx, 0, 37.6))
+	railing(parent, Vector3.new(rx, 0, 44.4), Vector3.new(rx, 0, 65.8))
+	for k = 1, 4 do
+		-- steps go down onto the beach side of the wall
+		local top = -0.5 * k
+		solid(parent, {
+			Name = "BeachStep",
+			Size = Vector3.new(1, 2 + top, 6.4),
+			CFrame = CFrame.new(inner - side * (k - 0.5), (-2 + top) / 2, 41),
+			Color = Color3.fromRGB(205, 200, 190),
+			Material = Enum.Material.Concrete,
+		})
+	end
+	-- lamps along the sea wall
+	for x = x0 + 12, x1 - 12, 24 do
+		trim(parent, { Name = "PlazaLampPost", shape = "Cylinder", Size = Vector3.new(13, 0.5, 0.5), CFrame = CFrame.new(x, 6.5, 64.5) * UPRIGHT, Color = TEAL, Material = Enum.Material.Metal })
+		local top = trim(parent, { Name = "PlazaLamp", shape = "Ball", Size = Vector3.new(1.6, 1.6, 1.6), CFrame = CFrame.new(x, 13.6, 64.5), Color = Color3.fromRGB(255, 250, 220), Material = Enum.Material.Neon })
+		local light = Instance.new("PointLight")
+		light.Range = 20
+		light.Brightness = 1.2
+		light.Color = Color3.fromRGB(255, 220, 160)
+		light.Enabled = false
+		light.Parent = top
+		CollectionService:AddTag(light, "NightLight")
+	end
+end
+
+-- Bounds round each end: the park, the plaza and the sea edge.
+local function bounds(parent: Instance, side: number, seaGap: { number }?)
+	local function sx(x: number): number
+		return side * x
+	end
+	-- along the street and the plots, as before (nobody walks into the park
+	-- that way: the way in is from the promenade)
+	guard(parent, sx(326), -82, sx(327), 0)
+	guard(parent, sx(424), -82.5, sx(447), -83.5) -- behind the park
+	guard(parent, sx(446), -83, sx(447), 18.5) -- the far side of the park
+	guard(parent, sx(470.5), 18, sx(471.5), 67.5) -- the far end of the plaza
+	guard(parent, sx(445), 17.5, sx(471), 18.5) -- the gap between them
+	-- the sea edge, with an optional gap (the cliff walk)
+	if seaGap then
+		local g0, g1 = seaGap[1], seaGap[2]
+		guard(parent, sx(324), 67, g1, 68)
+		guard(parent, g0, 67, sx(471), 68)
+	else
+		guard(parent, sx(324), 67, sx(471), 68)
+	end
+end
+
+-- West: the funfair -----------------------------------------------------------
+
+local function carousel(parent: Instance, c: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "Carousel"
+	model.Parent = parent
+	local r = 9
+	-- the floor you can stand on (it stays put; the horses go round)
+	local floor = solid(model, { Name = "CarouselFloor", shape = "Cylinder", Size = Vector3.new(1, r * 2, r * 2), CFrame = CFrame.new(c + Vector3.new(0, 0.5, 0)) * UPRIGHT, Color = Color3.fromRGB(150, 40, 50), Material = Enum.Material.WoodPlanks })
+	Build.texture(floor, "planks", 3, 3, { Enum.NormalId.Right }, Color3.fromRGB(190, 70, 70))
+	trim(model, { Name = "CarouselStep", shape = "Cylinder", Size = Vector3.new(0.5, r * 2 + 2, r * 2 + 2), CFrame = CFrame.new(c + Vector3.new(0, 0.25, 0)) * UPRIGHT, Color = GOLD, Material = Enum.Material.Metal })
+	local spin = Instance.new("Folder")
+	spin.Name = "Spinner"
+	spin.Parent = model
+	spin:SetAttribute("Centre", c)
+	spin:SetAttribute("Speed", 0.35)
+	CollectionService:AddTag(spin, "Spinner")
+	trim(spin, { Name = "CarouselCore", shape = "Cylinder", Size = Vector3.new(11, 4, 4), CFrame = CFrame.new(c + Vector3.new(0, 6.5, 0)) * UPRIGHT, Color = Color3.fromRGB(240, 220, 170) })
+	for k = 0, 7 do
+		local a = k / 8 * math.pi * 2
+		local mirror = trim(spin, { Name = "CarouselMirror", Size = Vector3.new(1.4, 3, 0.1), CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 2.05, 7, math.sin(a) * 2.05)) * CFrame.Angles(0, -a + math.pi / 2, 0), Color = Color3.fromRGB(200, 220, 240), Material = Enum.Material.Glass, Reflectance = 0.4 })
+		mirror.Transparency = 0.1
+	end
+	-- the canopy: a striped cone of rings and a scalloped rim with bulbs
+	for i = 0, 5 do
+		local rr = r + 1 - i * 1.7
+		trim(spin, { Name = "CarouselRoof", shape = "Cylinder", Size = Vector3.new(0.9, rr * 2, rr * 2), CFrame = CFrame.new(c + Vector3.new(0, 12.4 + i * 0.8, 0)) * UPRIGHT, Color = if i % 2 == 0 then RED else WHITE })
+	end
+	trim(spin, { Name = "CarouselTop", shape = "Ball", Size = Vector3.new(1.4, 1.4, 1.4), CFrame = CFrame.new(c + Vector3.new(0, 17.6, 0)), Color = GOLD, Material = Enum.Material.Metal })
+	for k = 0, 23 do
+		local a = k / 24 * math.pi * 2
+		local p = c + Vector3.new(math.cos(a) * (r + 0.6), 11.6, math.sin(a) * (r + 0.6))
+		trim(spin, { Name = "CarouselRim", Size = Vector3.new(0.3, 1.6, 2.6), CFrame = CFrame.lookAt(p, c + Vector3.new(0, 11.6, 0)) * CFrame.Angles(0, math.pi / 2, 0), Color = if k % 2 == 0 then GOLD else NAVY })
+		bulb(spin, p + (p - Vector3.new(c.X, p.Y, c.Z)).Unit * 0.3, if k % 2 == 0 then WHITE else YELLOW)
+	end
+	-- horses on twisted brass poles, in two rings, bobbing up and down
+	local colours = { WHITE, Color3.fromRGB(240, 230, 200), Color3.fromRGB(70, 50, 40), Color3.fromRGB(150, 150, 160) }
+	local saddles = { RED, BLUE, Color3.fromRGB(70, 160, 90), Color3.fromRGB(150, 80, 180) }
+	for ring, rad in { 4.6, 7.4 } do
+		local n = if ring == 1 then 6 else 10
+		for k = 0, n - 1 do
+			local a = (k + ring * 0.25) / n * math.pi * 2
+			local p = c + Vector3.new(math.cos(a) * rad, 0, math.sin(a) * rad)
+			trim(spin, { Name = "CarouselPole", shape = "Cylinder", Size = Vector3.new(11, 0.25, 0.25), CFrame = CFrame.new(p + Vector3.new(0, 6.5, 0)) * UPRIGHT, Color = GOLD, Material = Enum.Material.Metal })
+			-- a horse about 1.8 m long, facing along the way round
+			local face = CFrame.lookAt(p, p + Vector3.new(-math.sin(a), 0, math.cos(a)))
+			local base = face + Vector3.new(0, 3.6, 0)
+			local colour = colours[((k + ring) % #colours) + 1]
+			local bits = {
+				trim(spin, { Name = "Horse", Size = Vector3.new(1.3, 1.6, 3.6), CFrame = base, Color = colour }),
+				trim(spin, { Name = "Horse", Size = Vector3.new(1, 1, 2), CFrame = base * CFrame.new(0, 1.3, -1.9) * CFrame.Angles(math.rad(50), 0, 0), Color = colour }),
+				trim(spin, { Name = "Horse", Size = Vector3.new(0.9, 0.9, 1.5), CFrame = base * CFrame.new(0, 2, -2.6), Color = colour }),
+				trim(spin, { Name = "Horse", Size = Vector3.new(1.4, 0.3, 1.6), CFrame = base * CFrame.new(0, 0.9, 0), Color = saddles[((k + ring) % #saddles) + 1] }),
+				trim(spin, { Name = "Horse", Size = Vector3.new(0.3, 0.9, 1.4), CFrame = base * CFrame.new(0, 1.9, -1.3), Color = GOLD }),
+			}
+			for _, dz in { -1.2, 1.2 } do
+				for _, dx in { -0.4, 0.4 } do
+					table.insert(bits, trim(spin, { Name = "Horse", Size = Vector3.new(0.3, 2.2, 0.3), CFrame = base * CFrame.new(dx, -1.6, dz) * CFrame.Angles(math.rad(if dz < 0 then -25 else 25), 0, 0), Color = colour }))
+				end
+			end
+			for _, b in bits do
+				b:SetAttribute("Bob", 0.9)
+				b:SetAttribute("BobPhase", (k + ring) * 1.3)
+			end
+		end
+	end
+	glow(trim(model, { Name = "CarouselSign", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Transparency = 1 }))
+end
+
+local function bumperCars(parent: Instance, c: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "BumperCars"
+	model.Parent = parent
+	local w, d, h = 32, 20, 11
+	local floor = solid(model, { Name = "DodgemFloor", Size = Vector3.new(w, 0.4, d), CFrame = CFrame.new(c + Vector3.new(0, 0.2, 0)), Color = Color3.fromRGB(70, 75, 85), Material = Enum.Material.DiamondPlate })
+	floor.CastShadow = false
+	trim(model, { Name = "DodgemCeiling", Size = Vector3.new(w, 0.2, d), CFrame = CFrame.new(c + Vector3.new(0, h - 0.6, 0)), Color = Color3.fromRGB(50, 50, 60), Material = Enum.Material.DiamondPlate })
+	solid(model, { Name = "DodgemRoof", Size = Vector3.new(w + 3, 0.6, d + 3), CFrame = CFrame.new(c + Vector3.new(0, h, 0)), Color = BLUE })
+	local sign = solid(model, { Name = "DodgemSign", Size = Vector3.new(16, 2.6, 0.4), CFrame = CFrame.new(c + Vector3.new(0, h + 1.6, -d / 2 - 1.3)), Color = NAVY })
+	Build.label(sign, Enum.NormalId.Front, "DODGEMS", YELLOW)
+	for _, dx in { -w / 2, w / 2 } do
+		for _, dz in { -d / 2, d / 2 } do
+			solid(model, { Name = "DodgemPost", Size = Vector3.new(0.6, h, 0.6), CFrame = CFrame.new(c + Vector3.new(dx, h / 2, dz)), Color = WHITE, Material = Enum.Material.Metal })
+		end
+	end
+	for i = 0, 15 do
+		local x = c.X - w / 2 + (i + 0.5) * w / 16
+		bulb(model, Vector3.new(x, c.Y + h - 0.5, c.Z - d / 2 - 1.5), if i % 2 == 0 then RED else YELLOW)
+		bulb(model, Vector3.new(x, c.Y + h - 0.5, c.Z + d / 2 + 1.5), if i % 2 == 0 then YELLOW else RED)
+	end
+	-- a padded barrier round the track, open at the front middle
+	local function barrier(a: Vector3, b: Vector3)
+		local len = (b - a).Magnitude
+		local mid = (a + b) / 2
+		solid(model, { Name = "DodgemBarrier", Size = Vector3.new(0.6, 1.4, len), CFrame = CFrame.lookAt(mid, b) + Vector3.new(0, 0.7, 0), Color = YELLOW })
+	end
+	local x0, x1, z0, z1 = c.X - w / 2, c.X + w / 2, c.Z - d / 2, c.Z + d / 2
+	barrier(Vector3.new(x0, c.Y, z0), Vector3.new(c.X - 3, c.Y, z0))
+	barrier(Vector3.new(c.X + 3, c.Y, z0), Vector3.new(x1, c.Y, z0))
+	barrier(Vector3.new(x0, c.Y, z1), Vector3.new(x1, c.Y, z1))
+	barrier(Vector3.new(x0, c.Y, z0), Vector3.new(x0, c.Y, z1))
+	barrier(Vector3.new(x1, c.Y, z0), Vector3.new(x1, c.Y, z1))
+	-- the cars (driven round on each device by client/Life)
+	local carColours = { RED, BLUE, YELLOW, Color3.fromRGB(70, 180, 90), Color3.fromRGB(240, 120, 200), Color3.fromRGB(255, 140, 40) }
+	for i, colour in carColours do
+		local car = Instance.new("Model")
+		car.Name = "Dodgem"
+		local start = Vector3.new(x0 + 4 + (i - 1) * 4.8, c.Y + 0.4, c.Z + (if i % 2 == 0 then 3 else -3))
+		local body = trim(car, { Name = "DodgemBody", Size = Vector3.new(3.2, 1.2, 4.6), CFrame = CFrame.new(start + Vector3.new(0, 1, 0)), Color = colour })
+		trim(car, { Name = "DodgemBumper", Size = Vector3.new(3.8, 0.6, 5.2), CFrame = CFrame.new(start + Vector3.new(0, 0.5, 0)), Color = Color3.fromRGB(30, 30, 30), Material = Enum.Material.Rubber })
+		trim(car, { Name = "DodgemSeat", Size = Vector3.new(2.4, 1.4, 0.5), CFrame = CFrame.new(start + Vector3.new(0, 2, 1.4)), Color = Color3.fromRGB(30, 30, 30) })
+		trim(car, { Name = "DodgemPole", Size = Vector3.new(0.15, h - 2.6, 0.15), CFrame = CFrame.new(start + Vector3.new(0, 2 + (h - 2.6) / 2, 1.9)), Color = Color3.fromRGB(180, 180, 190), Material = Enum.Material.Metal })
+		trim(car, { Name = "DodgemWheel", shape = "Cylinder", Size = Vector3.new(0.2, 1, 1), CFrame = CFrame.new(start + Vector3.new(0, 2.1, -0.6)) * CFrame.Angles(math.rad(60), 0, 0) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(20, 20, 20) })
+		car.PrimaryPart = body
+		car:SetAttribute("ArenaMin", Vector3.new(x0 + 2.8, 0, z0 + 2.8))
+		car:SetAttribute("ArenaMax", Vector3.new(x1 - 2.8, 0, z1 - 2.8))
+		car:SetAttribute("Seed", i)
+		CollectionService:AddTag(car, "Dodgem")
+		car.Parent = model
+	end
+end
+
+-- A fairground stall: counter, back wall, striped roof, sign and its game.
+local function stall(parent: Instance, c: Vector3, title: string, colour: Color3, game: string)
+	local model = Instance.new("Model")
+	model.Name = "Stall"
+	model.Parent = parent
+	local w = 10
+	-- faces -Z (towards the middle of the plaza)
+	solid(model, { Name = "StallBack", Size = Vector3.new(w, 8, 0.4), CFrame = CFrame.new(c + Vector3.new(0, 4, 3)), Color = colour })
+	for _, dx in { -w / 2, w / 2 } do
+		solid(model, { Name = "StallSide", Size = Vector3.new(0.4, 8, 6), CFrame = CFrame.new(c + Vector3.new(dx, 4, 0)), Color = colour })
+	end
+	solid(model, { Name = "StallCounter", Size = Vector3.new(w, 3.1, 1), CFrame = CFrame.new(c + Vector3.new(0, 1.55, -2.6)), Color = WHITE })
+	awning(model, CFrame.new(c + Vector3.new(0, 8.6, -1.2)), w + 1, 7, colour, WHITE)
+	local sign = solid(model, { Name = "StallSign", Size = Vector3.new(w, 1.6, 0.3), CFrame = CFrame.new(c + Vector3.new(0, 9.9, -3.6)), Color = NAVY })
+	Build.label(sign, Enum.NormalId.Front, title, YELLOW)
+	for i = 0, 6 do
+		bulb(model, c + Vector3.new(-w / 2 + 0.7 + i * (w - 1.4) / 6, 8.9, -3.9), if i % 2 == 0 then WHITE else YELLOW)
+	end
+	if game == "ducks" then
+		-- a round pool of water with yellow ducks going round
+		trim(model, { Name = "DuckPool", shape = "Cylinder", Size = Vector3.new(1.4, 5, 5), CFrame = CFrame.new(c + Vector3.new(0, 3.2, 0.4)) * UPRIGHT, Color = BLUE })
+		trim(model, { Name = "DuckWater", shape = "Cylinder", Size = Vector3.new(0.1, 4.4, 4.4), CFrame = CFrame.new(c + Vector3.new(0, 3.95, 0.4)) * UPRIGHT, Color = Color3.fromRGB(110, 190, 230), Material = Enum.Material.Glass, Transparency = 0.2 })
+		local spin = Instance.new("Folder")
+		spin.Name = "Spinner"
+		spin:SetAttribute("Centre", c + Vector3.new(0, 0, 0.4))
+		spin:SetAttribute("Speed", 0.5)
+		CollectionService:AddTag(spin, "Spinner")
+		spin.Parent = model
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			local p = c + Vector3.new(math.cos(a) * 1.7, 4.25, 0.4 + math.sin(a) * 1.7)
+			trim(spin, { Name = "Duck", shape = "Ball", Size = Vector3.new(0.7, 0.5, 0.8), CFrame = CFrame.new(p), Color = YELLOW })
+			trim(spin, { Name = "Duck", shape = "Ball", Size = Vector3.new(0.4, 0.4, 0.4), CFrame = CFrame.new(p + Vector3.new(0, 0.35, -0.25)), Color = YELLOW })
+		end
+	elseif game == "coconuts" then
+		for k = -2, 2 do
+			local p = c + Vector3.new(k * 1.8, 0, 1.6)
+			trim(model, { Name = "ShyPost", Size = Vector3.new(0.25, 4.2, 0.25), CFrame = CFrame.new(p + Vector3.new(0, 2.1, 0)), Color = RED })
+			trim(model, { Name = "ShyCup", Size = Vector3.new(0.6, 0.2, 0.6), CFrame = CFrame.new(p + Vector3.new(0, 4.3, 0)), Color = RED })
+			trim(model, { Name = "Coconut", shape = "Ball", Size = Vector3.new(0.75, 0.75, 0.75), CFrame = CFrame.new(p + Vector3.new(0, 4.75, 0)), Color = Color3.fromRGB(110, 75, 45) })
+		end
+		-- prizes hanging up: soft toys
+		for k = -3, 3 do
+			trim(model, { Name = "Prize", shape = "Ball", Size = Vector3.new(0.9, 1.1, 0.7), CFrame = CFrame.new(c + Vector3.new(k * 1.3, 7, 2.6)), Color = ({ RED, BLUE, YELLOW, WHITE, Color3.fromRGB(240, 130, 200) })[(k + 3) % 5 + 1], Material = Enum.Material.Fabric })
+		end
+	else
+		-- doughnuts: a fryer, a glass case and a heap of sugared rings
+		trim(model, { Name = "DoughnutFryer", Size = Vector3.new(4, 0.8, 1.6), CFrame = CFrame.new(c + Vector3.new(-1.5, 3.5, 0.6)), Color = Color3.fromRGB(190, 190, 200), Material = Enum.Material.Metal })
+		trim(model, { Name = "DoughnutCase", Size = Vector3.new(3, 1.4, 0.9), CFrame = CFrame.new(c + Vector3.new(2.6, 3.8, -2.6)), Color = Color3.fromRGB(210, 230, 240), Material = Enum.Material.Glass, Transparency = 0.4 })
+		for k = 0, 5 do
+			trim(model, { Name = "Doughnut", shape = "Cylinder", Size = Vector3.new(0.3, 0.6, 0.6), CFrame = CFrame.new(c + Vector3.new(1.6 + (k % 3) * 0.8, 3.3 + (k // 3) * 0.35, -2.6)) * UPRIGHT, Color = Color3.fromRGB(220, 170, 100) })
+		end
+	end
+end
+
+local function funfairArch(parent: Instance, c: Vector3)
+	for _, dx in { -6, 6 } do
+		solid(parent, { Name = "ArchPost", Size = Vector3.new(0.8, 12, 0.8), CFrame = CFrame.new(c + Vector3.new(dx, 6, 0)), Color = RED, Material = Enum.Material.Metal })
+		trim(parent, { Name = "ArchKnob", shape = "Ball", Size = Vector3.new(1.2, 1.2, 1.2), CFrame = CFrame.new(c + Vector3.new(dx, 12.6, 0)), Color = GOLD, Material = Enum.Material.Metal })
+	end
+	local board = solid(parent, { Name = "ArchSign", Size = Vector3.new(12.8, 2.6, 0.4), CFrame = CFrame.new(c + Vector3.new(0, 10.6, 0)), Color = NAVY })
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		Build.label(board, face, "FUNFAIR", YELLOW)
+	end
+	for i = 0, 9 do
+		bulb(parent, c + Vector3.new(-5.85 + i * 1.3, 9.1, -0.3), if i % 2 == 0 then RED else WHITE)
+	end
+end
+
+-- The cliff walk: a boardwalk out over the water, then a timber stair
+-- climbing the cliff face to a viewpoint on the top.
+local function cliffWalk(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "CliffWalk"
+	folder.Parent = parent
+	local bx0, bx1 = -462, -456 -- the boardwalk
+	local function deck(x0: number, x1: number, z0: number, z1: number, y: number)
+		local d = solid(folder, { Name = "Boardwalk", Size = Vector3.new(x1 - x0, 0.5, z1 - z0), CFrame = CFrame.new((x0 + x1) / 2, y - 0.25, (z0 + z1) / 2), Color = WOOD, Material = Enum.Material.WoodPlanks })
+		Build.texture(d, "planks", 4, 4, { Enum.NormalId.Top }, WOOD)
+		return d
+	end
+	local function post(x: number, z: number, top: number)
+		local h = top - -14
+		trim(folder, { Name = "Pile", shape = "Cylinder", Size = Vector3.new(h, 0.9, 0.9), CFrame = CFrame.new(x, -14 + h / 2 - 0.5, z) * UPRIGHT, Color = DARKWOOD, Material = Enum.Material.Wood })
+	end
+	-- out along the boardwalk
+	deck(bx0, bx1, 66, 148, 0)
+	for z = 70, 146, 8 do
+		post(bx0 + 0.4, z, 0)
+		post(bx1 - 0.4, z, 0)
+	end
+	railing(folder, Vector3.new(bx0 + 0.2, 0, 67.5), Vector3.new(bx0 + 0.2, 0, 148))
+	railing(folder, Vector3.new(bx1 - 0.2, 0, 67.5), Vector3.new(bx1 - 0.2, 0, 148))
+	guard(folder, bx0 - 1, 66, bx0, 148, -6, 12)
+	guard(folder, bx1, 66, bx1 + 1, 148, -6, 12)
+	local sign = solid(folder, { Name = "WalkSign", Size = Vector3.new(6, 1.4, 0.3), CFrame = CFrame.new((bx0 + bx1) / 2, 6.4, 67.6), Color = Color3.fromRGB(30, 80, 50) })
+	Build.label(sign, Enum.NormalId.Front, "CLIFF WALK", WHITE)
+	for _, x in { bx0 + 0.2, bx1 - 0.2 } do
+		solid(folder, { Name = "WalkSignPost", Size = Vector3.new(0.3, 7.2, 0.3), CFrame = CFrame.new(x, 3.6, 67.6), Color = DARKWOOD })
+	end
+	-- the stair: four ramps (about 10 degrees) switching back between two
+	-- landings, from the water up to the cliff top (y 39)
+	local west0, west1 = -466, -452 -- landings at the west end
+	local east0, east1 = -408, -396 -- landings at the east end
+	local south, north = { 148, 153 }, { 153.4, 158.4 }
+	local levels = { 0, 9.75, 19.5, 29.25, 39 }
+	local function landing(x0: number, x1: number, y: number)
+		deck(x0, x1, 148, 158.4, y)
+		for _, x in { x0 + 0.5, x1 - 0.5 } do
+			for _, z in { 148.5, 157.9 } do
+				post(x, z, y)
+			end
+		end
+	end
+	local function ramp(lane: { number }, y0: number, y1: number, fromWest: boolean)
+		local xa, xb = west1, east0
+		local ya, yb = if fromWest then y0 else y1, if fromWest then y1 else y0
+		local a = Vector3.new(xa, ya, (lane[1] + lane[2]) / 2)
+		local b = Vector3.new(xb, yb, (lane[1] + lane[2]) / 2)
+		local len = (b - a).Magnitude
+		local cf = CFrame.lookAt((a + b) / 2, b)
+		local r = solid(folder, { Name = "Ramp", Size = Vector3.new(lane[2] - lane[1], 0.5, len), CFrame = cf * CFrame.new(0, -0.25, 0), Color = WOOD, Material = Enum.Material.WoodPlanks })
+		Build.texture(r, "planks", 4, 4, { Enum.NormalId.Top }, WOOD)
+		-- handrails on both sides (the top rail is solid)
+		for _, dz in { lane[1] + 0.15, lane[2] - 0.15 } do
+			local ra, rb = Vector3.new(xa, ya + 3, dz), Vector3.new(xb, yb + 3, dz)
+			solid(folder, { Name = "Handrail", Size = Vector3.new(0.3, 0.3, (rb - ra).Magnitude), CFrame = CFrame.lookAt((ra + rb) / 2, rb), Color = DARKWOOD, Material = Enum.Material.Wood })
+			for k = 0, 8 do
+				local p = a:Lerp(b, k / 8)
+				trim(folder, { Name = "Baluster", Size = Vector3.new(0.25, 3, 0.25), CFrame = CFrame.new(p.X, p.Y + 1.5, dz), Color = DARKWOOD })
+			end
+		end
+		-- trestle legs under the middle of the ramp
+		for k = 1, 3 do
+			local p = a:Lerp(b, k / 4)
+			post(p.X, lane[1] + 0.4, p.Y)
+			post(p.X, lane[2] - 0.4, p.Y)
+		end
+	end
+	landing(west0, west1, levels[1])
+	for i = 1, 4 do
+		local lane = if i % 2 == 1 then south else north
+		ramp(lane, levels[i], levels[i + 1], i % 2 == 1)
+		if i % 2 == 1 then
+			landing(east0, east1, levels[i + 1])
+		else
+			landing(west0, west1, levels[i + 1])
+		end
+	end
+	-- walls round the stair so nobody drops into the sea
+	-- the south side, with the way in from the boardwalk left open
+	guard(folder, west0 - 1, 147, bx0, 147.6, -6, 46)
+	guard(folder, bx1, 147, east1 + 1, 147.6, -6, 46)
+	guard(folder, bx0, 147, bx1, 147.6, 6, 46)
+	guard(folder, west0 - 1, 147, west0, 159, -6, 46)
+	guard(folder, east1, 147, east1 + 1, 159, -6, 46)
+	guard(folder, west1, 158.6, east1 + 1, 159.6, -6, 46)
+	guard(folder, west0 - 1, 158.6, west1, 159.6, -6, 38.6)
+	-- the bridge from the top landing onto the cliff
+	deck(west0, west1, 158.4, 166, 39)
+	railing(folder, Vector3.new(west0 + 0.2, 39, 158.4), Vector3.new(west0 + 0.2, 39, 166))
+	railing(folder, Vector3.new(west1 - 0.2, 39, 158.4), Vector3.new(west1 - 0.2, 39, 166))
+	-- the viewpoint at the top: benches looking back over the town, a
+	-- telescope and a sign
+	local top = 39
+	for _, x in { -430, -420 } do
+		bench(folder, CFrame.new(x, top, 168) * CFrame.Angles(0, math.pi, 0))
+	end
+	trim(folder, { Name = "ScopeStand", shape = "Cylinder", Size = Vector3.new(3.4, 0.4, 0.4), CFrame = CFrame.new(-412, top + 1.7, 167) * UPRIGHT, Color = TEAL, Material = Enum.Material.Metal })
+	trim(folder, { Name = "ScopeHead", Size = Vector3.new(1.3, 0.7, 1), CFrame = CFrame.new(-412, top + 3.7, 167) * CFrame.Angles(math.rad(-8), 0, 0), Color = GOLD, Material = Enum.Material.Metal })
+	local board = solid(folder, { Name = "ViewSign", Size = Vector3.new(5, 3, 0.3), CFrame = CFrame.new(-440, top + 3.2, 167), Color = Color3.fromRGB(30, 80, 50) })
+	Build.label(board, Enum.NormalId.Front, "CLIFF TOP\nVIEWPOINT", WHITE)
+	for _, dx in { -2.2, 2.2 } do
+		trim(folder, { Name = "ViewSignPost", Size = Vector3.new(0.3, 3.2, 0.3), CFrame = CFrame.new(-440 + dx, top + 1.6, 167), Color = DARKWOOD })
+	end
+	-- walls round the cliff top (a long drop to the sea)
+	guard(folder, -480, 161.5, west0, 162.5, 20, 70)
+	guard(folder, west1, 161.5, -288, 162.5, 20, 70)
+	guard(folder, -481, 162, -480, 238, 20, 70)
+	guard(folder, -289, 162, -288, 238, 20, 70)
+	guard(folder, -480, 237.5, -288, 238.5, 20, 70)
+end
+
+-- East: the harbour, shops and golf -----------------------------------------
+
+local function fishingBoat(parent: Instance, at: CFrame, hull: Color3, number: string)
+	local model = Instance.new("Model")
+	model.Name = "FishingBoat"
+	local L = 26 -- about 9 m
+	local base = trim(model, { Name = "Hull", Size = Vector3.new(7, 3.4, L), CFrame = at * CFrame.new(0, 0.3, 0), Color = hull })
+	trim(model, { Name = "HullBow", shape = "Wedge", Size = Vector3.new(7, 3.4, 5), CFrame = at * CFrame.new(0, 0.3, -L / 2 - 2.5) * CFrame.Angles(0, math.pi, 0), Color = hull })
+	trim(model, { Name = "Waterline", Size = Vector3.new(7.05, 0.5, L), CFrame = at * CFrame.new(0, -1.2, 0), Color = Color3.fromRGB(150, 40, 40) })
+	trim(model, { Name = "Gunwale", Size = Vector3.new(7.2, 0.3, L), CFrame = at * CFrame.new(0, 2.05, 0), Color = WHITE })
+	trim(model, { Name = "Deck", Size = Vector3.new(6.4, 0.2, L - 1), CFrame = at * CFrame.new(0, 1.8, 0), Color = WOOD, Material = Enum.Material.WoodPlanks })
+	local cabin = trim(model, { Name = "Wheelhouse", Size = Vector3.new(5, 5.6, 6), CFrame = at * CFrame.new(0, 4.7, -3), Color = WHITE })
+	Build.texture(cabin, "planks", 3, 2, nil, WHITE)
+	trim(model, { Name = "WheelhouseRoof", Size = Vector3.new(5.6, 0.4, 6.6), CFrame = at * CFrame.new(0, 7.7, -3), Color = hull })
+	for _, dz in { -5.2, -0.8 } do
+		trim(model, { Name = "BoatWindow", Size = Vector3.new(5.05, 1.4, 1.2), CFrame = at * CFrame.new(0, 6, dz + (if dz < -3 then 0.6 else -0.6)), Color = Color3.fromRGB(60, 80, 100), Material = Enum.Material.Glass })
+	end
+	trim(model, { Name = "Mast", Size = Vector3.new(0.4, 13, 0.4), CFrame = at * CFrame.new(0, 8.3, 3), Color = WHITE })
+	trim(model, { Name = "Boom", Size = Vector3.new(0.3, 0.3, 9), CFrame = at * CFrame.new(0, 6, 7) * CFrame.Angles(math.rad(-25), 0, 0), Color = WHITE })
+	trim(model, { Name = "Nets", Size = Vector3.new(3, 1.2, 3), CFrame = at * CFrame.new(0, 2.5, 8), Color = Color3.fromRGB(60, 120, 90), Material = Enum.Material.Fabric })
+	for _, dx in { -1.4, 1.4 } do
+		trim(model, { Name = "FishBox", Size = Vector3.new(1.6, 0.9, 1.2), CFrame = at * CFrame.new(dx, 2.3, 4), Color = Color3.fromRGB(240, 130, 40) })
+	end
+	local plate = trim(model, { Name = "BoatNumber", Size = Vector3.new(0.1, 1.4, 4), CFrame = at * CFrame.new(3.55, 0.9, -7), Color = hull })
+	Build.label(plate, Enum.NormalId.Right, number, WHITE)
+	trim(model, { Name = "Flag", Size = Vector3.new(0.1, 1, 1.6), CFrame = at * CFrame.new(0, 14.2, 3.9), Color = BLUE })
+	model.PrimaryPart = base
+	CollectionService:AddTag(model, "Bob")
+	model:SetAttribute("BobAmount", 0.35)
+	model.Parent = parent
+end
+
+local function lobsterPots(parent: Instance, at: Vector3, n: number)
+	for k = 0, n - 1 do
+		local row, col = k // 3, k % 3
+		local p = at + Vector3.new(col * 2.3, 0.9 + row * 1.8, row * 0.4)
+		local pot = trim(parent, { Name = "LobsterPot", Size = Vector3.new(2.1, 1.7, 2.8), CFrame = CFrame.new(p), Transparency = 1 })
+		Build.texture(pot, "railing", 1.5, 1.7, Build.ALL_FACES, Color3.fromRGB(40, 60, 50))
+		trim(parent, { Name = "PotBase", Size = Vector3.new(2.1, 0.2, 2.8), CFrame = CFrame.new(p - Vector3.new(0, 0.75, 0)), Color = DARKWOOD })
+		trim(parent, { Name = "PotFloat", shape = "Ball", Size = Vector3.new(0.6, 0.6, 0.6), CFrame = CFrame.new(p + Vector3.new(0.7, 0.9, 1)), Color = Color3.fromRGB(255, 120, 30) })
+	end
+end
+
+local function fishStall(parent: Instance, c: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "FishStall"
+	model.Parent = parent
+	-- faces -Z (towards the quay's middle)
+	solid(model, { Name = "FishCounter", Size = Vector3.new(10, 3, 3), CFrame = CFrame.new(c + Vector3.new(0, 1.5, 0)), Color = WHITE })
+	trim(model, { Name = "FishIce", Size = Vector3.new(9.4, 0.4, 2.6), CFrame = CFrame.new(c + Vector3.new(0, 3.1, 0)) * CFrame.Angles(math.rad(-12), 0, 0), Color = Color3.fromRGB(230, 240, 245), Material = Enum.Material.Ice })
+	local fishColours = { Color3.fromRGB(180, 190, 200), Color3.fromRGB(150, 160, 170), Color3.fromRGB(220, 120, 90), Color3.fromRGB(120, 130, 150) }
+	for k = 0, 11 do
+		local p = c + Vector3.new(-4.2 + (k % 6) * 1.65, 3.45, -0.6 + (k // 6) * 1.1)
+		trim(model, { Name = "Fish", shape = "Ball", Size = Vector3.new(1.4, 0.35, 0.5), CFrame = CFrame.new(p) * CFrame.Angles(0, 0.3, 0), Color = fishColours[(k % #fishColours) + 1], Material = Enum.Material.Foil })
+	end
+	for _, dx in { -5, 5 } do
+		solid(model, { Name = "FishPost", Size = Vector3.new(0.3, 8, 0.3), CFrame = CFrame.new(c + Vector3.new(dx, 4, 1.4)), Color = WHITE })
+	end
+	awning(model, CFrame.new(c + Vector3.new(0, 8.2, 0)), 11, 5, BLUE, WHITE)
+	local sign = solid(model, { Name = "FishSign", Size = Vector3.new(9, 1.6, 0.3), CFrame = CFrame.new(c + Vector3.new(0, 9.6, -2.2)), Color = NAVY })
+	Build.label(sign, Enum.NormalId.Front, "FRESH FISH", WHITE)
+	for k = 0, 3 do
+		trim(model, { Name = "FishCrate", Size = Vector3.new(2.4, 1, 1.6), CFrame = CFrame.new(c + Vector3.new(-6.5 - (k % 2) * 0.2, 0.5 + (k // 2) * 1, -1 + (k % 2) * 2)), Color = Color3.fromRGB(80, 140, 200) })
+	end
+end
+
+local function lifeboatStation(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "LifeboatStation"
+	folder.Parent = parent
+	local x0, x1, z0, z1, h = 428, 462, 30, 62, 20
+	local cx = (x0 + x1) / 2
+	local wallColour = Color3.fromRGB(235, 230, 220)
+	for _, x in { x0, x1 } do
+		local w = solid(folder, { Name = "StationWall", Size = Vector3.new(0.8, h, z1 - z0), CFrame = CFrame.new(x, h / 2, (z0 + z1) / 2), Color = wallColour })
+		Build.texture(w, "stone", 6, 6, nil, Color3.fromRGB(245, 240, 230))
+	end
+	solid(folder, { Name = "StationWall", Size = Vector3.new(x1 - x0, h, 0.8), CFrame = CFrame.new(cx, h / 2, z0), Color = wallColour })
+	-- the big doors on the sea side, open
+	solid(folder, { Name = "StationFront", Size = Vector3.new(x1 - x0, h - 14, 0.8), CFrame = CFrame.new(cx, 14 + (h - 14) / 2, z1), Color = wallColour })
+	for _, x in { x0 + 4, x1 - 4 } do
+		solid(folder, { Name = "StationFront", Size = Vector3.new(8, 14, 0.8), CFrame = CFrame.new(x, 7, z1), Color = wallColour })
+	end
+	for _, side in { -1, 1 } do
+		trim(folder, { Name = "StationDoor", Size = Vector3.new(0.4, 14, 9), CFrame = CFrame.new(cx + side * 9, 7, z1 + 4.5), Color = BLUE })
+	end
+	-- a pitched roof
+	for side = -1, 1, 2 do
+		trim(folder, {
+			Name = "StationRoof",
+			shape = "Wedge",
+			Size = Vector3.new(z1 - z0 + 2, 6, (x1 - x0) / 2 + 1),
+			CFrame = CFrame.new(cx + side * ((x1 - x0) / 4 + 0.5), h + 3, (z0 + z1) / 2) * CFrame.Angles(0, if side > 0 then -math.pi / 2 else math.pi / 2, 0),
+			Color = Color3.fromRGB(70, 75, 90),
+			Material = Enum.Material.Slate,
+		})
+	end
+	local sign = solid(folder, { Name = "StationSign", Size = Vector3.new(18, 2.2, 0.3), CFrame = CFrame.new(cx, 16.5, z1 + 0.6), Color = BLUE })
+	Build.label(sign, Enum.NormalId.Back, "LIFEBOAT STATION", WHITE)
+	-- the slipway: from the doors down into the sea
+	local s0, s1 = 62, 124
+	local a, b = Vector3.new(cx, 0, s0), Vector3.new(cx, -7, s1)
+	local slip = solid(folder, { Name = "Slipway", Size = Vector3.new(10, 0.8, (b - a).Magnitude), CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, -0.4, 0), Color = Color3.fromRGB(150, 140, 120), Material = Enum.Material.Concrete })
+	Build.texture(slip, "planks", 4, 2, { Enum.NormalId.Top }, Color3.fromRGB(170, 150, 120))
+	for z = 72, 120, 8 do
+		local top = a.Y + (b.Y - a.Y) * ((z - s0) / (s1 - s0)) - 0.8
+		trim(folder, { Name = "SlipLeg", Size = Vector3.new(9, top + 16, 1), CFrame = CFrame.new(cx, (top - 16) / 2, z), Color = DARKWOOD })
+	end
+	-- the lifeboat (launched now and then by client/Life)
+	local boat = Instance.new("Model")
+	boat.Name = "Lifeboat"
+	local at = CFrame.new(cx, 2.2, 46)
+	local hull = trim(boat, { Name = "LifeboatHull", Size = Vector3.new(6, 3.6, 18), CFrame = at, Color = BLUE })
+	trim(boat, { Name = "LifeboatBow", shape = "Wedge", Size = Vector3.new(6, 3.6, 4), CFrame = at * CFrame.new(0, 0, 11) , Color = BLUE })
+	trim(boat, { Name = "LifeboatBand", Size = Vector3.new(6.05, 1, 18), CFrame = at * CFrame.new(0, 1.2, 0), Color = Color3.fromRGB(255, 120, 30) })
+	trim(boat, { Name = "LifeboatCabin", Size = Vector3.new(4.6, 3.4, 7), CFrame = at * CFrame.new(0, 3.5, -1), Color = Color3.fromRGB(255, 120, 30) })
+	trim(boat, { Name = "LifeboatGlass", Size = Vector3.new(4.65, 1.2, 1), CFrame = at * CFrame.new(0, 4.2, 2.3), Color = Color3.fromRGB(60, 80, 100), Material = Enum.Material.Glass })
+	trim(boat, { Name = "LifeboatMast", Size = Vector3.new(0.3, 4, 0.3), CFrame = at * CFrame.new(0, 7, -2), Color = WHITE })
+	local beacon = trim(boat, { Name = "LifeboatBeacon", shape = "Ball", Size = Vector3.new(0.6, 0.6, 0.6), CFrame = at * CFrame.new(0, 9.1, -2), Color = Color3.fromRGB(80, 160, 255), Material = Enum.Material.Neon })
+	beacon:SetAttribute("Flash", true)
+	boat.PrimaryPart = hull
+	boat:SetAttribute("Home", at)
+	boat:SetAttribute("SlipTop", Vector3.new(cx, 2.2, 64))
+	boat:SetAttribute("SlipEnd", Vector3.new(cx, -1.4, 124))
+	CollectionService:AddTag(boat, "Lifeboat")
+	boat.Parent = folder
+end
+
+local function rockShop(parent: Instance, c: Vector3)
+	-- a little sweet shop selling sticks of seaside rock (faces +X)
+	local model = Instance.new("Model")
+	model.Name = "RockShop"
+	model.Parent = parent
+	local w, d, h = 12, 16, 12
+	local pink = Color3.fromRGB(245, 150, 190)
+	solid(model, { Name = "ShopBack", Size = Vector3.new(0.6, h, d), CFrame = CFrame.new(c + Vector3.new(-w / 2, h / 2, 0)), Color = pink })
+	for _, dz in { -d / 2, d / 2 } do
+		solid(model, { Name = "ShopSide", Size = Vector3.new(w, h, 0.6), CFrame = CFrame.new(c + Vector3.new(0, h / 2, dz)), Color = pink })
+	end
+	-- the shop front: a big window either side of the door
+	solid(model, { Name = "ShopFront", Size = Vector3.new(0.6, h - 8, d), CFrame = CFrame.new(c + Vector3.new(w / 2, 8 + (h - 8) / 2, 0)), Color = WHITE })
+	for _, dz in { -5, 5 } do
+		solid(model, { Name = "ShopStall", Size = Vector3.new(0.6, 2, 6), CFrame = CFrame.new(c + Vector3.new(w / 2, 1, dz)), Color = WHITE })
+		glow(trim(model, { Name = "ShopGlass", Size = Vector3.new(0.2, 6, 6), CFrame = CFrame.new(c + Vector3.new(w / 2, 5, dz)), Color = Color3.fromRGB(190, 220, 240), Material = Enum.Material.Glass, Transparency = 0.5 }))
+		-- sticks of rock in the window, in jars
+		for k = 0, 5 do
+			local colour = if k % 2 == 0 then pink else WHITE
+			trim(model, { Name = "Rock", shape = "Cylinder", Size = Vector3.new(2.4, 0.35, 0.35), CFrame = CFrame.new(c + Vector3.new(w / 2 - 1, 3.4, dz - 2.2 + k * 0.9)) * UPRIGHT, Color = colour })
+		end
+		trim(model, { Name = "WindowShelf", Size = Vector3.new(1.6, 0.2, 6), CFrame = CFrame.new(c + Vector3.new(w / 2 - 1, 2.1, dz)), Color = WOOD })
+	end
+	trim(model, { Name = "ShopDoor", Size = Vector3.new(0.3, 6.2, 3.4), CFrame = CFrame.new(c + Vector3.new(w / 2, 3.1, 0)), Color = Color3.fromRGB(200, 60, 110) })
+	solid(model, { Name = "ShopRoof", Size = Vector3.new(w + 1.4, 0.6, d + 1.4), CFrame = CFrame.new(c + Vector3.new(0, h + 0.3, 0)), Color = WHITE })
+	awning(model, CFrame.new(c + Vector3.new(w / 2 + 1.6, 8.6, 0)) * CFrame.Angles(0, -math.pi / 2, 0), d, 3.2, pink, WHITE)
+	local sign = solid(model, { Name = "ShopSign", Size = Vector3.new(0.3, 2, d - 1), CFrame = CFrame.new(c + Vector3.new(w / 2 + 0.4, 10.6, 0)), Color = Color3.fromRGB(200, 60, 110) })
+	Build.label(sign, Enum.NormalId.Right, "SEASIDE ROCK", WHITE)
+	-- a giant stick of rock by the door
+	trim(model, { Name = "GiantRock", shape = "Cylinder", Size = Vector3.new(7, 1.2, 1.2), CFrame = CFrame.new(c + Vector3.new(w / 2 + 1.4, 3.5, -d / 2 + 1.2)) * UPRIGHT, Color = pink })
+	for k = 0, 5 do
+		trim(model, { Name = "GiantRockStripe", shape = "Cylinder", Size = Vector3.new(0.3, 1.25, 1.25), CFrame = CFrame.new(c + Vector3.new(w / 2 + 1.4, 0.7 + k * 1.1, -d / 2 + 1.2)) * UPRIGHT, Color = WHITE })
+	end
+end
+
+local function souvenirStall(parent: Instance, c: Vector3)
+	-- buckets and spades, windmills, rubber rings and postcards (faces +X)
+	local model = Instance.new("Model")
+	model.Name = "SouvenirStall"
+	model.Parent = parent
+	solid(model, { Name = "StallCounter", Size = Vector3.new(3, 3, 10), CFrame = CFrame.new(c + Vector3.new(0, 1.5, 0)), Color = BLUE })
+	for _, dz in { -5, 5 } do
+		solid(model, { Name = "StallPost", Size = Vector3.new(0.3, 8, 0.3), CFrame = CFrame.new(c + Vector3.new(-1.4, 4, dz)), Color = WHITE })
+	end
+	awning(model, CFrame.new(c + Vector3.new(0.6, 8.2, 0)) * CFrame.Angles(0, -math.pi / 2, 0), 11, 4.6, YELLOW, WHITE)
+	local colours = { RED, BLUE, YELLOW, Color3.fromRGB(70, 180, 90), Color3.fromRGB(240, 120, 200) }
+	for k = 0, 5 do
+		local p = c + Vector3.new(0.6, 3.5, -4 + k * 1.6)
+		trim(model, { Name = "Bucket", shape = "Cylinder", Size = Vector3.new(1, 0.9, 0.9), CFrame = CFrame.new(p) * UPRIGHT, Color = colours[(k % #colours) + 1] })
+		trim(model, { Name = "Spade", Size = Vector3.new(0.12, 1.8, 0.12), CFrame = CFrame.new(p + Vector3.new(0.2, 0.9, 0)) * CFrame.Angles(0, 0, 0.3), Color = colours[((k + 2) % #colours) + 1] })
+	end
+	-- windmills on sticks, spinning in the breeze (client/Life)
+	for k = 0, 3 do
+		local p = c + Vector3.new(1.6, 6.2, -3 + k * 2)
+		trim(model, { Name = "WindmillStick", Size = Vector3.new(0.1, 3, 0.1), CFrame = CFrame.new(p - Vector3.new(0, 1.5, 0)), Color = WHITE })
+		local hub = Instance.new("Folder")
+		hub.Name = "Spinner"
+		hub:SetAttribute("Centre", p)
+		hub:SetAttribute("Axis", "X")
+		hub:SetAttribute("Speed", 2 + k * 0.4)
+		CollectionService:AddTag(hub, "Spinner")
+		hub.Parent = model
+		for blade = 0, 3 do
+			local a = blade / 4 * math.pi * 2
+			trim(hub, { Name = "WindmillBlade", Size = Vector3.new(0.05, 0.9, 0.5), CFrame = CFrame.new(p) * CFrame.Angles(a, 0, 0) * CFrame.new(0.1, 0.45, 0), Color = colours[((k + blade) % #colours) + 1] })
+		end
+	end
+	-- rubber rings hanging on the posts
+	for k = 0, 2 do
+		trim(model, { Name = "RubberRing", shape = "Cylinder", Size = Vector3.new(0.6, 2.2, 2.2), CFrame = CFrame.new(c + Vector3.new(-1.2, 6.4 - k * 0.2, -4.4 + k * 4.4)) * CFrame.Angles(0, math.pi / 2, 0), Color = colours[(k % #colours) + 1] })
+	end
+	local rack = trim(model, { Name = "PostcardRack", Size = Vector3.new(1.4, 4.4, 1.4), CFrame = CFrame.new(c + Vector3.new(2.6, 2.2, 5.6)), Color = Color3.fromRGB(240, 240, 240) })
+	Build.texture(rack, "railing", 1.4, 1.4, Build.SIDE_FACES, Color3.fromRGB(120, 170, 220))
+end
+
+-- Crazy golf: a felt course with timber edges and six holes, each with an
+-- obstacle (the windmill's sails turn).
+local function crazyGolf(parent: Instance, x0: number, x1: number, z0: number, z1: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "CrazyGolf"
+	folder.Parent = parent
+	local felt = Color3.fromRGB(60, 150, 70)
+	local cols, rows = 3, 2
+	local cw, rh = (x1 - x0) / cols, (z1 - z0) / rows
+	local n = 0
+	for row = 0, rows - 1 do
+		for col = 0, cols - 1 do
+			n += 1
+			local cx, cz = x0 + (col + 0.5) * cw, z0 + (row + 0.5) * rh
+			local w, d = cw - 3, rh - 4
+			trim(folder, { Name = "GolfFelt", Size = Vector3.new(w, 0.3, d), CFrame = CFrame.new(cx, 0.15, cz), Color = felt, Material = Enum.Material.Fabric })
+			for _, dz in { -d / 2, d / 2 } do
+				trim(folder, { Name = "GolfEdge", Size = Vector3.new(w + 0.4, 0.6, 0.3), CFrame = CFrame.new(cx, 0.3, cz + dz), Color = WOOD })
+			end
+			for _, dx in { -w / 2, w / 2 } do
+				trim(folder, { Name = "GolfEdge", Size = Vector3.new(0.3, 0.6, d), CFrame = CFrame.new(cx + dx, 0.3, cz), Color = WOOD })
+			end
+			trim(folder, { Name = "GolfHole", shape = "Cylinder", Size = Vector3.new(0.05, 0.5, 0.5), CFrame = CFrame.new(cx + w / 2 - 1.5, 0.32, cz) * UPRIGHT, Color = Color3.fromRGB(20, 20, 20) })
+			trim(folder, { Name = "GolfFlag", Size = Vector3.new(0.06, 2.2, 0.06), CFrame = CFrame.new(cx + w / 2 - 1.5, 1.4, cz), Color = WHITE })
+			trim(folder, { Name = "GolfFlag", Size = Vector3.new(0.05, 0.5, 0.8), CFrame = CFrame.new(cx + w / 2 - 1.5, 2.25, cz + 0.4), Color = RED })
+			trim(folder, { Name = "GolfTee", Size = Vector3.new(0.8, 0.05, 0.8), CFrame = CFrame.new(cx - w / 2 + 1.2, 0.32, cz), Color = Color3.fromRGB(240, 240, 240) })
+			local num = trim(folder, { Name = "GolfNumber", Size = Vector3.new(1, 1, 0.1), CFrame = CFrame.new(cx - w / 2 + 0.6, 1.2, cz - d / 2 - 0.2), Color = WHITE })
+			Build.label(num, Enum.NormalId.Front, tostring(n), NAVY)
+			trim(folder, { Name = "GolfNumberPost", Size = Vector3.new(0.1, 0.7, 0.1), CFrame = CFrame.new(cx - w / 2 + 0.6, 0.35, cz - d / 2 - 0.2), Color = WOOD })
+			-- the obstacle in the middle
+			if n == 1 then
+				-- a windmill with turning sails
+				trim(folder, { Name = "GolfWindmill", Size = Vector3.new(2.6, 4.4, 2.6), CFrame = CFrame.new(cx, 2.5, cz), Color = WHITE })
+				trim(folder, { Name = "GolfWindmillRoof", shape = "Wedge", Size = Vector3.new(3, 1.8, 3), CFrame = CFrame.new(cx, 5.6, cz), Color = RED })
+				local spin = Instance.new("Folder")
+				spin.Name = "Spinner"
+				local hubAt = Vector3.new(cx - 1.45, 4, cz)
+				spin:SetAttribute("Centre", hubAt)
+				spin:SetAttribute("Axis", "X")
+				spin:SetAttribute("Speed", 0.8)
+				CollectionService:AddTag(spin, "Spinner")
+				spin.Parent = folder
+				for blade = 0, 3 do
+					trim(spin, { Name = "GolfSail", Size = Vector3.new(0.1, 3.2, 0.8), CFrame = CFrame.new(hubAt) * CFrame.Angles(blade * math.pi / 2, 0, 0) * CFrame.new(0, 1.6, 0), Color = Color3.fromRGB(200, 170, 120) })
+				end
+			elseif n == 2 then
+				-- a little red and white lighthouse
+				for k = 0, 3 do
+					trim(folder, { Name = "GolfLighthouse", shape = "Cylinder", Size = Vector3.new(1, 1.6 - k * 0.15, 1.6 - k * 0.15), CFrame = CFrame.new(cx, 0.8 + k, cz) * UPRIGHT, Color = if k % 2 == 0 then RED else WHITE })
+				end
+				trim(folder, { Name = "GolfLighthouseTop", shape = "Ball", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(cx, 4.6, cz), Color = YELLOW, Material = Enum.Material.Neon })
+			elseif n == 3 then
+				-- a humpback bridge
+				trim(folder, { Name = "GolfBridge", shape = "Wedge", Size = Vector3.new(2, 1, 2.5), CFrame = CFrame.new(cx - 1.25, 0.8, cz) * CFrame.Angles(0, -math.pi / 2, 0), Color = WOOD })
+				trim(folder, { Name = "GolfBridge", shape = "Wedge", Size = Vector3.new(2, 1, 2.5), CFrame = CFrame.new(cx + 1.25, 0.8, cz) * CFrame.Angles(0, math.pi / 2, 0), Color = WOOD })
+			elseif n == 4 then
+				-- a pirate ship
+				trim(folder, { Name = "GolfShip", Size = Vector3.new(4, 1.6, 1.8), CFrame = CFrame.new(cx, 1.1, cz - 1.6), Color = DARKWOOD })
+				trim(folder, { Name = "GolfShipMast", Size = Vector3.new(0.15, 4, 0.15), CFrame = CFrame.new(cx, 3.6, cz - 1.6), Color = DARKWOOD })
+				trim(folder, { Name = "GolfShipSail", Size = Vector3.new(2.4, 2, 0.08), CFrame = CFrame.new(cx, 3.8, cz - 1.5), Color = Color3.fromRGB(240, 235, 220), Material = Enum.Material.Fabric })
+			elseif n == 5 then
+				-- a castle arch to putt through
+				for _, dx in { -1.4, 1.4 } do
+					trim(folder, { Name = "GolfCastle", Size = Vector3.new(1.2, 2.6, 1.4), CFrame = CFrame.new(cx + dx, 1.6, cz), Color = STONE })
+				end
+				trim(folder, { Name = "GolfCastle", Size = Vector3.new(4, 0.8, 1.4), CFrame = CFrame.new(cx, 3.3, cz), Color = STONE })
+			else
+				-- a whale with a water spout
+				trim(folder, { Name = "GolfWhale", shape = "Ball", Size = Vector3.new(4, 2, 2.2), CFrame = CFrame.new(cx, 1.2, cz + 1.6), Color = Color3.fromRGB(70, 110, 170) })
+				trim(folder, { Name = "GolfSpout", Size = Vector3.new(0.3, 1.4, 0.3), CFrame = CFrame.new(cx, 2.8, cz + 1.6), Color = Color3.fromRGB(150, 210, 240), Material = Enum.Material.Glass, Transparency = 0.3 })
+			end
+		end
+	end
+	local hut = solid(folder, { Name = "GolfHut", Size = Vector3.new(5, 7, 4), CFrame = CFrame.new(x0 + 3, 3.5, z1 + 3), Color = Color3.fromRGB(240, 235, 220) })
+	Build.texture(hut, "planks", 3, 2, nil, Color3.fromRGB(240, 235, 220))
+	trim(folder, { Name = "GolfHutRoof", Size = Vector3.new(5.8, 0.4, 4.8), CFrame = CFrame.new(x0 + 3, 7.2, z1 + 3), Color = RED })
+	local sign = solid(folder, { Name = "GolfSign", Size = Vector3.new(14, 2, 0.3), CFrame = CFrame.new((x0 + x1) / 2, 3.2, z1 + 1.2), Color = Color3.fromRGB(30, 100, 50) })
+	Build.label(sign, Enum.NormalId.Back, "CRAZY GOLF", WHITE)
+	for _, dx in { -6.5, 6.5 } do
+		trim(folder, { Name = "GolfSignPost", Size = Vector3.new(0.3, 3.2, 0.3), CFrame = CFrame.new((x0 + x1) / 2 + dx, 1.6, z1 + 1.2), Color = WOOD })
+	end
+end
+
+local function puttingGreen(parent: Instance, x0: number, x1: number, z0: number, z1: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "PuttingGreen"
+	folder.Parent = parent
+	trim(folder, { Name = "Green", Size = Vector3.new(x1 - x0, 0.1, z1 - z0), CFrame = CFrame.new((x0 + x1) / 2, 0.05, (z0 + z1) / 2), Color = Color3.fromRGB(90, 175, 80), Material = Enum.Material.Grass })
+	local r = Random.new(9)
+	for k = 1, 6 do
+		local p = Vector3.new(r:NextNumber(x0 + 3, x1 - 3), 0, r:NextNumber(z0 + 3, z1 - 3))
+		trim(folder, { Name = "PuttHole", shape = "Cylinder", Size = Vector3.new(0.05, 0.5, 0.5), CFrame = CFrame.new(p + Vector3.new(0, 0.11, 0)) * UPRIGHT, Color = Color3.fromRGB(20, 20, 20) })
+		trim(folder, { Name = "PuttFlag", Size = Vector3.new(0.06, 3.2, 0.06), CFrame = CFrame.new(p + Vector3.new(0, 1.7, 0)), Color = WHITE })
+		local flag = trim(folder, { Name = "PuttFlag", Size = Vector3.new(0.05, 0.7, 1), CFrame = CFrame.new(p + Vector3.new(0, 3, 0.5)), Color = if k % 2 == 0 then RED else YELLOW })
+		local num = trim(folder, { Name = "PuttNumber", Size = Vector3.new(0.06, 0.7, 1), CFrame = CFrame.new(p + Vector3.new(0, 3, 0.5)), Transparency = 1 })
+		Build.label(num, Enum.NormalId.Right, tostring(k), WHITE)
+		flag.CastShadow = false
+	end
+	for _, x in { x0, x1 } do
+		trim(folder, { Name = "GreenEdge", Size = Vector3.new(0.3, 0.3, z1 - z0), CFrame = CFrame.new(x, 0.15, (z0 + z1) / 2), Color = WHITE })
+	end
+	for _, z in { z0, z1 } do
+		trim(folder, { Name = "GreenEdge", Size = Vector3.new(x1 - x0, 0.3, 0.3), CFrame = CFrame.new((x0 + x1) / 2, 0.15, z), Color = WHITE })
+	end
+end
+
+-- The beach: a lifeguard hut on stilts and the red and yellow flags -----
+
+local function lifeguardHut(parent: Instance, x: number, z: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "Lifeguard"
+	folder.Parent = parent
+	local ground = -2
+	local floorY = ground + 5
+	for _, dx in { -2.4, 2.4 } do
+		for _, dz in { -2.4, 2.4 } do
+			solid(folder, { Name = "HutStilt", Size = Vector3.new(0.5, 5, 0.5), CFrame = CFrame.new(x + dx, ground + 2.5, z + dz), Color = WHITE })
+		end
+	end
+	solid(folder, { Name = "HutFloor", Size = Vector3.new(6, 0.4, 6), CFrame = CFrame.new(x, floorY, z), Color = WOOD, Material = Enum.Material.WoodPlanks })
+	local hut = solid(folder, { Name = "Hut", Size = Vector3.new(5, 6.4, 3.6), CFrame = CFrame.new(x, floorY + 3.4, z - 1), Color = RED })
+	Build.texture(hut, "planks", 3, 2, nil, Color3.fromRGB(240, 110, 100))
+	trim(folder, { Name = "HutBand", Size = Vector3.new(5.05, 1.2, 3.65), CFrame = CFrame.new(x, floorY + 5.4, z - 1), Color = YELLOW })
+	trim(folder, { Name = "HutWindow", Size = Vector3.new(3.6, 1.6, 0.1), CFrame = CFrame.new(x, floorY + 4, z + 0.85), Color = Color3.fromRGB(70, 110, 150), Material = Enum.Material.Glass })
+	solid(folder, { Name = "HutRoof", Size = Vector3.new(6.4, 0.4, 6.4), CFrame = CFrame.new(x, floorY + 6.8, z), Color = WHITE })
+	railing(folder, Vector3.new(x - 2.9, floorY, z + 2.9), Vector3.new(x + 2.9, floorY, z + 2.9))
+	-- a ladder up the side
+	local a, b = Vector3.new(x + 3.8, ground, z + 1), Vector3.new(x + 3, floorY, z + 1)
+	trim(folder, { Name = "Ladder", Size = Vector3.new(0.2, (b - a).Magnitude, 1.6), CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(-math.pi / 2, 0, 0), Color = WOOD })
+	local sign = trim(folder, { Name = "HutSign", Size = Vector3.new(4.4, 1, 0.1), CFrame = CFrame.new(x, floorY + 6.1, z + 0.85), Color = YELLOW })
+	Build.label(sign, Enum.NormalId.Back, "LIFEGUARD", RED)
+	trim(folder, { Name = "RescueBoard", Size = Vector3.new(0.4, 9, 2), CFrame = CFrame.new(x - 3.2, ground + 3.5, z + 2) * CFrame.Angles(0, 0, math.rad(12)), Color = Color3.fromRGB(255, 220, 60) })
+	-- swim between the flags
+	for _, fx in { x - 14, x + 14 } do
+		solid(folder, { Name = "FlagPole", Size = Vector3.new(0.25, 9, 0.25), CFrame = CFrame.new(fx, ground + 4.5, 60), Color = WHITE })
+		local flag = trim(folder, { Name = "BeachFlag", Size = Vector3.new(0.08, 2, 3), CFrame = CFrame.new(fx, ground + 8, 61.5), Color = RED })
+		trim(folder, { Name = "BeachFlag", Size = Vector3.new(0.09, 1, 3), CFrame = CFrame.new(fx, ground + 7.5, 61.5), Color = YELLOW })
+		CollectionService:AddTag(flag, "Flutter")
+	end
+end
+
+-- Behind the houses: gardens with washing on the line ---------------------
+
+local function washingLines(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "Gardens"
+	folder.Parent = parent
+	local r = Random.new(5)
+	local clothes = { WHITE, BLUE, RED, YELLOW, Color3.fromRGB(240, 150, 190), Color3.fromRGB(120, 200, 140), Color3.fromRGB(60, 60, 70) }
+	for x = -400, 400, 34 do
+		local z0 = -114
+		-- a little fence round the garden
+		trim(folder, { Name = "GardenFence", Size = Vector3.new(16, 3, 0.3), CFrame = CFrame.new(x, 1.4, z0 - 14), Color = Color3.fromRGB(140, 110, 80), Material = Enum.Material.WoodPlanks })
+		for _, dx in { -8, 8 } do
+			trim(folder, { Name = "GardenFence", Size = Vector3.new(0.3, 3, 14), CFrame = CFrame.new(x + dx, 1.4, z0 - 7), Color = Color3.fromRGB(140, 110, 80), Material = Enum.Material.WoodPlanks })
+		end
+		local a = Vector3.new(x - 6, 6.2, z0 - 8)
+		local b = Vector3.new(x + 6, 6.2, z0 - 8)
+		for _, p in { a, b } do
+			trim(folder, { Name = "LinePole", Size = Vector3.new(0.25, 6.4, 0.25), CFrame = CFrame.new(p.X, 3.1, p.Z), Color = Color3.fromRGB(180, 180, 185), Material = Enum.Material.Metal })
+		end
+		Build.rope(folder, { a, Vector3.new(x, 5.8, z0 - 8), b }, Color3.fromRGB(230, 230, 230))
+		for k = 0, 4 do
+			local t = (k + 0.7) / 5.4
+			local p = a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * 0.4, 0)
+			local tall = r:NextNumber(1.2, 2.4)
+			local item = trim(folder, { Name = "Washing", Size = Vector3.new(r:NextNumber(1, 1.8), tall, 0.08), CFrame = CFrame.new(p - Vector3.new(0, tall / 2, 0)), Color = clothes[r:NextInteger(1, #clothes)], Material = Enum.Material.Fabric })
+			item:SetAttribute("Hang", p)
+			CollectionService:AddTag(item, "Washing")
+		end
+	end
+end
+
+function Seaside.build(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "Seaside"
+	folder.Parent = parent
+
+	-- West: the funfair plaza and the cliff walk
+	local west = Instance.new("Folder")
+	west.Name = "Funfair"
+	west.Parent = folder
+	plaza(west, -1, Enum.Material.Pavement, "paving")
+	bounds(west, -1, { -462, -456 })
+	funfairArch(west, Vector3.new(-338, 0, 19.5))
+	carousel(west, Vector3.new(-350, 0, 42))
+	bumperCars(west, Vector3.new(-405, 0, 40))
+	stall(west, Vector3.new(-440, 0, 58), "HOOK-A-DUCK", Color3.fromRGB(60, 140, 220), "ducks")
+	stall(west, Vector3.new(-378, 0, 58), "COCONUT SHY", RED, "coconuts")
+	stall(west, Vector3.new(-336, 0, 58), "DOUGHNUTS", Color3.fromRGB(240, 130, 190), "doughnuts")
+	-- bunting criss-crossing the fair
+	for _, pair in { { Vector3.new(-462, 9, 22), Vector3.new(-350, 9, 22) }, { Vector3.new(-460, 9, 26), Vector3.new(-440, 9, 52) } } do
+		local pts = {}
+		for i = 0, 16 do
+			local t = i / 16
+			table.insert(pts, pair[1]:Lerp(pair[2], t) - Vector3.new(0, math.sin(t * math.pi) * 1.2, 0))
+		end
+		Build.rope(west, pts)
+		for i = 1, 15 do
+			trim(west, { Name = "Bunting", shape = "Wedge", Size = Vector3.new(0.05, 1, 0.8), CFrame = CFrame.new(pts[i + 1] - Vector3.new(0, 0.6, 0)) * CFrame.Angles(math.pi, 0, 0), Color = ({ RED, YELLOW, BLUE, WHITE })[(i % 4) + 1] })
+		end
+	end
+	for _, x in { -462, -350 } do
+		trim(west, { Name = "BuntingPole", Size = Vector3.new(0.3, 9, 0.3), CFrame = CFrame.new(x, 4.5, 22), Color = WHITE })
+	end
+	trim(west, { Name = "BuntingPole", Size = Vector3.new(0.3, 9, 0.3), CFrame = CFrame.new(-440, 4.5, 52.5), Color = WHITE })
+	for _, x in { -380, -420 } do
+		bench(west, CFrame.new(x, 0, 24) * CFrame.Angles(0, math.pi, 0))
+	end
+	cliffWalk(west)
+
+	-- East: the harbour, the shops, and golf in the park
+	local east = Instance.new("Folder")
+	east.Name = "Harbour"
+	east.Parent = folder
+	plaza(east, 1, Enum.Material.Cobblestone, "stone")
+	bounds(east, 1, nil)
+	-- mooring posts (bollards) along the quay edge
+	for x = 336, 424, 8 do
+		trim(east, { Name = "Bollard", shape = "Cylinder", Size = Vector3.new(1.4, 1.1, 1.1), CFrame = CFrame.new(x, 0.7, 65.2) * UPRIGHT, Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
+	end
+	-- a breakwater: the far arm of the harbour, with a green light on the end
+	local bw = solid(east, { Name = "Breakwater", Size = Vector3.new(8, 18, 90), CFrame = CFrame.new(474, -7, 112), Color = Color3.fromRGB(170, 165, 155), Material = Enum.Material.Slate })
+	Build.texture(bw, "stone", 6, 6, nil, Color3.fromRGB(200, 195, 185))
+	solid(east, { Name = "Breakwater", Size = Vector3.new(40, 18, 8), CFrame = CFrame.new(458, -7, 160), Color = Color3.fromRGB(170, 165, 155), Material = Enum.Material.Slate })
+	trim(east, { Name = "HarbourLightPost", shape = "Cylinder", Size = Vector3.new(6, 1.4, 1.4), CFrame = CFrame.new(440, 5, 160) * UPRIGHT, Color = Color3.fromRGB(60, 160, 90) })
+	local harbourLight = trim(east, { Name = "HarbourLight", shape = "Ball", Size = Vector3.new(1.4, 1.4, 1.4), CFrame = CFrame.new(440, 8.6, 160), Color = Color3.fromRGB(80, 255, 120), Material = Enum.Material.Neon })
+	harbourLight:SetAttribute("Flash", true)
+	local boats: { { any } } = {
+		{ CFrame.new(372, -2.2, 92), Color3.fromRGB(40, 70, 130), "FY 21" },
+		{ CFrame.new(390, -2.2, 94) * CFrame.Angles(0, 0.1, 0), RED, "PZ 7" },
+		{ CFrame.new(408, -2.2, 98) * CFrame.Angles(0, -0.15, 0), Color3.fromRGB(40, 120, 80), "WH 33" },
+		{ CFrame.new(380, -2.2, 128) * CFrame.Angles(0, 0.4, 0), Color3.fromRGB(60, 60, 70), "BM 12" },
+		{ CFrame.new(416, -2.2, 134) * CFrame.Angles(0, -0.2, 0), BLUE, "LT 5" },
+	}
+	for _, b in boats do
+		fishingBoat(east, b[1], b[2], b[3])
+	end
+	fishStall(east, Vector3.new(400, 0, 58))
+	lobsterPots(east, Vector3.new(370, 0, 58), 7)
+	lobsterPots(east, Vector3.new(414, 0, 60), 4)
+	for k = 0, 2 do
+		trim(east, { Name = "Nets", Size = Vector3.new(4, 0.8 + k * 0.1, 3), CFrame = CFrame.new(386 + k * 0.8, 0.4 + k * 0.6, 60 - k * 0.3) * CFrame.Angles(0, k * 0.4, 0), Color = ({ Color3.fromRGB(60, 120, 90), Color3.fromRGB(200, 80, 60), Color3.fromRGB(60, 100, 160) })[k + 1], Material = Enum.Material.Fabric })
+	end
+	trim(east, { Name = "Anchor", Size = Vector3.new(0.6, 4, 0.6), CFrame = CFrame.new(364, 2, 26), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
+	trim(east, { Name = "Anchor", Size = Vector3.new(3.6, 0.6, 0.6), CFrame = CFrame.new(364, 0.6, 26), Color = Color3.fromRGB(40, 40, 45), Material = Enum.Material.Metal })
+	lifeboatStation(east)
+	rockShop(east, Vector3.new(336, 0, 30))
+	souvenirStall(east, Vector3.new(352, 0, 28))
+	for _, x in { 380, 410 } do
+		bench(east, CFrame.new(x, 0, 24) * CFrame.Angles(0, math.pi, 0))
+	end
+	crazyGolf(east, 330, 374, -24, 12)
+	puttingGreen(east, 404, 440, -18, 12)
+
+	-- The main beach
+	lifeguardHut(folder, 100, 50)
+
+	-- Behind the houses
+	washingLines(folder)
+	return folder
+end
+
+return Seaside
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">Shop</string>
           <string name="Source"><![CDATA[--!strict
@@ -7173,7 +8478,7 @@ return Shop
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">TestMenu</string>
           <string name="Source"><![CDATA[--!strict
@@ -7282,7 +8587,7 @@ return TestMenu
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">Town</string>
           <string name="Source"><![CDATA[--!strict
@@ -7363,6 +8668,31 @@ local DOOR_COLOURS = {
 	Color3.fromRGB(230, 180, 40),
 }
 local STONE = Color3.fromRGB(225, 220, 205)
+
+local function trimPart(parent: Instance, props: { [string]: any }): BasePart
+	props.CanCollide = false
+	props.CanQuery = false
+	props.CanTouch = false
+	return Build.part(parent, props)
+end
+
+-- A hanging basket of flowers on a little iron bracket from the wall.
+local BASKET_FLOWERS = { Color3.fromRGB(255, 100, 160), Color3.fromRGB(255, 200, 40), Color3.fromRGB(180, 110, 255), Color3.fromRGB(255, 255, 250), Color3.fromRGB(240, 70, 70) }
+local function hangingBasket(parent: Instance, at: Vector3, index: number)
+	trimPart(parent, { Name = "BasketBracket", Size = Vector3.new(0.15, 0.15, 1.1), CFrame = CFrame.new(at + Vector3.new(0, 1, -0.5)), Color = Color3.fromRGB(35, 35, 40), Material = Enum.Material.Metal })
+	trimPart(parent, { Name = "BasketChain", Size = Vector3.new(0.06, 0.9, 0.06), CFrame = CFrame.new(at + Vector3.new(0, 0.55, 0)), Color = Color3.fromRGB(35, 35, 40), Material = Enum.Material.Metal })
+	trimPart(parent, { Name = "Basket", shape = "Ball", Size = Vector3.new(1.3, 0.9, 1.3), CFrame = CFrame.new(at), Color = Color3.fromRGB(70, 140, 60), Material = Enum.Material.Grass })
+	for k = 0, 4 do
+		local a = k / 5 * math.pi * 2
+		trimPart(parent, {
+			Name = "Flower",
+			shape = "Ball",
+			Size = Vector3.new(0.4, 0.4, 0.4),
+			CFrame = CFrame.new(at + Vector3.new(math.cos(a) * 0.55, 0.3 - (k % 2) * 0.5, math.sin(a) * 0.55)),
+			Color = BASKET_FLOWERS[((index + k) % #BASKET_FLOWERS) + 1],
+		})
+	end
+end
 
 local function house(parent: Instance, x: number, w: number, r: Random, index: number)
 	local z = -100 -- front face at about z = -89
@@ -7451,6 +8781,21 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		})
 		local sign = solid(parent, { Name = "ShopSign", Size = Vector3.new(w - 3, 1.6, 0.3), CFrame = CFrame.new(x, 7.6, frontZ + 0.2), Color = Color3.fromRGB(30, 40, 60) })
 		Build.label(sign, Enum.NormalId.Back, shop.text, Color3.fromRGB(255, 230, 140))
+		-- a chalkboard A-board out on the pavement
+		local board = CFrame.new(x - w / 4, 0, frontZ + 3.2)
+		for side = -1, 1, 2 do
+			local face = trimPart(parent, {
+				Name = "ABoard",
+				Size = Vector3.new(2, 3, 0.15),
+				CFrame = board * CFrame.new(0, 1.45, side * 0.4) * CFrame.Angles(side * 0.26, 0, 0),
+				Color = Color3.fromRGB(40, 45, 45),
+			})
+			if side == 1 then
+				Build.label(face, Enum.NormalId.Back, "OPEN\nCome in!", Color3.fromRGB(250, 250, 240))
+			end
+		end
+		trimPart(parent, { Name = "ABoardFrame", Size = Vector3.new(2.2, 0.2, 1), CFrame = board * CFrame.new(0, 2.95, 0), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
+		hangingBasket(parent, Vector3.new(x - w / 2 + 0.9, 7.6, frontZ + 1), index)
 	else
 		solid(parent, { Name = "Bay", Size = Vector3.new(6, 4.4, 1.6), CFrame = CFrame.new(x - w / 4, 2.6, frontZ + 0.8), Color = frame })
 		local bayGlass = solid(parent, { Name = "BayGlass", Size = Vector3.new(5, 3.2, 1.7), CFrame = CFrame.new(x - w / 4, 2.8, frontZ + 0.85), Color = glass, Material = Enum.Material.Glass, Transparency = 0.1 })
@@ -7465,6 +8810,9 @@ local function house(parent: Instance, x: number, w: number, r: Random, index: n
 		solid(parent, { Name = "BayRoof", Size = Vector3.new(6.4, 0.4, 2), CFrame = CFrame.new(x - w / 4, 5, frontZ + 0.9), Color = Color3.fromRGB(60, 62, 70) })
 		solid(parent, { Name = "BaySill", Size = Vector3.new(6.4, 0.3, 2), CFrame = CFrame.new(x - w / 4, 0.45, frontZ + 0.9), Color = STONE })
 		solid(parent, { Name = "DoorStep", Size = Vector3.new(3.4, 0.4, 1.2), CFrame = CFrame.new(x + w / 4, -0.3, frontZ + 0.6), Color = Color3.fromRGB(200, 200, 195) })
+		if index % 2 == 0 then
+			hangingBasket(parent, Vector3.new(x + w / 4 + 2.6, 5.6, frontZ + 0.9), index)
+		end
 	end
 	for storey = 1, storeys - 1 do
 		local y = storey * 7 + 3
@@ -7695,7 +9043,8 @@ local function busShelter(parent: Instance, x: number, z: number)
 	solid(parent, { Name = "ShelterRoof", Size = Vector3.new(8.8, 0.3, 3.2), CFrame = CFrame.new(x, 7.1, z), Color = frame, Material = Enum.Material.Metal })
 	solid(parent, { Name = "ShelterBack", Size = Vector3.new(8, 5.4, 0.1), CFrame = CFrame.new(x, 3.6, z - 1.2), Color = Color3.fromRGB(210, 230, 240), Material = Enum.Material.Glass, Transparency = 0.5 })
 	solid(parent, { Name = "ShelterSeat", Size = Vector3.new(5, 0.3, 0.9), CFrame = CFrame.new(x, 1.8, z - 0.6), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood })
-	solid(parent, { Name = "BusStopPole", Size = Vector3.new(0.25, 8, 0.25), CFrame = CFrame.new(x + 5.4, 4, z + 1.3), Color = Color3.fromRGB(150, 150, 150), Material = Enum.Material.Metal })
+	local pole = solid(parent, { Name = "BusStopPole", Size = Vector3.new(0.25, 8, 0.25), CFrame = CFrame.new(x + 5.4, 4, z + 1.3), Color = Color3.fromRGB(150, 150, 150), Material = Enum.Material.Metal })
+	CollectionService:AddTag(pole, "BusStop") -- the bus pulls up here (client/Traffic)
 	local sign = solid(parent, { Name = "BusStopSign", shape = "Cylinder", Size = Vector3.new(0.15, 1.8, 1.8), CFrame = CFrame.new(x + 5.4, 8.4, z + 1.3) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(240, 240, 240) })
 	Build.label(sign, Enum.NormalId.Right, "BUS", Color3.fromRGB(200, 30, 35))
 	Build.label(sign, Enum.NormalId.Left, "BUS", Color3.fromRGB(200, 30, 35))
@@ -7942,7 +9291,9 @@ function Town.build(parent: Instance, length: number, crossings: { number })
 		end
 		hedge(folder, CFrame.new(cx, -0.1, -81), 118, 3.5)
 		hedge(folder, CFrame.new(cx + side * 59, -0.1, -32) * CFrame.Angles(0, math.pi / 2, 0), 98, 3.5)
-		solid(folder, { Name = "ParkWall", Size = Vector3.new(1.2, 2.4, 100), CFrame = CFrame.new(side * (length / 2 + 0.6), 0.7, -32), Color = Color3.fromRGB(215, 205, 185), Material = Enum.Material.Limestone })
+		-- the wall stops short of the promenade, so you can stroll into the
+		-- park (and on to the funfair or the harbour)
+		solid(folder, { Name = "ParkWall", Size = Vector3.new(1.2, 2.4, 80), CFrame = CFrame.new(side * (length / 2 + 0.6), 0.7, -42), Color = Color3.fromRGB(215, 205, 185), Material = Enum.Material.Limestone })
 		local planted = 0
 		while planted < 12 do
 			local at = Vector3.new(cx + d:NextNumber(-52, 52), 0, d:NextNumber(-76, 12))
@@ -7952,8 +9303,7 @@ function Town.build(parent: Instance, length: number, crossings: { number })
 				planted += 1
 			end
 		end
-		-- invisible edge so nobody walks off the end
-		Build.part(folder, { Name = "EndWall", Size = Vector3.new(1, 20, 160), CFrame = CFrame.new(side * (length / 2 + 2), 9, -12), Transparency = 1 })
+		-- the edges beyond the park are walled by Seaside.bounds
 	end
 	-- a few street trees on the far pavement, near the kerb so their crowns
 	-- clear the house fronts
@@ -8042,7 +9392,7 @@ return Town
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
@@ -8054,6 +9404,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Folk = require(script.Parent.Folk)
 local World = require(script.Parent.World)
 local Plot = require(script.Parent.Plot)
 local Customers = require(script.Parent.Customers)
@@ -8775,6 +10126,7 @@ function Tycoon.start()
 	Rush.startSchedule()
 	Leaderboard.start()
 	World.build()
+	Folk.build(workspace:WaitForChild("Seafront"))
 	for i = 1, Config.MaxPlayers do
 		local plot = Plot.new(i)
 		plot.onButton = onButton
@@ -8885,7 +10237,7 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
@@ -10294,7 +11646,7 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">Weather</string>
           <string name="Source"><![CDATA[--!strict
@@ -10356,10 +11708,33 @@ local function setNight(on: boolean)
 	end
 	night = on
 	workspace:SetAttribute("Night", on)
+	-- the lights come on (and go off) one by one along the front, west to
+	-- east, over a few seconds, rather than all at once
 	for _, tag in { "NightLight", "NightGlow" } do
 		for _, inst in CollectionService:GetTagged(tag) do
-			applyNight(inst)
+			local holder = if inst:IsA("BasePart") then inst else inst.Parent
+			local x = if holder and holder:IsA("BasePart") then holder.Position.X else 0
+			task.delay(math.clamp((x + 480) / 960, 0, 1) * 8 + math.random() * 0.4, function()
+				if night == on then
+					applyNight(inst)
+				end
+			end)
 		end
+	end
+end
+
+-- Misty mornings: on some mornings a sea mist rolls in at dawn and lifts by
+-- mid-morning (the lighthouse sounds its foghorn; see client/Sky).
+local mistDay = -1
+local mistToday = false
+local function updateMist(cycle: number, clock: number)
+	if cycle ~= mistDay then
+		mistDay = cycle
+		mistToday = math.random() < 0.6
+	end
+	local on = mistToday and clock >= 4.4 and clock < 8.4
+	if workspace:GetAttribute("Mist") ~= on then
+		workspace:SetAttribute("Mist", on)
 	end
 end
 
@@ -10419,6 +11794,7 @@ end
 function Weather.start()
 	workspace:SetAttribute("Night", false)
 	workspace:SetAttribute("Raining", false)
+	workspace:SetAttribute("Mist", false)
 	for _, tag in { "NightLight", "NightGlow" } do
 		CollectionService:GetInstanceAddedSignal(tag):Connect(applyNight)
 	end
@@ -10427,9 +11803,13 @@ function Weather.start()
 	task.spawn(function()
 		while true do
 			if Config.Ambience.DayNightEnabled then
-				local clock = Weather.clockAt((os.clock() + offset) / Config.Ambience.CycleSeconds)
+				local t = (os.clock() + offset) / Config.Ambience.CycleSeconds
+				local clock = Weather.clockAt(t)
 				Lighting.ClockTime = clock
 				setNight(Weather.isNight(clock))
+				-- a "day" starts at nightfall here, so a misty morning
+				-- follows the night before it
+				updateMist(math.floor(t + 0.2), clock)
 			end
 			if Config.Ambience.DrizzleEnabled and os.clock() >= nextDrizzleAt then
 				nextDrizzleAt = os.clock() + Config.Ambience.DrizzleSeconds + rng:NextNumber(Config.Ambience.DrizzleMinGap, Config.Ambience.DrizzleMaxGap)
@@ -10444,7 +11824,7 @@ return Weather
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -10457,6 +11837,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
 local Scenery = require(script.Parent.Scenery)
 local Town = require(script.Parent.Town)
+local Seaside = require(script.Parent.Seaside)
 local Buildings = require(script.Parent.Buildings)
 
 local World = {}
@@ -10754,6 +12135,7 @@ function World.build(): Folder
 	end
 	Town.build(folder, length, crossings)
 	Town.welcome(folder)
+	Seaside.build(folder)
 
 	-- Puddles: invisible until it drizzles (see Weather)
 	local r = Random.new(11)
@@ -10798,15 +12180,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="41">
+  <Item class="StarterPlayer" referent="43">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="42">
+    <Item class="StarterPlayerScripts" referent="44">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="43">
+      <Item class="LocalScript" referent="45">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -10834,9 +12216,11 @@ require(script.Ambience).start()
 require(script.PromptFilter).start()
 task.spawn(require(script.Traffic).start)
 task.spawn(require(script.Wildlife).start)
+task.spawn(require(script.Life).start)
+task.spawn(require(script.Sky).start)
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="44">
+        <Item class="ModuleScript" referent="46">
           <Properties>
             <string name="Name">Ambience</string>
             <string name="Source"><![CDATA[--!strict
@@ -10927,8 +12311,11 @@ local function startSea()
 			end
 		end
 		local wash = math.sin(t * 0.7)
+		-- the foam follows the tide up and down the beach (see Sky)
+		local tide = workspace:GetAttribute("TideZ")
+		local tideShift = if type(tide) == "number" then tide - 65.5 else 0
 		for part, base in foam do
-			part.CFrame = base * CFrame.new(0, 0, wash * 1.6)
+			part.CFrame = (base + Vector3.new(0, 0, tideShift)) * CFrame.new(0, 0, wash * 1.6)
 			part.Transparency = 0.35 + 0.4 * (wash * 0.5 + 0.5)
 		end
 		local isNight = workspace:GetAttribute("Night") == true
@@ -11201,7 +12588,7 @@ return Ambience
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="45">
+        <Item class="ModuleScript" referent="47">
           <Properties>
             <string name="Name">Celebrate</string>
             <string name="Source"><![CDATA[--!strict
@@ -11336,7 +12723,7 @@ return Celebrate
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="46">
+        <Item class="ModuleScript" referent="48">
           <Properties>
             <string name="Name">ChatTag</string>
             <string name="Source"><![CDATA[--!strict
@@ -11368,7 +12755,7 @@ return ChatTag
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="47">
+        <Item class="ModuleScript" referent="49">
           <Properties>
             <string name="Name">Ctx</string>
             <string name="Source"><![CDATA[--!strict
@@ -11467,7 +12854,7 @@ return Ctx
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="48">
+        <Item class="ModuleScript" referent="50">
           <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
@@ -11596,7 +12983,7 @@ return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="49">
+        <Item class="ModuleScript" referent="51">
           <Properties>
             <string name="Name">Goals</string>
             <string name="Source"><![CDATA[--!strict
@@ -11745,7 +13132,7 @@ return Goals
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="50">
+        <Item class="ModuleScript" referent="52">
           <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
@@ -11990,7 +13377,7 @@ return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="51">
+        <Item class="ModuleScript" referent="53">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -12582,7 +13969,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="52">
+        <Item class="ModuleScript" referent="54">
           <Properties>
             <string name="Name">Interface</string>
             <string name="Source"><![CDATA[--!strict
@@ -12669,7 +14056,765 @@ return Interface
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="53">
+        <Item class="ModuleScript" referent="55">
+          <Properties>
+            <string name="Name">Life</string>
+            <string name="Source"><![CDATA[--!strict
+-- Seaside life drawn on each device only (so it costs the server nothing
+-- and nothing here can be bumped into or touches money):
+--  * People strolling the promenade: some eating chips, dog walkers,
+--    prams, children, and cyclists in the cycle lane. Paddlers at the
+--    water's edge. Now and then a gull swoops down and pinches a chip.
+--  * Sea traffic: sailing boats, a trawler with gulls in tow, a jet ski,
+--    and the lifeboat launching down its slipway now and again.
+--  * The funfair turning (carousel, dodgems, windmills), washing and
+--    flags in the breeze, flashing harbour and lifeboat lights.
+--  * The ice cream van's chime, sandy footprints behind you on the beach
+--    and a bit of litter blowing along the prom.
+-- Bodies come from ReplicatedStorage.FolkTemplates (made by server/Folk).
+
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Sounds = require(script.Parent.Sounds)
+
+local Life = {}
+
+local RANGE = 260 -- only move things this close to the camera
+local WALKER_TAG = "CodWalker"
+
+local folder: Folder
+
+local function bit(name: string, size: Vector3, colour: Color3, material: Enum.Material?, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = colour
+	p.Material = material or Enum.Material.SmoothPlastic
+	if shape then
+		p.Shape = shape
+	end
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = folder
+	return p
+end
+
+local function cameraPos(): Vector3
+	local camera = workspace.CurrentCamera
+	return if camera then camera.CFrame.Position else Vector3.zero
+end
+
+-- Walkers ---------------------------------------------------------------------
+
+type Prop = { part: BasePart, offset: CFrame }
+type Walker = {
+	model: Model,
+	root: BasePart,
+	height: number,
+	role: string,
+	-- walks to and fro along x between x0 and x1 on lane z
+	x: number,
+	z: number,
+	x0: number,
+	x1: number,
+	dir: number,
+	speed: number,
+	y: number,
+	pause: number,
+	props: { Prop },
+	dog: { Prop }?,
+	bob: number,
+}
+
+local walkers: { Walker } = {}
+
+local function addProp(w: Walker, part: BasePart, offset: CFrame)
+	table.insert(w.props, { part = part, offset = offset })
+end
+
+local function dogFor(w: Walker, r: Random)
+	local coats = { Color3.fromRGB(240, 230, 210), Color3.fromRGB(60, 45, 35), Color3.fromRGB(190, 130, 70), Color3.fromRGB(30, 30, 30) }
+	local coat = coats[r:NextInteger(1, #coats)]
+	local s = r:NextNumber(0.8, 1.2)
+	local list: { Prop } = {}
+	local function add(p: BasePart, off: CFrame)
+		table.insert(list, { part = p, offset = off })
+	end
+	-- a dog about 40-50 cm tall, trotting at the walker's side
+	local side = CFrame.new(2.2, 0, -1.2)
+	add(bit("Dog", Vector3.new(0.9, 0.9, 2.2) * s, coat), side * CFrame.new(0, 1.3 * s, 0))
+	add(bit("Dog", Vector3.new(0.8, 0.8, 0.9) * s, coat), side * CFrame.new(0, 1.9 * s, -1.3 * s))
+	add(bit("Dog", Vector3.new(0.4, 0.35, 0.5) * s, Color3.fromRGB(30, 25, 25)), side * CFrame.new(0, 1.75 * s, -1.95 * s))
+	add(bit("Dog", Vector3.new(0.2, 0.2, 0.9) * s, coat), side * CFrame.new(0, 1.8 * s, 1.3 * s) * CFrame.Angles(0.7, 0, 0))
+	for _, dz in { -0.75, 0.75 } do
+		for _, dx in { -0.3, 0.3 } do
+			add(bit("DogLeg", Vector3.new(0.25, 0.9 * s, 0.25), coat), side * CFrame.new(dx * s, 0.45 * s, dz * s))
+		end
+	end
+	w.dog = list
+	-- the lead, from the hand to the collar
+	local lead = bit("Lead", Vector3.new(0.08, 0.08, 2.6), Color3.fromRGB(200, 40, 40))
+	addProp(w, lead, CFrame.new(1.4, 1.9 - w.height, -0.6) * CFrame.Angles(0.55, 1, 0))
+end
+
+local function pramFor(w: Walker)
+	local navy = Color3.fromRGB(40, 50, 90)
+	addProp(w, bit("Pram", Vector3.new(1.8, 1.6, 2.8), navy), CFrame.new(0, 2.1 - w.height, -2.6))
+	addProp(w, bit("PramHood", Vector3.new(1.9, 1.2, 1.2), navy), CFrame.new(0, 3.2 - w.height, -2) * CFrame.Angles(-0.4, 0, 0))
+	addProp(w, bit("PramHandle", Vector3.new(1.6, 0.15, 0.15), Color3.fromRGB(200, 200, 205), Enum.Material.Metal), CFrame.new(0, 3.3 - w.height, -1.1))
+	for _, dx in { -0.85, 0.85 } do
+		for _, dz in { -3.6, -1.6 } do
+			addProp(w, bit("PramWheel", Vector3.new(0.15, 1, 1), Color3.fromRGB(30, 30, 30), nil, Enum.PartType.Cylinder), CFrame.new(dx, 0.5 - w.height, dz))
+		end
+	end
+end
+
+local function bikeFor(w: Walker)
+	local frame = Color3.fromRGB(40, 120, 200)
+	-- the rider sits up on the saddle
+	addProp(w, bit("BikeFrame", Vector3.new(0.2, 0.2, 3.2), frame, Enum.Material.Metal), CFrame.new(0, 2 - w.height, -0.4))
+	addProp(w, bit("BikeSeatPost", Vector3.new(0.2, 1.4, 0.2), frame, Enum.Material.Metal), CFrame.new(0, 2.5 - w.height, 0.6))
+	addProp(w, bit("BikeBars", Vector3.new(1.6, 0.15, 0.15), Color3.fromRGB(40, 40, 40), Enum.Material.Metal), CFrame.new(0, 3.4 - w.height, -1.7))
+	addProp(w, bit("BikeFork", Vector3.new(0.15, 2.2, 0.15), frame, Enum.Material.Metal), CFrame.new(0, 2.3 - w.height, -1.8) * CFrame.Angles(0.2, 0, 0))
+	for _, dz in { -2, 1.2 } do
+		addProp(w, bit("BikeWheel", Vector3.new(0.12, 2.2, 2.2), Color3.fromRGB(25, 25, 25), nil, Enum.PartType.Cylinder), CFrame.new(0, 1.1 - w.height, dz) * CFrame.Angles(0, math.pi / 2, 0))
+	end
+end
+
+local function spawnWalker(template: Model, r: Random, lane: number, x0: number, x1: number, y: number, speed: number)
+	local model = template:Clone()
+	local root = model.PrimaryPart or model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		model:Destroy()
+		return
+	end
+	local role = (model:GetAttribute("Role") :: string?) or "stroll"
+	local height = (model:GetAttribute("RootHeight") :: number?) or 3
+	if role == "cycle" then
+		height = ((model:GetAttribute("HipDrop") :: number?) or 1) + 3.1
+	end
+	local w: Walker = {
+		model = model,
+		root = root,
+		height = height,
+		role = role,
+		x = r:NextNumber(x0, x1),
+		z = lane,
+		x0 = x0,
+		x1 = x1,
+		dir = if r:NextNumber() < 0.5 then 1 else -1,
+		speed = speed,
+		y = y,
+		pause = 0,
+		props = {},
+		bob = 0,
+	}
+	if role == "dog" then
+		dogFor(w, r)
+	elseif role == "pram" then
+		pramFor(w)
+	elseif role == "cycle" then
+		bikeFor(w)
+	end
+	root.CFrame = CFrame.new(w.x, y + height, lane)
+	model.Parent = folder
+	CollectionService:AddTag(model, WALKER_TAG)
+	table.insert(walkers, w)
+end
+
+local function stepWalkers(dt: number, eye: Vector3)
+	for _, w in walkers do
+		if w.pause > 0 then
+			w.pause -= dt
+		else
+			w.x += w.dir * w.speed * dt
+			if w.x > w.x1 then
+				w.dir = -1
+				w.pause = 1.5
+			elseif w.x < w.x0 then
+				w.dir = 1
+				w.pause = 1.5
+			end
+		end
+		local pos = Vector3.new(w.x, w.y + w.height, w.z)
+		if (pos - eye).Magnitude > RANGE then
+			continue
+		end
+		local cf = CFrame.lookAt(pos, pos + Vector3.new(w.dir, 0, 0))
+		w.root.CFrame = cf
+		for _, p in w.props do
+			p.part.CFrame = cf * p.offset
+		end
+		local dog = w.dog
+		if dog then
+			local trot = math.abs(math.sin(os.clock() * 9)) * 0.15
+			for _, p in dog do
+				p.part.CFrame = cf * CFrame.new(0, trot - w.height, 0) * p.offset
+			end
+		end
+	end
+end
+
+-- Paddlers in the shallows at the water's edge.
+local paddlers: { { model: Model, root: BasePart, base: Vector3, height: number, seed: number } } = {}
+
+local function stepPaddlers(t: number, eye: Vector3, tideZ: number)
+	for _, p in paddlers do
+		local x = p.base.X + math.sin(t * 0.12 + p.seed) * 14
+		local z = tideZ + 1.5 + math.sin(t * 0.3 + p.seed) * 1.2
+		local pos = Vector3.new(x, -2.6 + p.height, z)
+		if (pos - eye).Magnitude < RANGE then
+			local dx = math.cos(t * 0.12 + p.seed)
+			p.root.CFrame = CFrame.lookAt(pos, pos + Vector3.new(dx, 0, 0.3))
+		end
+	end
+end
+
+-- A gull swooping on someone's chips ---------------------------------------
+
+local function swoop(target: Walker)
+	local white = Color3.fromRGB(245, 245, 245)
+	local body = bit("SwoopGull", Vector3.new(0.8, 0.7, 2.2), white)
+	local head = bit("SwoopGull", Vector3.new(0.55, 0.55, 0.55), white)
+	local beak = bit("SwoopGull", Vector3.new(0.15, 0.15, 0.45), Color3.fromRGB(250, 190, 40))
+	local wings = {
+		bit("SwoopWing", Vector3.new(2.4, 0.1, 1), Color3.fromRGB(170, 175, 185)),
+		bit("SwoopWing", Vector3.new(2.4, 0.1, 1), Color3.fromRGB(170, 175, 185)),
+	}
+	local chip = bit("StolenChip", Vector3.new(0.18, 0.18, 0.8), Color3.fromRGB(255, 210, 90))
+	chip.Transparency = 1
+	local hand = target.model:FindFirstChild("RightHand") :: BasePart?
+	local startAt = target.root.Position + Vector3.new(-30 * target.dir, 26, 24)
+	local endAt = target.root.Position + Vector3.new(40 * target.dir, 30, 40)
+	local duration = 3.2
+	local t0 = os.clock()
+	local grabbed = false
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function()
+		local s = (os.clock() - t0) / duration
+		if s >= 1 or not target.model.Parent then
+			conn:Disconnect()
+			for _, p in { body, head, beak, chip, wings[1], wings[2] } do
+				p:Destroy()
+			end
+			return
+		end
+		local grab = if hand then hand.Position else target.root.Position + Vector3.new(0, 1, 0)
+		-- down to the hand on a curve, then up and away
+		local pos: Vector3
+		if s < 0.5 then
+			local k = s / 0.5
+			pos = startAt:Lerp(grab, k) + Vector3.new(0, math.sin(k * math.pi) * 4, 0)
+		else
+			local k = (s - 0.5) / 0.5
+			pos = grab:Lerp(endAt, k * k)
+			if not grabbed then
+				grabbed = true
+				chip.Transparency = 0
+				local chips = target.model:FindFirstChild("ConeChips")
+				if chips and chips:IsA("BasePart") then
+					chips.Transparency = 1
+					task.delay(25, function()
+						chips.Transparency = 0
+					end)
+				end
+				Sounds.at("Squawk", body, 60, 0.4)
+			end
+		end
+		local ahead = if s < 0.5 then grab - startAt else endAt - grab
+		local cf = CFrame.lookAt(pos, pos + ahead)
+		body.CFrame = cf
+		head.CFrame = cf * CFrame.new(0, 0.25, -1.2)
+		beak.CFrame = cf * CFrame.new(0, 0.2, -1.6)
+		chip.CFrame = cf * CFrame.new(0, 0.1, -2) * CFrame.Angles(0, math.pi / 2, 0)
+		local flap = math.sin(os.clock() * 14) * 0.6
+		wings[1].CFrame = cf * CFrame.new(-0.1, 0.1, 0) * CFrame.Angles(0, 0, -flap) * CFrame.new(-1.2, 0, 0)
+		wings[2].CFrame = cf * CFrame.new(0.1, 0.1, 0) * CFrame.Angles(0, 0, flap) * CFrame.new(1.2, 0, 0)
+	end)
+end
+
+local function gullThief()
+	while true do
+		task.wait(18 + math.random() * 22)
+		local eye = cameraPos()
+		local choices: { Walker } = {}
+		for _, w in walkers do
+			local chips = w.model:FindFirstChild("ConeChips")
+			if w.role == "eat" and chips and chips:IsA("BasePart") and chips.Transparency == 0 and (w.root.Position - eye).Magnitude < 90 then
+				table.insert(choices, w)
+			end
+		end
+		if #choices > 0 then
+			swoop(choices[math.random(1, #choices)])
+		end
+	end
+end
+
+-- Sea traffic ---------------------------------------------------------------
+
+type Boat = { parts: { Prop }, x: number, z: number, speed: number, kind: string, seed: number }
+local boats: { Boat } = {}
+
+local function boat(kind: string, z: number, x: number, speed: number, colour: Color3): Boat
+	local b: Boat = { parts = {}, x = x, z = z, speed = speed, kind = kind, seed = math.random() * 10 }
+	local function add(p: BasePart, off: CFrame)
+		table.insert(b.parts, { part = p, offset = off })
+	end
+	local white = Color3.fromRGB(250, 250, 245)
+	if kind == "sail" then
+		-- a small yacht, about 8 m long, front along +x
+		add(bit("YachtHull", Vector3.new(22, 2.6, 6), white), CFrame.new(0, 0.6, 0))
+		add(bit("YachtStripe", Vector3.new(22.05, 0.5, 6.05), colour), CFrame.new(0, 1.2, 0))
+		add(bit("YachtBow", Vector3.new(6, 2.6, 4), white, nil, nil), CFrame.new(13, 0.6, 0) * CFrame.Angles(0, math.rad(45), 0))
+		add(bit("YachtCabin", Vector3.new(7, 1.6, 4), white), CFrame.new(-2, 2.6, 0))
+		add(bit("Mast", Vector3.new(0.4, 26, 0.4), Color3.fromRGB(220, 220, 225), Enum.Material.Metal), CFrame.new(2, 14.5, 0))
+		local sail = Instance.new("WedgePart")
+		sail.Name = "Sail"
+		sail.Size = Vector3.new(0.15, 22, 10)
+		sail.Color = Color3.fromRGB(250, 248, 240)
+		sail.Material = Enum.Material.Fabric
+		sail.Anchored = true
+		sail.CanCollide = false
+		sail.CanQuery = false
+		sail.CanTouch = false
+		sail.Parent = folder
+		add(sail, CFrame.new(-3.2, 14, 0) * CFrame.Angles(0, -math.pi / 2, 0))
+		local jib = sail:Clone()
+		jib.Size = Vector3.new(0.15, 18, 7)
+		jib.Color = colour
+		jib.Parent = folder
+		add(jib, CFrame.new(5.6, 12, 0) * CFrame.Angles(0, math.pi / 2, 0))
+	elseif kind == "trawler" then
+		add(bit("TrawlerHull", Vector3.new(40, 5, 11), colour), CFrame.new(0, 0.5, 0))
+		add(bit("TrawlerBand", Vector3.new(40.05, 0.6, 11.05), white), CFrame.new(0, 2.7, 0))
+		add(bit("TrawlerBow", Vector3.new(8, 5, 8), colour), CFrame.new(20, 0.5, 0) * CFrame.Angles(0, math.rad(45), 0))
+		add(bit("Wheelhouse", Vector3.new(9, 7, 8), white), CFrame.new(8, 6.5, 0))
+		add(bit("WheelhouseGlass", Vector3.new(9.05, 1.6, 8.05), Color3.fromRGB(60, 80, 100), Enum.Material.Glass), CFrame.new(8, 8, 0))
+		add(bit("Gantry", Vector3.new(0.6, 14, 10), Color3.fromRGB(240, 140, 40), Enum.Material.Metal), CFrame.new(-16, 9, 0))
+		add(bit("Mast", Vector3.new(0.5, 16, 0.5), white, Enum.Material.Metal), CFrame.new(3, 12, 0))
+		add(bit("Nets", Vector3.new(6, 2, 7), Color3.fromRGB(60, 120, 90), Enum.Material.Fabric), CFrame.new(-10, 4, 0))
+		-- gulls circling behind
+		for k = 0, 4 do
+			add(bit("TrawlerGull", Vector3.new(2.2, 0.15, 0.8), Color3.fromRGB(240, 240, 240)), CFrame.new(-18 - k * 3, 16 + k * 2, (k % 2) * 6 - 3))
+		end
+	elseif kind == "jetski" then
+		add(bit("JetSki", Vector3.new(6, 1.4, 2.6), colour), CFrame.new(0, 0.3, 0))
+		add(bit("JetSkiSeat", Vector3.new(2.6, 0.8, 1.6), Color3.fromRGB(30, 30, 30)), CFrame.new(-0.8, 1.3, 0))
+		add(bit("JetSkiRider", Vector3.new(1.4, 2.6, 1.6), Color3.fromRGB(30, 30, 40)), CFrame.new(-0.6, 2.8, 0))
+		add(bit("JetSkiHead", Vector3.new(1, 1, 1), Color3.fromRGB(250, 200, 40), nil, Enum.PartType.Ball), CFrame.new(-0.4, 4.6, 0))
+		local spray = bit("Spray", Vector3.new(0.2, 0.2, 0.2), white)
+		spray.Transparency = 1
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		e.Rate = 30
+		e.Lifetime = NumberRange.new(0.5, 0.9)
+		e.Speed = NumberRange.new(4, 8)
+		e.SpreadAngle = Vector2.new(30, 30)
+		e.Size = NumberSequence.new(0.6, 2)
+		e.Transparency = NumberSequence.new(0.3, 1)
+		e.Color = ColorSequence.new(Color3.fromRGB(240, 250, 255))
+		e.EmissionDirection = Enum.NormalId.Back
+		e.Parent = spray
+		add(spray, CFrame.new(-3.2, 0, 0))
+	end
+	table.insert(boats, b)
+	return b
+end
+
+local SEA_Y = -2.4
+
+local function stepBoats(t: number, dt: number, eye: Vector3)
+	for _, b in boats do
+		local cf: CFrame
+		if b.kind == "jetski" then
+			-- zipping round in a long loop out past the piers
+			local a = t * b.speed + b.seed
+			local pos = Vector3.new(b.x + math.cos(a) * 70, SEA_Y + math.sin(t * 6) * 0.15, b.z + math.sin(a * 2) * 25)
+			local ahead = Vector3.new(-math.sin(a) * 70, 0, math.cos(a * 2) * 50)
+			cf = CFrame.lookAt(pos, pos + ahead) * CFrame.Angles(0, math.pi / 2, math.sin(a) * 0.25)
+		else
+			b.x += b.speed * dt
+			if b.x > 720 then
+				b.x = -720
+			elseif b.x < -720 then
+				b.x = 720
+			end
+			local bob = math.sin(t * 0.9 + b.seed) * 0.4
+			cf = CFrame.new(b.x, SEA_Y + bob, b.z) * (if b.speed < 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity) * CFrame.Angles(math.sin(t * 0.7 + b.seed) * 0.04, 0, math.sin(t * 0.8 + b.seed) * 0.03)
+		end
+		if (cf.Position - eye).Magnitude > 900 then
+			continue
+		end
+		for i, p in b.parts do
+			local off = p.offset
+			if p.part.Name == "TrawlerGull" then
+				-- wheel about behind the boat
+				off = off * CFrame.new(math.sin(t * 1.3 + i) * 4, math.sin(t * 2 + i) * 1.5, math.cos(t * 1.3 + i) * 4) * CFrame.Angles(0, 0, math.sin(t * 8 + i) * 0.3)
+			end
+			p.part.CFrame = cf * off
+		end
+	end
+end
+
+-- The lifeboat: out of the station, down the slipway and away to sea, then
+-- back again later.
+local function lifeboat(boatModel: Model)
+	local home = boatModel:GetAttribute("Home") :: CFrame?
+	local top = boatModel:GetAttribute("SlipTop") :: Vector3?
+	local slipEnd = boatModel:GetAttribute("SlipEnd") :: Vector3?
+	if not home or not top or not slipEnd then
+		return
+	end
+	local facing = CFrame.Angles(0, math.pi, 0) -- its bow points out to sea (+z)
+	local function go(from: Vector3, to: Vector3, seconds: number, tilt: number)
+		local t0 = os.clock()
+		while true do
+			local k = math.min(1, (os.clock() - t0) / seconds)
+			local p = from:Lerp(to, k * k * (3 - 2 * k))
+			local look = (to - from) * Vector3.new(1, 0, 1)
+			local cf = if look.Magnitude > 0.1 then CFrame.lookAt(p, p + look) else CFrame.new(p) * facing
+			boatModel:PivotTo(cf * CFrame.Angles(tilt, 0, 0) * CFrame.Angles(0, math.pi, 0))
+			if k >= 1 then
+				break
+			end
+			RunService.Heartbeat:Wait()
+		end
+	end
+	local out = Vector3.new(slipEnd.X - 20, SEA_Y + 0.6, slipEnd.Z + 30)
+	local far = Vector3.new(slipEnd.X - 120, SEA_Y + 0.6, slipEnd.Z + 260)
+	while boatModel.Parent do
+		task.wait(240 + math.random() * 180)
+		local home3 = home.Position
+		go(home3, top, 4, 0)
+		local slope = math.atan2(top.Y - slipEnd.Y, slipEnd.Z - top.Z)
+		go(top, slipEnd, 5, -slope)
+		go(slipEnd, out, 6, 0)
+		go(out, far, 30, 0)
+		task.wait(40)
+		go(far, out, 30, 0)
+		go(out, slipEnd, 6, 0)
+		-- hauled back up the slip by the winch
+		go(slipEnd, top, 10, slope)
+		go(top, home3, 4, 0)
+		boatModel:PivotTo(home)
+	end
+end
+
+-- Things that turn, sway and flash ------------------------------------------
+
+type Spinner = { centre: Vector3, axis: string, speed: number, parts: { BasePart }, offsets: { CFrame }, bob: { number }, phase: { number } }
+local spinners: { Spinner } = {}
+type Dodgem = { model: Model, parts: { BasePart }, offsets: { CFrame }, min: Vector3, max: Vector3, seed: number }
+local dodgems: { Dodgem } = {}
+local washing: { { part: BasePart, hang: Vector3, seed: number } } = {}
+local flutters: { { part: BasePart, base: CFrame, seed: number } } = {}
+local flashers: { BasePart } = {}
+
+local function addSpinner(f: Instance)
+	local centre = f:GetAttribute("Centre")
+	if typeof(centre) ~= "Vector3" then
+		return
+	end
+	local parts: { BasePart }, offsets: { CFrame }, bobs: { number }, phases: { number } = {}, {}, {}, {}
+	local s: Spinner = {
+		centre = centre,
+		axis = (f:GetAttribute("Axis") :: string?) or "Y",
+		speed = (f:GetAttribute("Speed") :: number?) or 0.5,
+		parts = parts,
+		offsets = offsets,
+		bob = bobs,
+		phase = phases,
+	}
+	local pivot = CFrame.new(centre)
+	for _, d in f:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(parts, d)
+			table.insert(offsets, (pivot:ToObjectSpace(d.CFrame)))
+			local bob = d:GetAttribute("Bob")
+			local phase = d:GetAttribute("BobPhase")
+			table.insert(bobs, if type(bob) == "number" then bob else 0)
+			table.insert(phases, if type(phase) == "number" then phase else 0)
+		end
+	end
+	table.insert(spinners, s)
+end
+
+local function addDodgem(m: Instance)
+	local primary = if m:IsA("Model") then m.PrimaryPart else nil
+	if not m:IsA("Model") or not primary then
+		return
+	end
+	local min, max = m:GetAttribute("ArenaMin"), m:GetAttribute("ArenaMax")
+	if typeof(min) ~= "Vector3" or typeof(max) ~= "Vector3" then
+		return
+	end
+	local base = primary.CFrame
+	local parts: { BasePart }, offsets: { CFrame } = {}, {}
+	local d: Dodgem = { model = m, parts = parts, offsets = offsets, min = min, max = max, seed = (m:GetAttribute("Seed") :: number?) or 1 }
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then
+			table.insert(parts, p)
+			table.insert(offsets, (base:ToObjectSpace(p.CFrame)))
+		end
+	end
+	table.insert(dodgems, d)
+	m:SetAttribute("BaseY", base.Position.Y)
+end
+
+local function stepRides(t: number, eye: Vector3)
+	local parts, frames = {}, {}
+	for _, s in spinners do
+		if (s.centre - eye).Magnitude > RANGE then
+			continue
+		end
+		local a = t * s.speed
+		local turn = if s.axis == "X" then CFrame.Angles(a, 0, 0) else CFrame.Angles(0, a, 0)
+		local pivot = CFrame.new(s.centre) * turn
+		for i, p in s.parts do
+			local off = s.offsets[i]
+			local bob = s.bob[i]
+			if bob ~= 0 then
+				-- the horses rise and fall as they go round
+				off = CFrame.new(0, math.sin(t * 2 + s.phase[i]) * bob * 0.5, 0) * off
+			end
+			table.insert(parts, p)
+			table.insert(frames, pivot * off)
+		end
+	end
+	for _, d in dodgems do
+		local mid = (d.min + d.max) / 2
+		if (mid - eye).Magnitude > RANGE then
+			continue
+		end
+		local half = (d.max - d.min) / 2
+		local k = d.seed
+		-- wandering round the track on a looping path (they bump now and then)
+		local function at(time: number): Vector3
+			return Vector3.new(
+				mid.X + half.X * math.sin(time * (0.21 + k * 0.03) + k * 1.7) * math.cos(time * 0.07 + k),
+				0,
+				mid.Z + half.Z * math.sin(time * (0.33 + k * 0.025) + k * 2.3)
+			)
+		end
+		local p0, p1 = at(t), at(t + 0.1)
+		local y = d.model:GetAttribute("BaseY") :: number
+		local pos = Vector3.new(p0.X, y, p0.Z)
+		local cf = CFrame.lookAt(pos, pos + (p1 - p0) * Vector3.new(1, 0, 1) + Vector3.new(0, 0, 0.0001))
+		for i, p in d.parts do
+			table.insert(parts, p)
+			table.insert(frames, cf * d.offsets[i])
+		end
+	end
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+	-- washing on the line and flags in the breeze
+	for _, w in washing do
+		if (w.hang - eye).Magnitude < 200 then
+			local h = w.part.Size.Y
+			w.part.CFrame = CFrame.new(w.hang) * CFrame.Angles(math.sin(t * 1.7 + w.seed) * 0.28 + 0.12, 0, 0) * CFrame.new(0, -h / 2, 0)
+		end
+	end
+	for _, f in flutters do
+		if (f.base.Position - eye).Magnitude < 200 then
+			f.part.CFrame = f.base * CFrame.Angles(0, math.sin(t * 5 + f.seed) * 0.15, 0)
+		end
+	end
+	local on = math.floor(t * 1.2) % 2 == 0
+	for _, p in flashers do
+		p.Transparency = if on then 0 else 0.85
+	end
+end
+
+-- Footprints in the sand ----------------------------------------------------
+
+local lastPrint: Vector3? = nil
+local printSide = 1
+local function footprints()
+	local player = Players.LocalPlayer
+	while true do
+		task.wait(0.15)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if root and humanoid and humanoid.FloorMaterial == Enum.Material.Sand then
+			local pos = root.Position
+			local last = lastPrint
+			if not last or (pos - last).Magnitude > 1.6 then
+				local dir = if last then (pos - last) * Vector3.new(1, 0, 1) else root.CFrame.LookVector
+				if dir.Magnitude > 0.01 then
+					lastPrint = pos
+					printSide = -printSide
+					local hip = humanoid.HipHeight + root.Size.Y / 2
+					local ground = pos - Vector3.new(0, hip, 0)
+					local cf = CFrame.lookAt(ground, ground + dir) * CFrame.new(printSide * 0.45, 0.03, 0)
+					local print = bit("Footprint", Vector3.new(0.5, 0.04, 1), Color3.fromRGB(200, 165, 105), Enum.Material.Sand)
+					print.CFrame = cf
+					print.Transparency = 0.25
+					TweenService:Create(print, TweenInfo.new(14, Enum.EasingStyle.Linear), { Transparency = 1 }):Play()
+					Debris:AddItem(print, 14.5)
+				end
+			end
+		else
+			lastPrint = nil
+		end
+	end
+end
+
+-- Litter: a chip paper and a crisp packet tumbling along the prom.
+local litter: { { part: BasePart, x: number, z: number, seed: number } } = {}
+local function stepLitter(t: number, dt: number, eye: Vector3)
+	for _, l in litter do
+		l.x += dt * (2 + math.sin(t * 0.8 + l.seed) * 1.6)
+		if l.x > eye.X + 70 then
+			l.x = eye.X - 70
+		elseif l.x < eye.X - 70 then
+			l.x = eye.X + 60
+		end
+		local hop = math.max(0, math.sin(t * 2.3 + l.seed)) * 0.8
+		l.part.CFrame = CFrame.new(l.x, 0.15 + hop, l.z + math.sin(t * 0.5 + l.seed) * 2) * CFrame.Angles(t * 2 + l.seed, t * 1.3, 0)
+	end
+end
+
+-- Ice cream chime from the van now and then ---------------------------------
+local function chime()
+	local seafront = workspace:WaitForChild("Seafront", 60)
+	if not seafront then
+		return
+	end
+	while true do
+		task.wait(70 + math.random() * 50)
+		local van = seafront:FindFirstChild("IceVanBody", true)
+		if van and van:IsA("BasePart") and (van.Position - cameraPos()).Magnitude < 160 then
+			Sounds.at("IceCreamChime", van, 140, 0.5)
+		end
+	end
+end
+
+function Life.start()
+	folder = Instance.new("Folder")
+	folder.Name = "SeasideLife"
+	folder.Parent = workspace
+	local r = Random.new()
+
+	-- turning, swaying and flashing things built by the server
+	local function track(tag: string, fn: (Instance) -> ())
+		for _, inst in CollectionService:GetTagged(tag) do
+			fn(inst)
+		end
+		CollectionService:GetInstanceAddedSignal(tag):Connect(fn)
+	end
+	track("Spinner", addSpinner)
+	track("Dodgem", addDodgem)
+	track("Washing", function(inst)
+		local hang = inst:GetAttribute("Hang")
+		if inst:IsA("BasePart") and typeof(hang) == "Vector3" then
+			table.insert(washing, { part = inst, hang = hang, seed = math.random() * 10 })
+		end
+	end)
+	track("Flutter", function(inst)
+		if inst:IsA("BasePart") then
+			table.insert(flutters, { part = inst, base = inst.CFrame, seed = math.random() * 10 })
+		end
+	end)
+	track("Lifeboat", function(inst)
+		if inst:IsA("Model") then
+			task.spawn(lifeboat, inst)
+		end
+	end)
+	local seafront = workspace:WaitForChild("Seafront", 60)
+	if seafront then
+		for _, d in seafront:GetDescendants() do
+			if d:IsA("BasePart") and d:GetAttribute("Flash") == true then
+				table.insert(flashers, d)
+			end
+		end
+	end
+
+	-- sea traffic, well out beyond the piers
+	boat("sail", 250, -300, 3.2, Color3.fromRGB(40, 90, 180))
+	boat("sail", 330, 200, -2.6, Color3.fromRGB(220, 60, 60))
+	boat("sail", 390, -600, 2.2, Color3.fromRGB(250, 200, 40))
+	boat("trawler", 300, 500, -4, Color3.fromRGB(40, 70, 130))
+	boat("jetski", 200, 120, 0.12, Color3.fromRGB(250, 120, 40))
+
+	-- litter
+	for k = 1, 3 do
+		local p = bit("Litter", if k == 1 then Vector3.new(0.9, 0.05, 1.1) else Vector3.new(0.6, 0.12, 0.8), if k == 1 then Color3.fromRGB(240, 235, 215) else Color3.fromRGB(220, 60, 60))
+		table.insert(litter, { part = p, x = k * 30, z = 5 + k * 2.5, seed = k * 3.1 })
+	end
+
+	local templates = ReplicatedStorage:WaitForChild("FolkTemplates", 60)
+	if templates then
+		local list = templates:GetChildren()
+		-- promenade lanes either side of the middle; cyclists in the cycle lane
+		-- (clear of the arch posts at z 8 and pier ramps from z 10)
+		local lanes = { 5, 6.2, 9.4 }
+		local n = 0
+		for _, m in list do
+			if not m:IsA("Model") then
+				continue
+			end
+			local role = m:GetAttribute("Role")
+			if role == "paddle" then
+				local clone = m:Clone()
+				local root = clone.PrimaryPart
+				if root then
+					clone.Parent = folder
+					CollectionService:AddTag(clone, WALKER_TAG)
+					table.insert(paddlers, {
+						model = clone,
+						root = root,
+						base = Vector3.new(r:NextNumber(-280, 280), 0, 0),
+						height = (m:GetAttribute("RootHeight") :: number?) or 3,
+						seed = r:NextNumber(0, 10),
+					})
+				end
+			elseif role == "cycle" then
+				local lane = if n % 2 == 0 then 1.7 else 3.3
+				spawnWalker(m, r, lane, -318, 318, 0, 14)
+				n += 1
+			else
+				local lane = lanes[(n % #lanes) + 1] + r:NextNumber(-0.2, 0.2)
+				local tall = (m:GetAttribute("RootHeight") :: number?) or 3
+				local speed = if role == "dog" then 5.5 elseif tall < 2.4 then 4.2 else r:NextNumber(3.8, 5.6)
+				spawnWalker(m, r, lane, -318, 276, 0, speed) -- (stops short of the ice cream van)
+				n += 1
+			end
+		end
+	end
+
+	local start = os.clock()
+	RunService.Heartbeat:Connect(function(dt: number)
+		local t = os.clock() - start
+		local eye = cameraPos()
+		stepWalkers(dt, eye)
+		stepBoats(t, dt, eye)
+		stepRides(t, eye)
+		stepLitter(t, dt, eye)
+		local tide = workspace:GetAttribute("TideZ")
+		stepPaddlers(t, eye, if type(tide) == "number" then tide else 62)
+	end)
+	task.spawn(gullThief)
+	task.spawn(footprints)
+	task.spawn(chime)
+end
+
+return Life
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="56">
           <Properties>
             <string name="Name">Modal</string>
             <string name="Source"><![CDATA[--!strict
@@ -13019,7 +15164,7 @@ return Modal
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="54">
+        <Item class="ModuleScript" referent="57">
           <Properties>
             <string name="Name">NpcAnimator</string>
             <string name="Source"><![CDATA[--!strict
@@ -13204,7 +15349,7 @@ return NpcAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="55">
+        <Item class="ModuleScript" referent="58">
           <Properties>
             <string name="Name">PromptFilter</string>
             <string name="Source"><![CDATA[--!strict
@@ -13300,7 +15445,7 @@ return PromptFilter
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="56">
+        <Item class="ModuleScript" referent="59">
           <Properties>
             <string name="Name">Responsive</string>
             <string name="Source"><![CDATA[--!strict
@@ -13446,7 +15591,7 @@ return Responsive
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="57">
+        <Item class="ModuleScript" referent="60">
           <Properties>
             <string name="Name">Rides</string>
             <string name="Source"><![CDATA[--!strict
@@ -13914,7 +16059,7 @@ return Rides
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="58">
+        <Item class="ModuleScript" referent="61">
           <Properties>
             <string name="Name">Settings</string>
             <string name="Source"><![CDATA[--!strict
@@ -14008,7 +16153,7 @@ return Settings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="59">
+        <Item class="ModuleScript" referent="62">
           <Properties>
             <string name="Name">Shop</string>
             <string name="Source"><![CDATA[--!strict
@@ -14315,7 +16460,191 @@ return Shop
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="60">
+        <Item class="ModuleScript" referent="63">
+          <Properties>
+            <string name="Name">Sky</string>
+            <string name="Source"><![CDATA[--!strict
+-- The sky and the sea through the day, on each device (looks only):
+--  * Sunsets and sunrises: the haze and the light turn warm orange, then
+--    a cool blue at night.
+--  * Misty mornings (workspace "Mist", set by server/Weather): the sea
+--    mist thickens and the lighthouse sounds its foghorn.
+--  * The moon's path glittering across the sea at night.
+--  * The tide: shallow water creeps up the beach and back again over the
+--    day, with the foam following it (workspace "TideZ" is where it is).
+
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+
+local Sounds = require(script.Parent.Sounds)
+
+local Sky = {}
+
+-- the daytime look (as set by server/Scenery.lighting)
+local DAY = {
+	atmosphere = Color3.fromRGB(200, 225, 255),
+	decay = Color3.fromRGB(120, 160, 210),
+	tint = Color3.fromRGB(255, 250, 240),
+	density = 0.28,
+	haze = 1.2,
+}
+local SUNSET = {
+	atmosphere = Color3.fromRGB(255, 175, 120),
+	decay = Color3.fromRGB(210, 110, 90),
+	tint = Color3.fromRGB(255, 226, 196),
+}
+local NIGHT = {
+	atmosphere = Color3.fromRGB(70, 85, 130),
+	decay = Color3.fromRGB(40, 50, 90),
+	tint = Color3.fromRGB(215, 225, 255),
+}
+local MIST = { colour = Color3.fromRGB(215, 222, 230), density = 0.62, haze = 3.2 }
+
+local TIDE_LOW, TIDE_HIGH = 65.5, 56 -- z of the water's edge on the beach
+local TIDE_PERIOD = 900 -- seconds from high tide to high tide
+
+-- 0..1: how much "sunset" there is at this clock time (also sunrise)
+local function sunsetAmount(clock: number): number
+	local function bump(c: number, centre: number, width: number): number
+		return math.max(0, 1 - math.abs(c - centre) / width)
+	end
+	return math.max(bump(clock, 18.3, 1.6), bump(clock, 5.4, 1.2))
+end
+
+-- 0..1: how dark it is
+local function nightAmount(clock: number): number
+	if clock >= 19.4 or clock < 4.4 then
+		return 1
+	elseif clock >= 18 then
+		return (clock - 18) / 1.4
+	elseif clock < 6 then
+		return 1 - (clock - 4.4) / 1.6
+	end
+	return 0
+end
+
+local function blend(a: Color3, b: Color3, k: number): Color3
+	return a:Lerp(b, math.clamp(k, 0, 1))
+end
+
+local function part(name: string, size: Vector3, colour: Color3, material: Enum.Material, transparency: number): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = colour
+	p.Material = material
+	p.Transparency = transparency
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Parent = workspace
+	return p
+end
+
+function Sky.start()
+	local atmosphere = Lighting:WaitForChild("Atmosphere", 30) :: Atmosphere?
+	local grade: ColorCorrectionEffect? = nil
+	for _, e in Lighting:GetChildren() do
+		if e:IsA("ColorCorrectionEffect") and e.Name ~= "DrizzleTint" then
+			grade = e
+		end
+	end
+	local mist = 0 -- eased 0..1
+
+	-- the moon's path on the water
+	local glitter = part("MoonPath", Vector3.new(7, 0.05, 260), Color3.fromRGB(235, 240, 255), Enum.Material.Neon, 1)
+
+	-- the tide: a sheet of shallow water over the lower beach
+	local seafront = workspace:WaitForChild("Seafront", 60)
+	local beach = seafront and seafront:FindFirstChild("Beach", true)
+	local halfLength = if beach and beach:IsA("BasePart") then beach.Size.X / 2 else 324
+	local shallows = part("Shallows", Vector3.new(halfLength * 2, 0.1, 10), Color3.fromRGB(90, 175, 205), Enum.Material.Glass, 0.35)
+	shallows.Reflectance = 0.15
+
+	-- somewhere at the lighthouse to sound the foghorn from
+	local horn: BasePart? = nil
+	if seafront then
+		local beam = seafront:FindFirstChild("LighthouseBeam", true)
+		local pivot = beam and beam:GetAttribute("Pivot")
+		if typeof(pivot) == "Vector3" then
+			horn = part("Foghorn", Vector3.new(1, 1, 1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, 1)
+			;(horn :: BasePart).CFrame = CFrame.new(pivot)
+		end
+	end
+	local nextHorn = 0
+
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		acc += dt
+		if acc < 0.1 then
+			return
+		end
+		local step = acc
+		acc = 0
+		local clock = Lighting.ClockTime
+		local dusk = sunsetAmount(clock)
+		local dark = nightAmount(clock)
+		local wantMist = if workspace:GetAttribute("Mist") == true then 1 else 0
+		mist += (wantMist - mist) * math.min(1, step * 0.15)
+
+		-- colour of the air and the light
+		if atmosphere then
+			local colour = blend(blend(DAY.atmosphere, SUNSET.atmosphere, dusk), NIGHT.atmosphere, dark - dusk * 0.5)
+			local decay = blend(blend(DAY.decay, SUNSET.decay, dusk), NIGHT.decay, dark - dusk * 0.5)
+			atmosphere.Color = blend(colour, MIST.colour, mist)
+			atmosphere.Decay = blend(decay, MIST.colour, mist * 0.7)
+			atmosphere.Density = DAY.density + (MIST.density - DAY.density) * mist + dusk * 0.06
+			atmosphere.Haze = DAY.haze + (MIST.haze - DAY.haze) * mist + dusk * 0.8
+			atmosphere.Glare = 0.2 + dusk * 1.2
+		end
+		if grade then
+			local raining = workspace:GetAttribute("Raining") == true
+			local tint = blend(blend(DAY.tint, SUNSET.tint, dusk), NIGHT.tint, dark - dusk * 0.5)
+			grade.TintColor = if raining then blend(tint, Color3.fromRGB(235, 238, 245), 0.5) else tint
+		end
+
+		-- the foghorn, every half a minute while it's misty
+		if horn and wantMist == 1 and mist > 0.5 and os.clock() > nextHorn then
+			nextHorn = os.clock() + 30
+			Sounds.at("Foghorn", horn, 1200, 0.9)
+		end
+
+		local camera = workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position else Vector3.zero
+
+		-- moonlight on the sea, from in front of you out towards the moon
+		local moon = Lighting:GetMoonDirection()
+		local flat = Vector3.new(moon.X, 0, moon.Z)
+		if dark > 0.6 and moon.Y > 0.02 and flat.Magnitude > 0.05 and flat.Unit.Z > 0.2 then
+			local dir = flat.Unit
+			local startZ = math.max(eye.Z, 90)
+			local from = Vector3.new(eye.X + dir.X / dir.Z * (startZ - eye.Z), -2.35, startZ)
+			local mid = from + dir * (glitter.Size.Z / 2)
+			glitter.CFrame = CFrame.lookAt(mid, mid + dir)
+			glitter.Transparency = 0.55 + 0.1 * math.sin(os.clock() * 3)
+		else
+			glitter.Transparency = 1
+		end
+
+		-- the tide (everyone sees the same tide, from the server's clock)
+		local phase = (workspace:GetServerTimeNow() % TIDE_PERIOD) / TIDE_PERIOD
+		local edge = TIDE_LOW + (TIDE_HIGH - TIDE_LOW) * (0.5 + 0.5 * math.cos(phase * math.pi * 2))
+		-- small waves washing in and out at the edge
+		edge += math.sin(os.clock() * 0.7) * 0.8
+		workspace:SetAttribute("TideZ", edge)
+		local deep = 67
+		shallows.Size = Vector3.new(halfLength * 2, 0.1, deep - edge)
+		shallows.CFrame = CFrame.new(0, -1.99, (edge + deep) / 2)
+	end)
+end
+
+return Sky
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="64">
           <Properties>
             <string name="Name">Sounds</string>
             <string name="Source"><![CDATA[--!strict
@@ -14367,6 +16696,27 @@ function Sounds.play(key: string)
 	if s then
 		s:Play()
 	end
+end
+
+-- A sound from somewhere in the world (heard louder the closer you are).
+function Sounds.at(key: string, part: BasePart, range: number, volume: number?)
+	local id = (Config.Sounds :: any)[key]
+	if not enabled("sound") or type(id) ~= "number" or id == 0 then
+		return
+	end
+	local s = part:FindFirstChild("Cod_" .. key)
+	if not s then
+		local created = Instance.new("Sound")
+		created.Name = "Cod_" .. key
+		created.SoundId = "rbxassetid://" .. id
+		created.RollOffMode = Enum.RollOffMode.InverseTapered
+		created.RollOffMinDistance = range * 0.15
+		created.RollOffMaxDistance = range
+		created.Volume = volume or 0.6
+		created.Parent = part
+		s = created
+	end
+	(s :: Sound):Play()
 end
 
 -- Two music tracks: the seaside tune, and the fairground waltz while you're
@@ -14435,6 +16785,10 @@ local function addSizzle(fryer: Instance)
 end
 
 local waves: Sound? = nil
+-- Background sound for where you are: birdsong by the houses and parks,
+-- water and rigging at the harbour, bleeps inside the arcades.
+local ZONES = { "TownLoop", "HarbourLoop", "ArcadeLoop" }
+local zoneSounds: { [string]: Sound } = {}
 local function updateSounds()
 	local on = enabled("sound")
 	for fryer, s in sizzles do
@@ -14444,6 +16798,18 @@ local function updateSounds()
 			s:Play()
 		elseif not on and s.IsPlaying then
 			s:Stop()
+		end
+	end
+	for _, key in ZONES do
+		local z = zoneSounds[key] or make(key, true)
+		if z then
+			zoneSounds[key] = z
+			if on and not z.IsPlaying then
+				z.Volume = 0
+				z:Play()
+			elseif not on then
+				z:Stop()
+			end
 		end
 	end
 	waves = waves or make("Waves", true)
@@ -14466,7 +16832,9 @@ local function watchPosition()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
 			local p = root.Position
-			local nowOnPier = p.Z > 25 and p.Y > 5.5 and p.Y < 30
+			-- the fairground waltz plays out on a pier and at the funfair
+			local atFair = p.X < -326 and p.Z > 17 and p.Z < 70
+			local nowOnPier = (p.Z > 25 and p.Y > 5.5 and p.Y < 30) or atFair
 			if nowOnPier ~= onPier then
 				onPier = nowOnPier
 				updateMusic()
@@ -14475,6 +16843,23 @@ local function watchPosition()
 			if w and w.IsPlaying then
 				local near = math.clamp((p.Z + 20) / 80, 0.1, 1)
 				TweenService:Create(w, TweenInfo.new(0.5), { Volume = 0.45 * near }):Play()
+			end
+			local inArcade = false
+			for _, m in CollectionService:GetTagged("ArcadeMachine") do
+				if m:IsA("BasePart") and (m.Position - p).Magnitude < 16 then
+					inArcade = true
+					break
+				end
+			end
+			local want = {
+				TownLoop = if p.Z < -36 or (math.abs(p.X) > 326 and p.Z < 18) then 0.5 else 0.08,
+				HarbourLoop = if p.X > 326 and p.Z > 17 then 0.55 else 0,
+				ArcadeLoop = if inArcade then 0.45 else 0,
+			}
+			for key, z in zoneSounds do
+				if z.IsPlaying then
+					TweenService:Create(z, TweenInfo.new(1.2), { Volume = want[key] or 0 }):Play()
+				end
 			end
 		end
 	end
@@ -14518,7 +16903,7 @@ return Sounds
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="61">
+        <Item class="ModuleScript" referent="65">
           <Properties>
             <string name="Name">Stats</string>
             <string name="Source"><![CDATA[--!strict
@@ -14646,7 +17031,7 @@ return Stats
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="62">
+        <Item class="ModuleScript" referent="66">
           <Properties>
             <string name="Name">Style</string>
             <string name="Source"><![CDATA[--!strict
@@ -15057,7 +17442,7 @@ return Style
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="63">
+        <Item class="ModuleScript" referent="67">
           <Properties>
             <string name="Name">StylePanel</string>
             <string name="Source"><![CDATA[--!strict
@@ -15273,7 +17658,7 @@ return StylePanel
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="64">
+        <Item class="ModuleScript" referent="68">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
@@ -15461,7 +17846,7 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="65">
+        <Item class="ModuleScript" referent="69">
           <Properties>
             <string name="Name">Traffic</string>
             <string name="Source"><![CDATA[--!strict
@@ -15474,6 +17859,8 @@ return TestMenu
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+
+local Sounds = require(script.Parent.Sounds)
 
 local Traffic = {}
 
@@ -15497,7 +17884,7 @@ local COLOURS = {
 }
 
 type Piece = { part: BasePart, offset: CFrame }
-type Car = { x: number, speed: number, lane: number, pieces: { Piece } }
+type Car = { x: number, speed: number, lane: number, pieces: { Piece }, len: number, kind: string, wait: number, lastStop: number, chimeAt: number, chimePart: BasePart? }
 
 local cars: { Car } = {}
 local parts: { BasePart } = {}
@@ -15526,8 +17913,69 @@ local function piece(folder: Instance, car: Car, props: { [string]: any }, offse
 	table.insert(parts, p)
 end
 
+local function newCar(lane: number, x: number, len: number, kind: string): Car
+	return { x = x, speed = CRUISE, lane = lane, pieces = {}, len = len, kind = kind, wait = 0, lastStop = 0, chimeAt = 0, chimePart = nil }
+end
+
+local function wheels(folder: Instance, car: Car, xs: { number }, W: number, d: number)
+	for _, side in { -1, 1 } do
+		for _, fx in xs do
+			piece(folder, car, {
+				Name = "Wheel",
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.8, d, d),
+				Color = Color3.fromRGB(25, 25, 28),
+				CanCollide = false,
+			}, CFrame.new(fx, d / 2, side * (W / 2 - 0.2)) * CFrame.Angles(0, math.pi / 2, 0))
+		end
+	end
+end
+
+-- A big box on wheels: a bus (with windows down the side), a delivery van
+-- or an ice cream van. Front is +x.
+local BUS_LENGTH = 33 -- about 11 m
+local function makeBig(folder: Instance, lane: number, x: number, kind: string): Car
+	local len = if kind == "bus" then BUS_LENGTH elseif kind == "van" then 17 else 16
+	local car = newCar(lane, x, len, kind)
+	local W = if kind == "bus" then 7.4 else 6
+	local H = if kind == "bus" then 9.6 else 7.6
+	local glass = Color3.fromRGB(120, 160, 190)
+	local body = if kind == "bus" then Color3.fromRGB(200, 30, 40) elseif kind == "van" then Color3.fromRGB(245, 245, 245) else Color3.fromRGB(255, 190, 210)
+	piece(folder, car, { Name = "VehicleBody", Size = Vector3.new(len, H - 1.2, W), Color = body }, CFrame.new(0, 1.2 + (H - 1.2) / 2, 0))
+	piece(folder, car, { Name = "VehicleRoof", Size = Vector3.new(len - 0.4, 0.3, W - 0.4), Color = if kind == "bus" then Color3.fromRGB(245, 245, 240) else body }, CFrame.new(0, H + 0.15, 0))
+	piece(folder, car, { Name = "Windscreen", Size = Vector3.new(0.2, H * 0.32, W - 0.6), Color = glass, Material = Enum.Material.Glass, CanCollide = false }, CFrame.new(len / 2 + 0.05, H * 0.68, 0))
+	piece(folder, car, { Name = "CarBumper", Size = Vector3.new(0.4, 0.7, W + 0.1), Color = Color3.fromRGB(50, 50, 55) }, CFrame.new(len / 2, 1.3, 0))
+	piece(folder, car, { Name = "CarBumper", Size = Vector3.new(0.4, 0.7, W + 0.1), Color = Color3.fromRGB(50, 50, 55) }, CFrame.new(-len / 2, 1.3, 0))
+	for _, side in { -1, 1 } do
+		piece(folder, car, { Name = "Headlight", Size = Vector3.new(0.2, 0.6, 1), Color = Color3.fromRGB(255, 250, 220), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(len / 2 + 0.05, 2.2, side * (W / 2 - 0.9)))
+		piece(folder, car, { Name = "TailLight", Size = Vector3.new(0.2, 0.8, 0.6), Color = Color3.fromRGB(220, 30, 30), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(-len / 2 - 0.05, 2.4, side * (W / 2 - 0.5)))
+		if kind == "bus" then
+			-- a long row of windows each side and a cream band
+			piece(folder, car, { Name = "BusWindows", Size = Vector3.new(len - 6, 2.6, 0.1), Color = glass, Material = Enum.Material.Glass, CanCollide = false }, CFrame.new(-1.5, 6.6, side * (W / 2 + 0.03)))
+			piece(folder, car, { Name = "BusBand", Size = Vector3.new(len, 0.5, 0.1), Color = Color3.fromRGB(245, 230, 180), CanCollide = false }, CFrame.new(0, 4.8, side * (W / 2 + 0.03)))
+		else
+			piece(folder, car, { Name = "CabWindow", Size = Vector3.new(3.4, 2, 0.1), Color = glass, Material = Enum.Material.Glass, CanCollide = false }, CFrame.new(len / 2 - 2.6, H * 0.66, side * (W / 2 + 0.03)))
+		end
+	end
+	if kind == "bus" then
+		piece(folder, car, { Name = "BusDestination", Size = Vector3.new(0.15, 1, W - 1.6), Color = Color3.fromRGB(255, 170, 30), Material = Enum.Material.Neon, CanCollide = false }, CFrame.new(len / 2 + 0.1, H - 0.9, 0))
+		wheels(folder, car, { len / 2 - 5, -len / 2 + 6 }, W, 2.8)
+	elseif kind == "van" then
+		piece(folder, car, { Name = "VanStripe", Size = Vector3.new(len - 6, 0.8, W + 0.06), Color = Color3.fromRGB(40, 120, 200), CanCollide = false }, CFrame.new(-2.4, 4, 0))
+		wheels(folder, car, { len / 2 - 3.4, -len / 2 + 3.4 }, W, 2.3)
+	else
+		-- the ice cream van: a cone on the roof, and it chimes as it goes
+		piece(folder, car, { Name = "IceSkirt", Size = Vector3.new(len + 0.05, 1.6, W + 0.05), Color = Color3.fromRGB(250, 250, 250), CanCollide = false }, CFrame.new(0, 2, 0))
+		piece(folder, car, { Name = "RoofScoop", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 2.2, 2.2), Color = Color3.fromRGB(255, 240, 220), CanCollide = false }, CFrame.new(-2, H + 2.6, 0))
+		piece(folder, car, { Name = "RoofCone", Size = Vector3.new(1.2, 2, 1.2), Color = Color3.fromRGB(220, 170, 100), CanCollide = false }, CFrame.new(-2, H + 1.2, 0))
+		wheels(folder, car, { len / 2 - 3, -len / 2 + 3 }, W, 2.2)
+		car.chimePart = car.pieces[1].part
+	end
+	return car
+end
+
 local function makeCar(folder: Instance, lane: number, x: number, colour: Color3, tall: boolean): Car
-	local car: Car = { x = x, speed = CRUISE, lane = lane, pieces = {} }
+	local car = newCar(lane, x, CAR_LENGTH, "car")
 	local glass = Color3.fromRGB(150, 200, 230)
 	-- life size: about 4.2 m long, 1.8 m wide and 1.5 m tall (1.9 m for a
 	-- people carrier)
@@ -15575,7 +18023,7 @@ end
 -- How far the car can go before it must stop (math.huge if the road is clear).
 local function room(car: Car, walkers: { Vector3 }): number
 	local lane = LANES[car.lane]
-	local front = car.x + lane.dir * CAR_LENGTH / 2
+	local front = car.x + lane.dir * car.len / 2
 	local best = math.huge
 	local function consider(ahead: number)
 		if ahead > -1 and ahead < best then
@@ -15585,7 +18033,7 @@ local function room(car: Car, walkers: { Vector3 }): number
 	-- the car in front in the same lane
 	for _, other in cars do
 		if other ~= car and other.lane == car.lane then
-			local back = other.x - lane.dir * CAR_LENGTH / 2
+			local back = other.x - lane.dir * other.len / 2
 			consider((back - front) * lane.dir - 2.5)
 		end
 	end
@@ -15605,12 +18053,39 @@ local function room(car: Car, walkers: { Vector3 }): number
 	return best
 end
 
+-- Bus stops (the shelters on the far pavement, on the +x lane).
+local stops: { number } = {}
+
 local function step(dt: number)
 	local walkers = people()
 	local i = 0
+	local now = os.clock()
 	for _, car in cars do
 		local lane = LANES[car.lane]
 		local gap = room(car, walkers)
+		if car.kind == "bus" and lane.dir == 1 then
+			-- pull up with the doors by each shelter, wait, then move off
+			if car.wait > 0 then
+				car.wait -= dt
+				gap = 0
+			elseif now - car.lastStop > 8 then
+				for _, sx in stops do
+					local stopAt = sx + 4 - car.len / 2 -- the front stops just past the shelter
+					local ahead = (stopAt + car.len / 2) - (car.x + car.len / 2)
+					if ahead > -0.5 and ahead < gap then
+						gap = ahead
+						if ahead < 0.6 and car.speed < 1 then
+							car.wait = 6
+							car.lastStop = now
+						end
+					end
+				end
+			end
+		end
+		if car.chimePart and now > car.chimeAt then
+			car.chimeAt = now + 45 + math.random() * 30
+			Sounds.at("IceCreamChime", car.chimePart, 140, 0.5)
+		end
 		-- the speed you could still stop from within the gap
 		local safe = if gap == math.huge then CRUISE else math.sqrt(math.max(0, 2 * BRAKE * math.max(0, gap - 0.5)))
 		local want = math.min(CRUISE, safe)
@@ -15665,10 +18140,22 @@ function Traffic.start()
 	folder.Name = "Traffic"
 	folder.Parent = workspace
 	local r = Random.new(99)
+	for _, m in CollectionService:GetTagged("BusStop") do
+		if m:IsA("BasePart") then
+			table.insert(stops, m.Position.X)
+		end
+	end
+	-- one bus, a delivery van and the ice cream van among the cars
+	local big = { [1] = { [1] = "bus", [4] = "icecream" }, [2] = { [2] = "van" } }
 	for laneIndex = 1, #LANES do
 		for k = 1, CARS_PER_LANE do
-			local x = -halfLength + (k - 0.5 + r:NextNumber(-0.2, 0.2)) * (2 * halfLength / CARS_PER_LANE)
-			table.insert(cars, makeCar(folder, laneIndex, x, COLOURS[r:NextInteger(1, #COLOURS)], r:NextNumber() < 0.3))
+			local x = -halfLength + (k - 0.5 + r:NextNumber(-0.1, 0.1)) * (2 * halfLength / CARS_PER_LANE)
+			local kind = big[laneIndex][k]
+			if kind then
+				table.insert(cars, makeBig(folder, laneIndex, x, kind))
+			else
+				table.insert(cars, makeCar(folder, laneIndex, x, COLOURS[r:NextInteger(1, #COLOURS)], r:NextNumber() < 0.3))
+			end
 		end
 	end
 	RunService.Heartbeat:Connect(step)
@@ -15679,7 +18166,7 @@ return Traffic
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="66">
+        <Item class="ModuleScript" referent="70">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -15880,7 +18367,7 @@ return Tutorial
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="67">
+        <Item class="ModuleScript" referent="71">
           <Properties>
             <string name="Name">Wildlife</string>
             <string name="Source"><![CDATA[--!strict
@@ -16033,7 +18520,7 @@ return Wildlife
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="68">
+  <Item class="Workspace" referent="72">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Build = require(script.Parent.Build)
 local Scenery = require(script.Parent.Scenery)
 local Town = require(script.Parent.Town)
+local Seaside = require(script.Parent.Seaside)
 local Buildings = require(script.Parent.Buildings)
 
 local World = {}
@@ -305,6 +306,7 @@ function World.build(): Folder
 	end
 	Town.build(folder, length, crossings)
 	Town.welcome(folder)
+	Seaside.build(folder)
 
 	-- Puddles: invisible until it drizzles (see Weather)
 	local r = Random.new(11)

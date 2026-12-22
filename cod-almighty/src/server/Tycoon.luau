@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Folk = require(script.Parent.Folk)
 local World = require(script.Parent.World)
 local Plot = require(script.Parent.Plot)
 local Customers = require(script.Parent.Customers)
@@ -728,6 +729,7 @@ function Tycoon.start()
 	Rush.startSchedule()
 	Leaderboard.start()
 	World.build()
+	Folk.build(workspace:WaitForChild("Seafront"))
 	for i = 1, Config.MaxPlayers do
 		local plot = Plot.new(i)
 		plot.onButton = onButton

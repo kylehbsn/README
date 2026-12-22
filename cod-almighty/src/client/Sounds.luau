@@ -49,6 +49,27 @@ function Sounds.play(key: string)
 	end
 end
 
+-- A sound from somewhere in the world (heard louder the closer you are).
+function Sounds.at(key: string, part: BasePart, range: number, volume: number?)
+	local id = (Config.Sounds :: any)[key]
+	if not enabled("sound") or type(id) ~= "number" or id == 0 then
+		return
+	end
+	local s = part:FindFirstChild("Cod_" .. key)
+	if not s then
+		local created = Instance.new("Sound")
+		created.Name = "Cod_" .. key
+		created.SoundId = "rbxassetid://" .. id
+		created.RollOffMode = Enum.RollOffMode.InverseTapered
+		created.RollOffMinDistance = range * 0.15
+		created.RollOffMaxDistance = range
+		created.Volume = volume or 0.6
+		created.Parent = part
+		s = created
+	end
+	(s :: Sound):Play()
+end
+
 -- Two music tracks: the seaside tune, and the fairground waltz while you're
 -- out on a pier. They crossfade as you walk on and off.
 local pierMusic: Sound? = nil
@@ -115,6 +136,10 @@ local function addSizzle(fryer: Instance)
 end
 
 local waves: Sound? = nil
+-- Background sound for where you are: birdsong by the houses and parks,
+-- water and rigging at the harbour, bleeps inside the arcades.
+local ZONES = { "TownLoop", "HarbourLoop", "ArcadeLoop" }
+local zoneSounds: { [string]: Sound } = {}
 local function updateSounds()
 	local on = enabled("sound")
 	for fryer, s in sizzles do
@@ -124,6 +149,18 @@ local function updateSounds()
 			s:Play()
 		elseif not on and s.IsPlaying then
 			s:Stop()
+		end
+	end
+	for _, key in ZONES do
+		local z = zoneSounds[key] or make(key, true)
+		if z then
+			zoneSounds[key] = z
+			if on and not z.IsPlaying then
+				z.Volume = 0
+				z:Play()
+			elseif not on then
+				z:Stop()
+			end
 		end
 	end
 	waves = waves or make("Waves", true)
@@ -146,7 +183,9 @@ local function watchPosition()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
 			local p = root.Position
-			local nowOnPier = p.Z > 25 and p.Y > 5.5 and p.Y < 30
+			-- the fairground waltz plays out on a pier and at the funfair
+			local atFair = p.X < -326 and p.Z > 17 and p.Z < 70
+			local nowOnPier = (p.Z > 25 and p.Y > 5.5 and p.Y < 30) or atFair
 			if nowOnPier ~= onPier then
 				onPier = nowOnPier
 				updateMusic()
@@ -155,6 +194,23 @@ local function watchPosition()
 			if w and w.IsPlaying then
 				local near = math.clamp((p.Z + 20) / 80, 0.1, 1)
 				TweenService:Create(w, TweenInfo.new(0.5), { Volume = 0.45 * near }):Play()
+			end
+			local inArcade = false
+			for _, m in CollectionService:GetTagged("ArcadeMachine") do
+				if m:IsA("BasePart") and (m.Position - p).Magnitude < 16 then
+					inArcade = true
+					break
+				end
+			end
+			local want = {
+				TownLoop = if p.Z < -36 or (math.abs(p.X) > 326 and p.Z < 18) then 0.5 else 0.08,
+				HarbourLoop = if p.X > 326 and p.Z > 17 then 0.55 else 0,
+				ArcadeLoop = if inArcade then 0.45 else 0,
+			}
+			for key, z in zoneSounds do
+				if z.IsPlaying then
+					TweenService:Create(z, TweenInfo.new(1.2), { Volume = want[key] or 0 }):Play()
+				end
 			end
 		end
 	end

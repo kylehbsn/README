@@ -81,6 +81,8 @@ const VIEWS = {
 	kiosk_eye: { pos: [P[3][0] + 1.5, 8.8, 70], look: [P[3][0] + 14, 6, 80], fov: 70 },
 	church: { pos: [40, 20, -170], look: [10, 15, -240], fov: 60 },
 	street_eye: { pos: [-150, 5.5, -60], look: [-120, 6, -80], fov: 70 },
+	west_air: { pos: [-300, 160, 40], look: [-420, 0, 40], fov: 70 },
+	east_air: { pos: [300, 160, 40], look: [420, 0, 40], fov: 70 },
 	end_eye: { pos: [P[3][0] + 1.5, 8.8, 115], look: [P[3][0] - 6, 5, 141], fov: 75 },
 };
 
