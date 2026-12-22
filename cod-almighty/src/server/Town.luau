@@ -303,21 +303,25 @@ function Town.cliff(parent: Instance, centre: Vector3, width: number, r: Random)
 		end
 	end
 	-- one flat grassy top at y = 39 (the lighthouse stands on it)
-	solid(parent, {
+	local clifftop = solid(parent, {
 		Name = "CliffTop",
+		CanCollide = true, -- you can walk up here (the cliff walk)
 		Size = Vector3.new(width + 20, 3, 74),
 		CFrame = CFrame.new(centre.X, 37.5, centre.Z),
 		Color = Color3.fromRGB(105, 180, 85),
 		Material = Enum.Material.Grass,
 	})
-	solid(parent, {
+	local cliffhill = solid(parent, {
 		Name = "CliffHill",
+		CanCollide = true, -- you can walk up here (the cliff walk)
 		shape = "Ball",
 		Size = Vector3.new(width * 0.6, 30, 60),
 		CFrame = CFrame.new(centre.X, 40, centre.Z + 18),
 		Color = Color3.fromRGB(95, 172, 78),
 		Material = Enum.Material.Grass,
 	})
+	clifftop.CanQuery = true
+	cliffhill.CanQuery = true
 end
 
 -- Zebra crossings over the back street: white stripes, give-way lines,

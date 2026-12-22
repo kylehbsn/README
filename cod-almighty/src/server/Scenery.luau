@@ -236,8 +236,8 @@ local function lighthouse(parent: Instance, base: Vector3)
 	local red = Color3.fromRGB(220, 50, 50)
 	for k = 0, 5 do
 		local r = 7 - k * 0.35
-		plain(parent, {
-			Name = "Tower",
+		Build.part(parent, {
+			Name = "Tower", -- solid: you can walk round it on the cliff top
 			shape = "Cylinder",
 			Size = Vector3.new(4, r, r),
 			CFrame = CFrame.new(base + Vector3.new(0, 2 + k * 4, 0)) * CFrame.Angles(0, 0, math.pi / 2),
