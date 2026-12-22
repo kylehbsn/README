@@ -10,6 +10,7 @@ local Scenery = require(script.Parent.Scenery)
 local Town = require(script.Parent.Town)
 local Seaside = require(script.Parent.Seaside)
 local Buildings = require(script.Parent.Buildings)
+local BeachHut = require(script.Parent.BeachHut)
 
 local World = {}
 
@@ -49,7 +50,9 @@ function World.clearOfPiers(x0: number, x1: number, part: string): boolean
 	return true
 end
 
-local HUT_COLOURS = {
+
+-- bunting flag colours
+local FLAG_COLOURS = {
 	Color3.fromRGB(255, 120, 150),
 	Color3.fromRGB(110, 200, 255),
 	Color3.fromRGB(255, 220, 80),
@@ -57,36 +60,6 @@ local HUT_COLOURS = {
 	Color3.fromRGB(190, 140, 255),
 	Color3.fromRGB(255, 160, 80),
 }
-
-local function beachHut(parent: Instance, pos: Vector3, colour: Color3)
-	local hut = Build.part(parent, {
-		Name = "Hut",
-		Size = Vector3.new(6, 7, 6),
-		CFrame = CFrame.new(pos + Vector3.new(0, 3.5, 0)),
-		Color = colour,
-		Material = Enum.Material.WoodPlanks,
-	})
-	-- painted boards, tinted the hut's colour
-	Build.texture(hut, "planks", 6, 6, Build.SIDE_FACES, colour)
-	Build.part(parent, {
-		Name = "Door",
-		Size = Vector3.new(2.6, 5, 0.3),
-		CFrame = CFrame.new(pos + Vector3.new(0, 2.5, -3.05)),
-		Color = Color3.new(1, 1, 1),
-		Material = Enum.Material.Wood,
-	})
-	-- pitched roof: two wedges
-	for side = -1, 1, 2 do
-		Build.part(parent, {
-			Name = "Roof",
-			shape = "Wedge",
-			Size = Vector3.new(7, 2.5, 3.5),
-			CFrame = CFrame.new(pos + Vector3.new(0, 8.25, side * 1.75))
-				* CFrame.Angles(0, if side == 1 then math.pi else 0, 0),
-			Color = Color3.fromRGB(250, 250, 250),
-		})
-	end
-end
 
 function World.build(): Folder
 	local folder = Instance.new("Folder")
@@ -220,9 +193,10 @@ function World.build(): Folder
 	huts.Parent = folder
 	local n = 0
 	for x = -length / 2 + 20, length / 2 - 20, 16 do
-		n += 1
-		if World.clearOfPiers(x - 4, x + 4, "walk") then -- leave the steps and piers clear
-			beachHut(huts, Vector3.new(x, -2, 52), HUT_COLOURS[(n % #HUT_COLOURS) + 1])
+		-- leave the steps, the piers and the lifeguard lookout clear
+		if World.clearOfPiers(x - 4, x + 4, "walk") and math.abs(x - Seaside.LifeguardX) > 14 then
+			n += 1 -- huts are numbered along the row
+			BeachHut.build(huts, Vector3.new(x, -2, 52), n)
 		end
 	end
 
@@ -263,7 +237,7 @@ function World.build(): Folder
 		CollectionService:AddTag(lampTop, "RushLamp")
 		local top = Vector3.new(x, 13.6, 14.5)
 		if prev then
-			Build.bunting(deco, prev, top, { sag = 1.4, colours = HUT_COLOURS })
+			Build.bunting(deco, prev, top, { sag = 1.4, colours = FLAG_COLOURS })
 		end
 		prev = top
 	end
