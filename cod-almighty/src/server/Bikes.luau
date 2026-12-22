@@ -6,8 +6,8 @@
 -- reset.
 --
 -- The bike is welded under the character (no physics vehicle to tip over),
--- the rider sits up with hands on the bars, and every player's screen pedals
--- the legs and turns the wheels (see client/Bikes).
+-- and every player's screen poses the rider (leaning in, hands on the bars),
+-- pedals the legs and turns the wheels (see client/Bikes).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -172,19 +172,9 @@ local function makeBike(at: CFrame, colour: Color3): (Model, BasePart, { BasePar
 	return model, root, spinners, cranks
 end
 
--- Joints posed for riding (R15): lean in and reach for the bars.
-local POSE = {
-	{ part = "UpperTorso", joint = "Waist", angles = CFrame.Angles(math.rad(-12), 0, 0) },
-	{ part = "RightUpperArm", joint = "RightShoulder", angles = CFrame.Angles(math.rad(50), 0, math.rad(8)) },
-	{ part = "LeftUpperArm", joint = "LeftShoulder", angles = CFrame.Angles(math.rad(50), 0, math.rad(-8)) },
-	{ part = "RightLowerArm", joint = "RightElbow", angles = CFrame.Angles(math.rad(15), 0, 0) },
-	{ part = "LeftLowerArm", joint = "LeftElbow", angles = CFrame.Angles(math.rad(15), 0, 0) },
-}
-
 type Ride = {
 	bike: Model,
 	speed: number,
-	joints: { [Motor6D]: CFrame },
 	conns: { RBXScriptConnection },
 }
 local riding: { [any]: Ride } = {}
@@ -201,11 +191,6 @@ function Bikes.hopOff(player: Player | Model)
 	riding[player] = nil
 	for _, c in ride.conns do
 		c:Disconnect()
-	end
-	for j, c0 in ride.joints do
-		if j.Parent then
-			j.C0 = c0
-		end
 	end
 	local character = ride.bike.Parent
 	ride.bike:Destroy()
@@ -271,15 +256,7 @@ function Bikes.mountCharacter(player: Player | Model, character: Model?): boolea
 	weld.Parent = bikeRoot
 	bike.Parent = character
 
-	local ride: Ride = { bike = bike, speed = humanoid.WalkSpeed, joints = {}, conns = {} }
-	for _, pose in POSE do
-		local p = character:FindFirstChild(pose.part)
-		local j = p and p:FindFirstChild(pose.joint)
-		if j and j:IsA("Motor6D") then
-			ride.joints[j] = j.C0
-			j.C0 = j.C0 * pose.angles
-		end
-	end
+	local ride: Ride = { bike = bike, speed = humanoid.WalkSpeed, conns = {} }
 	humanoid.WalkSpeed = Config.Bikes.RideSpeed
 	character:SetAttribute("Riding", true)
 	CollectionService:AddTag(character, "BikeRider")

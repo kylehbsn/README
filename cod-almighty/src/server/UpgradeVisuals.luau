@@ -600,15 +600,15 @@ local builders: { [string]: Builder } = {
 		local r = Random.new(11)
 		tub(folder, ctx, -8, 19, r, true)
 		tub(folder, ctx, 8, 19, r, true)
-		tub(folder, ctx, -30, 18, r, false)
+		tub(folder, ctx, -24.5, 19, r, false)
 		tub(folder, ctx, 30, 18, r, false)
 	end,
 	borders = function(folder, ctx)
 		local r = Random.new(23)
-		for _, run in { { -30.7, -18, 10 }, { 30.7, -10, 10 } } do
+		for _, run in { { -30.9, -18, 2 }, { 30.7, -10, 10 } } do
 			local x, z0, z1 = run[1], run[2], run[3]
 			local len = z1 - z0
-			part(folder, { Name = "BorderSoil", Size = Vector3.new(1.8, 0.16, len), CFrame = ctx.at(x, 0.24, (z0 + z1) / 2), Color = SOIL, Material = Enum.Material.Ground, CanCollide = false })
+			part(folder, { Name = "BorderSoil", Size = Vector3.new(1.6, 0.16, len), CFrame = ctx.at(x, 0.24, (z0 + z1) / 2), Color = SOIL, Material = Enum.Material.Ground, CanCollide = false })
 			part(folder, { Name = "BorderEdge", Size = Vector3.new(0.12, 0.35, len), CFrame = ctx.at(x - math.sign(x) * 0.95, 0.3, (z0 + z1) / 2), Color = Color3.fromRGB(110, 80, 55), Material = Enum.Material.Wood, CanCollide = false })
 			local z = z0 + 1.2
 			local i = 0
@@ -779,11 +779,11 @@ local builders: { [string]: Builder } = {
 	end,
 	palms = function(folder, ctx)
 		local r = Random.new(37)
-		palm(folder, ctx, -24, 5, r)
+		palm(folder, ctx, -30.2, 18.2, r)
 		palm(folder, ctx, 27, 7, r)
 	end,
 	patio = function(folder, ctx)
-		local x0, x1, z0, z1 = -29, -18, -18, -3
+		local x0, x1, z0, z1 = -29.5, -24.6, -18, -4
 		local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
 		part(folder, { Name = "Patio", Size = Vector3.new(x1 - x0, 0.14, z1 - z0), CFrame = ctx.at(cx, 0.27, cz), Color = Color3.fromRGB(205, 195, 175), Material = Enum.Material.Pavement, CanCollide = false })
 		-- a brick kerb round the edge
@@ -791,15 +791,15 @@ local builders: { [string]: Builder } = {
 		for _, e in { { cx, z0, x1 - x0 + 0.4, 0.4 }, { cx, z1, x1 - x0 + 0.4, 0.4 }, { x0, cz, 0.4, z1 - z0 }, { x1, cz, 0.4, z1 - z0 } } do
 			part(folder, { Name = "PatioKerb", Size = Vector3.new(e[3], 0.3, e[4]), CFrame = ctx.at(e[1], 0.3, e[2]), Color = kerb, Material = Enum.Material.Brick, CanCollide = false })
 		end
-		for _, t in { { -26.2, -15.5 }, { -20.8, -15.5 }, { -26.2, -5.5 }, { -20.8, -5.5 } } do
+		for _, t in { { -27.2, -15 }, { -27.2, -7.2 } } do
 			bistro(folder, ctx, t[1], t[2])
 		end
 		-- a patio heater: a tall post, a gas bottle base and a reflector hood
 		local steel = Color3.fromRGB(150, 155, 160)
-		part(folder, { Name = "HeaterBase", shape = "Cylinder", Size = Vector3.new(1.4, 1.2, 1.2), CFrame = stood(ctx.at(-18.9, 1.0, -10.5)), Color = steel, Material = Enum.Material.Metal })
-		part(folder, { Name = "HeaterPost", shape = "Cylinder", Size = Vector3.new(5.5, 0.22, 0.22), CFrame = stood(ctx.at(-18.9, 4.4, -10.5)), Color = steel, Material = Enum.Material.Metal })
-		part(folder, { Name = "HeaterBurner", shape = "Cylinder", Size = Vector3.new(0.6, 0.6, 0.6), CFrame = stood(ctx.at(-18.9, 7.3, -10.5)), Color = Color3.fromRGB(255, 120, 40), Material = Enum.Material.Neon })
-		part(folder, { Name = "HeaterHood", shape = "Cylinder", Size = Vector3.new(0.15, 2.6, 2.6), CFrame = stood(ctx.at(-18.9, 7.75, -10.5)), Color = steel, Material = Enum.Material.Metal })
+		part(folder, { Name = "HeaterBase", shape = "Cylinder", Size = Vector3.new(1.4, 1.2, 1.2), CFrame = stood(ctx.at(-29.1, 1.0, -11.1)), Color = steel, Material = Enum.Material.Metal })
+		part(folder, { Name = "HeaterPost", shape = "Cylinder", Size = Vector3.new(5.5, 0.22, 0.22), CFrame = stood(ctx.at(-29.1, 4.4, -11.1)), Color = steel, Material = Enum.Material.Metal })
+		part(folder, { Name = "HeaterBurner", shape = "Cylinder", Size = Vector3.new(0.6, 0.6, 0.6), CFrame = stood(ctx.at(-29.1, 7.3, -11.1)), Color = Color3.fromRGB(255, 120, 40), Material = Enum.Material.Neon })
+		part(folder, { Name = "HeaterHood", shape = "Cylinder", Size = Vector3.new(0.15, 2.6, 2.6), CFrame = stood(ctx.at(-29.1, 7.75, -11.1)), Color = steel, Material = Enum.Material.Metal })
 	end,
 	priya = function(folder, ctx)
 		person(folder, ctx, 7, 12.5, Color3.fromRGB(40, 40, 40), "Priya", 1)
@@ -860,7 +860,7 @@ local builders: { [string]: Builder } = {
 		fish(folder, at(10.5, 3.4, 8.6), 0.6, Color3.fromRGB(230, 160, 60))
 	end,
 	fountain = function(folder, ctx)
-		local x, z = -23.5, -10.5
+		local x, z = -28.2, 6.5
 		local stone = Color3.fromRGB(215, 210, 198)
 		local water = Color3.fromRGB(90, 160, 190)
 		part(folder, { Name = "FountainBasin", shape = "Cylinder", Size = Vector3.new(1.2, 5.6, 5.6), CFrame = stood(ctx.at(x, 0.85, z)), Color = stone, Material = Enum.Material.Limestone })

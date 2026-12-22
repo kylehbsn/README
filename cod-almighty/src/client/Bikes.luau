@@ -23,6 +23,15 @@ local player = Players.LocalPlayer
 local WHEEL_CIRCUMFERENCE = 2.2 * math.pi
 
 type Rider = { wheel: number, crank: number }
+
+-- the riding pose (R15): lean in and reach for the bars
+local POSE = {
+	{ "UpperTorso", "Waist", CFrame.Angles(math.rad(-12), 0, 0) },
+	{ "RightUpperArm", "RightShoulder", CFrame.Angles(math.rad(50), 0, math.rad(8)) },
+	{ "LeftUpperArm", "LeftShoulder", CFrame.Angles(math.rad(50), 0, math.rad(-8)) },
+	{ "RightLowerArm", "RightElbow", CFrame.Angles(math.rad(15), 0, 0) },
+	{ "LeftLowerArm", "LeftElbow", CFrame.Angles(math.rad(15), 0, 0) },
+}
 local riders: { [Model]: Rider } = {}
 
 local function motor(model: Instance, partName: string, jointName: string): Motor6D?
@@ -46,6 +55,12 @@ local function animate(dt: number)
 		for _, d in bike:GetDescendants() do
 			if d:IsA("Motor6D") then
 				d.Transform = CFrame.Angles(if d.Name == "CrankMotor" then -r.crank else -r.wheel, 0, 0)
+			end
+		end
+		for _, pose in POSE do
+			local j = motor(character, pose[1] :: string, pose[2] :: string)
+			if j then
+				j.Transform = pose[3] :: CFrame
 			end
 		end
 		-- legs follow the pedals: thighs forward, knees bending in turn
@@ -72,13 +87,19 @@ end
 local function stopRider(character: Instance)
 	if character:IsA("Model") then
 		riders[character] = nil
-		-- stand the legs back up
+		-- stand back up
 		for _, side in { "Right", "Left" } do
 			for _, pair in { { "UpperLeg", "Hip" }, { "LowerLeg", "Knee" } } do
 				local j = motor(character, side .. pair[1], side .. pair[2])
 				if j then
 					j.Transform = CFrame.identity
 				end
+			end
+		end
+		for _, pose in POSE do
+			local j = motor(character, pose[1] :: string, pose[2] :: string)
+			if j then
+				j.Transform = CFrame.identity
 			end
 		end
 	end

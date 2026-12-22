@@ -43,6 +43,53 @@ ownUpTo(plots[1], "Shop")
 ownUpTo(plots[4], "Pier")
 ownUpTo(plots[2], "Kiosk")
 ownUpTo(plots[3], "Van")
+-- the bike stand, and someone riding along the promenade (posed as the
+-- client would show them)
+local Bikes = require(S.Bikes)
+Bikes.start(workspace.Seafront, Instance.new("RemoteEvent"), {
+	pay = function()
+		return 25
+	end,
+	notify = function() end,
+})
+local rider = Rigs.rig({ skin = Color3.fromRGB(230, 190, 160), shirt = Color3.fromRGB(240, 120, 60), trousers = Color3.fromRGB(50, 70, 120), build = 2 })
+if rider then
+	local hum = rider:FindFirstChildOfClass("Humanoid")
+	local root = rider:FindFirstChild("HumanoidRootPart")
+	rider:PivotTo(CFrame.new(-258, hum.HipHeight + root.Size.Y / 2, 9) * CFrame.Angles(0, math.rad(-80), 0))
+	rider.Name = "BikeRiderDemo"
+	rider.Parent = workspace
+	for _, p in rider:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = false
+		end
+	end
+	root.Anchored = true
+	Bikes.mountCharacter(rider, rider)
+	for _, j in {
+		{ "UpperTorso", "Waist", CFrame.Angles(math.rad(-12), 0, 0) },
+		{ "RightUpperArm", "RightShoulder", CFrame.Angles(math.rad(50), 0, math.rad(8)) },
+		{ "LeftUpperArm", "LeftShoulder", CFrame.Angles(math.rad(50), 0, math.rad(-8)) },
+		{ "RightUpperLeg", "RightHip", CFrame.Angles(math.rad(50), 0, 0) },
+		{ "LeftUpperLeg", "LeftHip", CFrame.Angles(math.rad(25), 0, 0) },
+		{ "RightLowerLeg", "RightKnee", CFrame.Angles(math.rad(-70), 0, 0) },
+		{ "LeftLowerLeg", "LeftKnee", CFrame.Angles(math.rad(-40), 0, 0) },
+	} do
+		local part = rider:FindFirstChild(j[1])
+		for _, m in (if part then part:GetChildren() else {}) do
+			if m:IsA("Motor6D") and m.Name == j[2] then
+				if not pcall(function()
+					m.C0 = m.C0 * j[3]
+				end) then
+					pcall(function()
+						m.Transform = j[3]
+					end)
+				end
+			end
+		end
+	end
+	task.wait(0.3)
+end
 task.wait(1)
 
 local function hex(c)

@@ -1,7 +1,6 @@
 --!nocheck
 -- Real-server check of bike hire: the stand and prompt exist, a rider gets
--- a bike whose wheels sit on the ground under them, the ride pose and speed
--- apply, and hopping off puts everything back.
+-- a bike whose wheels sit on the ground under them, the ride speed applies, and hopping off puts everything back.
 --   tools/cloud_run.sh tests/cloud/bikes.luau 200
 
 local RS = game:GetService("ReplicatedStorage")
@@ -66,7 +65,6 @@ step("rider gets a bike on the ground", function()
 	dummy:PivotTo(CFrame.new(0, 500 + ground, 0))
 	root.Anchored = true
 	dummy.Parent = workspace
-	local shoulder = dummy.RightUpperArm.RightShoulder.C0
 	assert(Bikes.mountCharacter(dummy, dummy), "mount failed")
 	local bike = dummy:FindFirstChild("HireBike")
 	assert(bike, "no bike")
@@ -81,7 +79,6 @@ step("rider gets a bike on the ground", function()
 	local saddle = bike:FindFirstChild("Saddle")
 	assert((saddle.Position - root.Position).Magnitude < 2, "saddle far from hips")
 	assert(hum.WalkSpeed == Config.Bikes.RideSpeed, "speed " .. hum.WalkSpeed)
-	assert(dummy.RightUpperArm.RightShoulder.C0 ~= shoulder, "arms not posed")
 	assert(CollectionService:HasTag(dummy, "BikeRider"), "no tag")
 	local motors = 0
 	for _, d in bike:GetDescendants() do
@@ -93,7 +90,6 @@ step("rider gets a bike on the ground", function()
 	table.insert(out, string.format("     bike parts %d, wheel bottom %.2f", #bike:GetDescendants(), lowest - 500))
 	Bikes.hopOff(dummy)
 	assert(dummy:FindFirstChild("HireBike") == nil, "bike left behind")
-	assert(dummy.RightUpperArm.RightShoulder.C0 == shoulder, "arms not reset")
 	assert(hum.WalkSpeed == 16, "speed not reset " .. hum.WalkSpeed)
 	assert(not CollectionService:HasTag(dummy, "BikeRider"), "tag left")
 end)
