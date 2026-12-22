@@ -560,7 +560,6 @@ function Scenery.props(parent: Instance, length: number, clear: Clear)
 		end
 	end
 	headland(folder, -length / 2 - 60, 200)
-	headland(folder, length / 2 + 80, 230)
 end
 
 return Scenery

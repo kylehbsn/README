@@ -174,23 +174,62 @@ function Plot.new(index: number): Plot
 	menuPad.PaddingRight = UDim.new(0.1, 0)
 	menuPad.Parent = self.menuLabel
 
-	-- Till and the golden collect pad
-	Build.part(model, {
-		Name = "TillStand",
-		Size = Vector3.new(4, 3, 2),
-		CFrame = self:at(15, 1.5, 7.5),
-		Color = Color3.fromRGB(170, 120, 70),
-		Material = Enum.Material.WoodPlanks,
-	})
-	Build.part(model, {
-		Name = "Till",
-		Size = Vector3.new(2.4, 1.4, 1.6),
-		CFrame = self:at(15, 3.7, 7.5),
-		Color = Build.rgb(Config.Colours.Till),
-	})
+	-- Till: a panelled wooden counter with a stone worktop, and on it a
+	-- proper cash register (drawer, sloped keypad, customer display),
+	-- a receipt printer, a card reader and a tip jar.
+	local gold = Build.rgb(Config.Colours.Till)
+	local dark = Color3.fromRGB(35, 35, 40)
+	local function till(name: string, size: Vector3, place: CFrame, colour: Color3, material: Enum.Material?, extra: { [string]: any }?): BasePart
+		local props: { [string]: any } = { Name = name, Size = size, CFrame = place, Color = colour, Material = material or Enum.Material.SmoothPlastic }
+		for k, v in extra or {} do
+			props[k] = v
+		end
+		return Build.part(model, props :: any)
+	end
+	local function tat(x: number, y: number, z: number): CFrame
+		return self:at(15 + x, y, 7.5 + z)
+	end
+	local stand = till("TillStand", Vector3.new(4.4, 2.8, 2.2), tat(0, 1.5, 0), Color3.fromRGB(150, 100, 60), Enum.Material.WoodPlanks)
+	Build.texture(stand, "planks", 4, 4)
+	till("TillPlinth", Vector3.new(4.2, 0.3, 2.0), tat(0, 0.15, 0.05), dark, Enum.Material.Wood)
+	-- raised panels on the customer side (+Z)
+	for _, x in { -1.05, 1.05 } do
+		till("TillPanel", Vector3.new(1.7, 1.8, 0.08), tat(x, 1.6, 1.12), Color3.fromRGB(165, 112, 68), Enum.Material.Wood)
+		till("TillPanelEdge", Vector3.new(1.9, 2.0, 0.05), tat(x, 1.6, 1.1), Color3.fromRGB(120, 80, 45), Enum.Material.Wood)
+	end
+	till("Worktop", Vector3.new(4.8, 0.2, 2.6), tat(0, 3.0, 0), Color3.fromRGB(70, 72, 78), Enum.Material.Granite)
+	-- the register: a gold enamelled drawer base...
+	till("Till", Vector3.new(2.4, 0.55, 1.7), tat(-0.5, 3.38, 0), gold, Enum.Material.Metal)
+	till("TillDrawer", Vector3.new(2.1, 0.4, 0.05), tat(-0.5, 3.36, 0.87), gold:Lerp(Color3.new(1, 1, 1), 0.25), Enum.Material.Metal)
+	till("DrawerHandle", Vector3.new(0.8, 0.08, 0.08), tat(-0.5, 3.4, 0.92), Color3.fromRGB(210, 210, 215), Enum.Material.Metal)
+	till("DrawerLock", Vector3.new(0.1, 0.1, 0.05), tat(0.4, 3.45, 0.9), dark, Enum.Material.Metal, { shape = "Cylinder" })
+	-- ...a sloped keypad housing facing the owner (-Z)...
+	till("TillKeys", Vector3.new(2.2, 0.45, 1.1), tat(-0.5, 3.88, -0.25), dark, Enum.Material.SmoothPlastic, { shape = "Wedge" })
+	for row = 0, 2 do
+		for col = 0, 3 do
+			local key = till("TillKey", Vector3.new(0.3, 0.08, 0.22), tat(-1.2 + col * 0.45, 3.78 + row * 0.11, -0.6 + row * 0.27) * CFrame.Angles(math.rad(-22), 0, 0), if col == 3 then Color3.fromRGB(220, 70, 60) else Color3.fromRGB(235, 232, 220))
+			key.CanCollide = false
+		end
+	end
+	-- ...and the display on a short post, readable from both sides
+	till("DisplayPost", Vector3.new(0.14, 0.7, 0.14), tat(0.55, 3.95, 0.35), dark, Enum.Material.Metal)
+	till("TillDisplay", Vector3.new(1.2, 0.5, 0.14), tat(0.55, 4.45, 0.35), dark, Enum.Material.SmoothPlastic)
+	till("TillScreen", Vector3.new(1.05, 0.36, 0.02), tat(0.55, 4.45, 0.43), Color3.fromRGB(120, 230, 160), Enum.Material.Neon, { CanCollide = false })
+	-- receipt printer with a curl of paper
+	till("Printer", Vector3.new(0.7, 0.4, 0.8), tat(1.6, 3.3, -0.3), Color3.fromRGB(225, 225, 228), Enum.Material.SmoothPlastic)
+	till("Receipt", Vector3.new(0.45, 0.4, 0.02), tat(1.6, 3.58, 0.05) * CFrame.Angles(math.rad(-25), 0, 0), Color3.fromRGB(250, 250, 245), Enum.Material.SmoothPlastic, { CanCollide = false })
+	-- card reader on a little cradle, facing the customer
+	till("CardCradle", Vector3.new(0.5, 0.15, 0.5), tat(1.6, 3.18, 0.75), dark, Enum.Material.SmoothPlastic)
+	till("CardReader", Vector3.new(0.4, 0.7, 0.12), tat(1.6, 3.55, 0.8) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(40, 45, 55), Enum.Material.SmoothPlastic)
+	till("CardScreen", Vector3.new(0.3, 0.22, 0.02), tat(1.6, 3.7, 0.87) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(110, 180, 255), Enum.Material.Neon, { CanCollide = false })
+	-- tip jar with a few coins
+	till("TipJar", Vector3.new(0.6, 0.45, 0.45), tat(-1.95, 3.4, 0.7) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(225, 240, 245), Enum.Material.Glass, { shape = "Cylinder", Transparency = 0.5 })
+	till("TipCoins", Vector3.new(0.2, 0.38, 0.38), tat(-1.95, 3.2, 0.7) * CFrame.Angles(0, 0, math.pi / 2), gold, Enum.Material.Metal, { shape = "Cylinder" })
+	-- collect mat: a dark rubber surround with the glowing golden pad inside
+	till("TillMat", Vector3.new(5.6, 0.2, 4.6), self:at(15, 0.15, 11), Color3.fromRGB(45, 42, 40), Enum.Material.Rubber, { CanCollide = false })
 	local pad = Build.part(model, {
 		Name = "TillPad",
-		Size = Vector3.new(5, 0.3, 4),
+		Size = Vector3.new(4.8, 0.3, 3.8),
 		CFrame = self:at(15, 0.25, 11),
 		Color = Build.rgb(Config.Colours.Till),
 		Material = Enum.Material.Neon,

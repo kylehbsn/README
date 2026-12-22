@@ -122,6 +122,19 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 			end
 		end
 	end
+	-- Upgrades added to a stage after a player had already moved past it
+	-- come free, so nobody misses out on them.
+	local passed: { [string]: boolean } = {}
+	for _, u in Config.Upgrades do
+		if u.kind == "stage" and state.owned[u.id] then
+			passed[u.stage] = true
+		end
+	end
+	for _, u in Config.Upgrades do
+		if passed[u.stage] then
+			state.owned[u.id] = true
+		end
+	end
 	local stats: { [string]: any } = if type(data.stats) == "table" then data.stats :: any else {}
 	state.stats.upgradesBought = math.floor(num(stats.upgradesBought, 0))
 	state.stats.playSeconds = num(stats.playSeconds, 0)

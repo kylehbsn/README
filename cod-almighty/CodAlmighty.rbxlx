@@ -27,6 +27,7 @@
       <string name="BrickName">CodBrick</string>
       <string name="CobblestoneName">CodCobble</string>
       <string name="ConcreteName">CodConcrete</string>
+      <string name="FabricName">CodCotton</string>
       <string name="GraniteName">CodGranite</string>
       <string name="GrassName">CodGrass</string>
       <string name="GroundName">CodEarth</string>
@@ -127,6 +128,40 @@
     </Item>
     <Item class="MaterialVariant" referent="7">
       <Properties>
+        <string name="Name">CodCotton</string>
+        <token name="BaseMaterial">1312</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://108595004424445</uri>
+        </Content>
+        <token name="MaterialPattern">0</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://80359504478325</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://108407287914278</uri>
+        </Content>
+        <float name="StudsPerTile">1.5</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="8">
+      <Properties>
+        <string name="Name">CodDenim</string>
+        <token name="BaseMaterial">1312</token>
+        <Content name="ColorMapContent">
+          <uri>rbxassetid://96698333078316</uri>
+        </Content>
+        <token name="MaterialPattern">0</token>
+        <Content name="NormalMapContent">
+          <uri>rbxassetid://93572227921647</uri>
+        </Content>
+        <Content name="RoughnessMapContent">
+          <uri>rbxassetid://119377945059629</uri>
+        </Content>
+        <float name="StudsPerTile">1.5</float>
+      </Properties>
+    </Item>
+    <Item class="MaterialVariant" referent="9">
+      <Properties>
         <string name="Name">CodEarth</string>
         <token name="BaseMaterial">1360</token>
         <Content name="ColorMapContent">
@@ -142,7 +177,7 @@
         <float name="StudsPerTile">12</float>
       </Properties>
     </Item>
-    <Item class="MaterialVariant" referent="8">
+    <Item class="MaterialVariant" referent="10">
       <Properties>
         <string name="Name">CodGranite</string>
         <token name="BaseMaterial">832</token>
@@ -159,7 +194,7 @@
         <float name="StudsPerTile">4</float>
       </Properties>
     </Item>
-    <Item class="MaterialVariant" referent="9">
+    <Item class="MaterialVariant" referent="11">
       <Properties>
         <string name="Name">CodGrass</string>
         <token name="BaseMaterial">1280</token>
@@ -176,7 +211,7 @@
         <float name="StudsPerTile">14</float>
       </Properties>
     </Item>
-    <Item class="MaterialVariant" referent="10">
+    <Item class="MaterialVariant" referent="12">
       <Properties>
         <string name="Name">CodHedge</string>
         <token name="BaseMaterial">1280</token>
@@ -193,7 +228,7 @@
         <float name="StudsPerTile">6</float>
       </Properties>
     </Item>
-    <Item class="MaterialVariant" referent="11">
+    <Item class="MaterialVariant" referent="13">
       <Properties>
         <string name="Name">CodMetal</string>
         <token name="BaseMaterial">1088</token>
@@ -210,7 +245,7 @@
         <float name="StudsPerTile">6</float>
       </Properties>
     </Item>
-    <Item class="MaterialVariant" referent="12">
+    <Item class="MaterialVariant" referent="14">
       <Properties>
         <string name="Name">CodPaving</string>
         <token name="BaseMaterial">836</token>
@@ -227,7 +262,7 @@
         <float name="StudsPerTile">7</float>
       </Properties>
     </Item>
-    <Item class="MaterialVariant" referent="13">
+    <Item class="MaterialVariant" referent="15">
       <Properties>
         <string name="Name">CodPlanks</string>
         <token name="BaseMaterial">528</token>
@@ -244,7 +279,7 @@
         <float name="StudsPerTile">4</float>
       </Properties>
     </Item>
-    <Item class="MaterialVariant" referent="14">
+    <Item class="MaterialVariant" referent="16">
       <Properties>
         <string name="Name">CodRender</string>
         <token name="BaseMaterial">2310</token>
@@ -261,7 +296,7 @@
         <float name="StudsPerTile">10</float>
       </Properties>
     </Item>
-    <Item class="MaterialVariant" referent="15">
+    <Item class="MaterialVariant" referent="17">
       <Properties>
         <string name="Name">CodSand</string>
         <token name="BaseMaterial">1296</token>
@@ -278,7 +313,7 @@
         <float name="StudsPerTile">16</float>
       </Properties>
     </Item>
-    <Item class="MaterialVariant" referent="16">
+    <Item class="MaterialVariant" referent="18">
       <Properties>
         <string name="Name">CodSlate</string>
         <token name="BaseMaterial">800</token>
@@ -295,7 +330,7 @@
         <float name="StudsPerTile">8</float>
       </Properties>
     </Item>
-    <Item class="MaterialVariant" referent="17">
+    <Item class="MaterialVariant" referent="19">
       <Properties>
         <string name="Name">CodStone</string>
         <token name="BaseMaterial">820</token>
@@ -312,7 +347,7 @@
         <float name="StudsPerTile">12</float>
       </Properties>
     </Item>
-    <Item class="MaterialVariant" referent="18">
+    <Item class="MaterialVariant" referent="20">
       <Properties>
         <string name="Name">CodWood</string>
         <token name="BaseMaterial">512</token>
@@ -330,17 +365,17 @@
       </Properties>
     </Item>
   </Item>
-  <Item class="Players" referent="19">
+  <Item class="Players" referent="21">
     <Properties>
       <string name="Name">Players</string>
       <bool name="CharacterAutoLoads">true</bool>
     </Properties>
   </Item>
-  <Item class="ReplicatedFirst" referent="20">
+  <Item class="ReplicatedFirst" referent="22">
     <Properties>
       <string name="Name">ReplicatedFirst</string>
     </Properties>
-    <Item class="LocalScript" referent="21">
+    <Item class="LocalScript" referent="23">
       <Properties>
         <string name="Name">Loading</string>
         <string name="Source"><![CDATA[--!strict
@@ -468,7 +503,7 @@ task.wait(0.7)
 gui:Destroy()
 ]]></string>
       </Properties>
-      <Item class="ModuleScript" referent="22">
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">LoadingImage</string>
           <string name="Source"><![CDATA[--!strict
@@ -479,15 +514,15 @@ return 138236627934136
       </Item>
     </Item>
   </Item>
-  <Item class="ReplicatedStorage" referent="23">
+  <Item class="ReplicatedStorage" referent="25">
     <Properties>
       <string name="Name">ReplicatedStorage</string>
     </Properties>
-    <Item class="Folder" referent="24">
+    <Item class="Folder" referent="26">
       <Properties>
         <string name="Name">Shared</string>
       </Properties>
-      <Item class="ModuleScript" referent="25">
+      <Item class="ModuleScript" referent="27">
         <Properties>
           <string name="Name">Config</string>
           <string name="Source"><![CDATA[--!strict
@@ -581,9 +616,11 @@ Config.Upgrades = {
 	{ id = "benches", name = "Picnic Benches", stage = "Kiosk", kind = "seating", cost = 11000, income = 30 },
 	{ id = "pat", name = "Staff: Auntie Pat", stage = "Kiosk", kind = "staff", cost = 14300, income = 36 },
 	{ id = "umbrellas", name = "Beach Umbrellas", stage = "Kiosk", kind = "decor", cost = 18200, income = 40 },
+	{ id = "tubs", name = "Flower Tubs", stage = "Kiosk", kind = "decor", cost = 20500, income = 42 },
 	{ id = "eggs", name = "Pickled Eggs", stage = "Kiosk", kind = "menu", cost = 23100, income = 44 },
 	{ id = "fryer4", name = "Turbo Fryer", stage = "Kiosk", kind = "fryer", cost = 29200, income = 52 },
 	{ id = "baskets", name = "Hanging Baskets", stage = "Kiosk", kind = "decor", cost = 36300, income = 56 },
+	{ id = "borders", name = "Flower Borders", stage = "Kiosk", kind = "decor", cost = 40500, income = 58 },
 	{ id = "pebbles", name = "Pebble Path", stage = "Kiosk", kind = "decor", cost = 45100, income = 60 },
 	{
 		id = "shop",
@@ -601,12 +638,15 @@ Config.Upgrades = {
 	{ id = "barry", name = "Chef: Big Barry", stage = "Shop", kind = "staff", cost = 143500, income = 120 },
 	{ id = "booths", name = "Booth Seating", stage = "Shop", kind = "seating", cost = 179400, income = 130 },
 	{ id = "statue", name = "Giant Cod Statue", stage = "Shop", kind = "decor", cost = 227700, income = 140 },
+	{ id = "palms", name = "Seaside Palms", stage = "Shop", kind = "decor", cost = 254000, income = 145 },
 	{ id = "lights", name = "Fairy Lights", stage = "Shop", kind = "decor", cost = 282900, income = 150 },
 	{ id = "priya", name = "Waiter: Priya", stage = "Shop", kind = "staff", cost = 351900, income = 170 },
 	{ id = "floor", name = "Chequered Floor", stage = "Shop", kind = "decor", cost = 441600, income = 180 },
 	{ id = "jukebox", name = "Jukebox", stage = "Shop", kind = "decor", cost = 552000, income = 190 },
+	{ id = "patio", name = "Patio Terrace", stage = "Shop", kind = "decor", cost = 618000, income = 205 },
 	{ id = "megafryer", name = "Mega Fryer", stage = "Shop", kind = "fryer", cost = 690000, income = 220 },
 	{ id = "display", name = "Window Display", stage = "Shop", kind = "decor", cost = 855600, income = 230 },
+	{ id = "fountain", name = "Cod Fountain", stage = "Shop", kind = "decor", cost = 960000, income = 245 },
 	{ id = "goldsign", name = "Golden Fish Sign", stage = "Shop", kind = "sign", cost = 1076400, income = 260 },
 	{
 		id = "pier",
@@ -979,7 +1019,7 @@ return Config
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="26">
+      <Item class="ModuleScript" referent="28">
         <Properties>
           <string name="Name">Decor</string>
           <string name="Source"><![CDATA[--!strict
@@ -1178,7 +1218,7 @@ return Decor
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="27">
+      <Item class="ModuleScript" referent="29">
         <Properties>
           <string name="Name">Economy</string>
           <string name="Source"><![CDATA[--!strict
@@ -1638,7 +1678,7 @@ return Economy
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="28">
+      <Item class="ModuleScript" referent="30">
         <Properties>
           <string name="Name">Images</string>
           <string name="Source"><![CDATA[--!strict
@@ -1766,7 +1806,7 @@ return Images
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="29">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">Purchases</string>
           <string name="Source"><![CDATA[--!strict
@@ -1901,7 +1941,7 @@ return Purchases
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="32">
         <Properties>
           <string name="Name">SaveLogic</string>
           <string name="Source"><![CDATA[--!strict
@@ -2026,6 +2066,19 @@ function SaveLogic.deserialize(data: { [string]: any }): Economy.State
 			if type(id) == "string" and Economy.getUpgrade(id) then
 				state.owned[id] = true
 			end
+		end
+	end
+	-- Upgrades added to a stage after a player had already moved past it
+	-- come free, so nobody misses out on them.
+	local passed: { [string]: boolean } = {}
+	for _, u in Config.Upgrades do
+		if u.kind == "stage" and state.owned[u.id] then
+			passed[u.stage] = true
+		end
+	end
+	for _, u in Config.Upgrades do
+		if passed[u.stage] then
+			state.owned[u.id] = true
 		end
 	end
 	local stats: { [string]: any } = if type(data.stats) == "table" then data.stats :: any else {}
@@ -2239,11 +2292,11 @@ return SaveLogic
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="31">
+  <Item class="ServerScriptService" referent="33">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="32">
+    <Item class="Script" referent="34">
       <Properties>
         <string name="Name">Server</string>
         <token name="RunContext">0</token>
@@ -2253,7 +2306,7 @@ local Tycoon = require(script.Tycoon)
 Tycoon.start()
 ]]></string>
       </Properties>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="35">
         <Properties>
           <string name="Name">Arcade</string>
           <string name="Source"><![CDATA[--!strict
@@ -2366,7 +2419,7 @@ return Arcade
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="34">
+      <Item class="ModuleScript" referent="36">
         <Properties>
           <string name="Name">Badges</string>
           <string name="Source"><![CDATA[--!strict
@@ -2439,7 +2492,7 @@ return Badges
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="35">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">Build</string>
           <string name="Source"><![CDATA[--!strict
@@ -2704,6 +2757,73 @@ function Build.rope(parent: Instance, points: { Vector3 }, colour: Color3?)
 	end
 end
 
+-- Proper bunting: a cord that sags between `a` and `b`, with triangular
+-- fabric pennants (two mirrored wedges each) whose top edge sits on the
+-- cord and follows its slope, each turned a touch as if in the breeze.
+-- `opts`: size (pennant width, default 1.1), spacing (gap between pennant
+-- centres, default 1.6), sag (default 4% of the span), colours, cord colour.
+export type BuntingOpts = { size: number?, spacing: number?, sag: number?, colours: { Color3 }?, cord: Color3? }
+local BUNTING_COLOURS = {
+	Color3.fromRGB(225, 45, 55),
+	Color3.fromRGB(250, 250, 245),
+	Color3.fromRGB(35, 90, 185),
+	Color3.fromRGB(250, 195, 40),
+	Color3.fromRGB(60, 165, 90),
+}
+function Build.bunting(parent: Instance, a: Vector3, b: Vector3, opts: BuntingOpts?)
+	local o: BuntingOpts = opts or {}
+	local span = (b - a).Magnitude
+	if span < 0.5 then
+		return
+	end
+	local sag = o.sag or span * 0.04
+	local w = o.size or 1.1
+	local h = w * 1.15
+	local spacing = o.spacing or w * 1.45
+	local colours = o.colours or BUNTING_COLOURS
+	local function at(t: number): Vector3
+		return a:Lerp(b, t) - Vector3.new(0, 4 * sag * t * (1 - t), 0)
+	end
+	local segments = math.max(4, math.floor(span / 2))
+	local cord = {}
+	for i = 0, segments do
+		table.insert(cord, at(i / segments))
+	end
+	Build.rope(parent, cord, o.cord or Color3.fromRGB(235, 232, 220))
+	local count = math.max(1, math.floor((span - w) / spacing))
+	local start = (span - (count - 1) * spacing) / 2
+	local r = Random.new(math.floor(a.X * 7 + a.Z * 13 + b.X))
+	for i = 0, count - 1 do
+		local t = (start + i * spacing) / span
+		local top = at(t) - Vector3.new(0, 0.07, 0)
+		local u = (at(math.min(1, t + 0.01)) - at(math.max(0, t - 0.01))).Unit
+		local v = (Vector3.yAxis - u * u:Dot(Vector3.yAxis)).Unit
+		-- swing a little about the cord
+		local swing = CFrame.fromAxisAngle(u, math.rad(r:NextNumber(-14, 14)))
+		v = swing:VectorToWorldSpace(v)
+		local colour = colours[(i % #colours) + 1]
+		for side = -1, 1, 2 do
+			-- wedge: right angle at its bottom-back edge, legs along -Z and +Y
+			local zAxis = u * -side
+			local yAxis = -v
+			local xAxis = yAxis:Cross(zAxis)
+			local centre = top + yAxis * (h / 2) - zAxis * (w / 4)
+			local half = Instance.new("WedgePart")
+			half.Name = "Pennant"
+			half.Anchored = true
+			half.CanCollide = false
+			half.CanQuery = false
+			half.CanTouch = false
+			half.CastShadow = false
+			half.Material = Enum.Material.Fabric
+			half.Color = colour
+			half.Size = Vector3.new(0.04, h, w / 2)
+			half.CFrame = CFrame.fromMatrix(centre, xAxis, yAxis, zAxis)
+			half.Parent = parent
+		end
+	end
+end
+
 -- Weld every BasePart in a model to its root so the whole thing moves together.
 function Build.weldTo(root: BasePart, parts: { BasePart })
 	for _, p in parts do
@@ -2722,7 +2842,7 @@ return Build
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="38">
         <Properties>
           <string name="Name">Buildings</string>
           <string name="Source"><![CDATA[--!strict
@@ -3805,7 +3925,7 @@ return Buildings
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">Cooking</string>
           <string name="Source"><![CDATA[--!strict
@@ -4048,7 +4168,7 @@ return Cooking
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">Customers</string>
           <string name="Source"><![CDATA[--!strict
@@ -4710,7 +4830,7 @@ return Customers
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">ErrorLog</string>
           <string name="Source"><![CDATA[--!strict
@@ -4763,7 +4883,7 @@ return ErrorLog
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">Events</string>
           <string name="Source"><![CDATA[--!strict
@@ -4958,7 +5078,7 @@ return Events
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="41">
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">Folk</string>
           <string name="Source"><![CDATA[--!strict
@@ -5322,7 +5442,7 @@ return Folk
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="42">
+      <Item class="ModuleScript" referent="44">
         <Properties>
           <string name="Name">Gulls</string>
           <string name="Source"><![CDATA[--!strict
@@ -5637,7 +5757,7 @@ return Gulls
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="43">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">Leaderboard</string>
           <string name="Source"><![CDATA[--!strict
@@ -5733,7 +5853,7 @@ return Leaderboard
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="44">
+      <Item class="ModuleScript" referent="46">
         <Properties>
           <string name="Name">Likes</string>
           <string name="Source"><![CDATA[--!strict
@@ -5799,7 +5919,7 @@ return Likes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="45">
+      <Item class="ModuleScript" referent="47">
         <Properties>
           <string name="Name">Plot</string>
           <string name="Source"><![CDATA[--!strict
@@ -5978,23 +6098,62 @@ function Plot.new(index: number): Plot
 	menuPad.PaddingRight = UDim.new(0.1, 0)
 	menuPad.Parent = self.menuLabel
 
-	-- Till and the golden collect pad
-	Build.part(model, {
-		Name = "TillStand",
-		Size = Vector3.new(4, 3, 2),
-		CFrame = self:at(15, 1.5, 7.5),
-		Color = Color3.fromRGB(170, 120, 70),
-		Material = Enum.Material.WoodPlanks,
-	})
-	Build.part(model, {
-		Name = "Till",
-		Size = Vector3.new(2.4, 1.4, 1.6),
-		CFrame = self:at(15, 3.7, 7.5),
-		Color = Build.rgb(Config.Colours.Till),
-	})
+	-- Till: a panelled wooden counter with a stone worktop, and on it a
+	-- proper cash register (drawer, sloped keypad, customer display),
+	-- a receipt printer, a card reader and a tip jar.
+	local gold = Build.rgb(Config.Colours.Till)
+	local dark = Color3.fromRGB(35, 35, 40)
+	local function till(name: string, size: Vector3, place: CFrame, colour: Color3, material: Enum.Material?, extra: { [string]: any }?): BasePart
+		local props: { [string]: any } = { Name = name, Size = size, CFrame = place, Color = colour, Material = material or Enum.Material.SmoothPlastic }
+		for k, v in extra or {} do
+			props[k] = v
+		end
+		return Build.part(model, props :: any)
+	end
+	local function tat(x: number, y: number, z: number): CFrame
+		return self:at(15 + x, y, 7.5 + z)
+	end
+	local stand = till("TillStand", Vector3.new(4.4, 2.8, 2.2), tat(0, 1.5, 0), Color3.fromRGB(150, 100, 60), Enum.Material.WoodPlanks)
+	Build.texture(stand, "planks", 4, 4)
+	till("TillPlinth", Vector3.new(4.2, 0.3, 2.0), tat(0, 0.15, 0.05), dark, Enum.Material.Wood)
+	-- raised panels on the customer side (+Z)
+	for _, x in { -1.05, 1.05 } do
+		till("TillPanel", Vector3.new(1.7, 1.8, 0.08), tat(x, 1.6, 1.12), Color3.fromRGB(165, 112, 68), Enum.Material.Wood)
+		till("TillPanelEdge", Vector3.new(1.9, 2.0, 0.05), tat(x, 1.6, 1.1), Color3.fromRGB(120, 80, 45), Enum.Material.Wood)
+	end
+	till("Worktop", Vector3.new(4.8, 0.2, 2.6), tat(0, 3.0, 0), Color3.fromRGB(70, 72, 78), Enum.Material.Granite)
+	-- the register: a gold enamelled drawer base...
+	till("Till", Vector3.new(2.4, 0.55, 1.7), tat(-0.5, 3.38, 0), gold, Enum.Material.Metal)
+	till("TillDrawer", Vector3.new(2.1, 0.4, 0.05), tat(-0.5, 3.36, 0.87), gold:Lerp(Color3.new(1, 1, 1), 0.25), Enum.Material.Metal)
+	till("DrawerHandle", Vector3.new(0.8, 0.08, 0.08), tat(-0.5, 3.4, 0.92), Color3.fromRGB(210, 210, 215), Enum.Material.Metal)
+	till("DrawerLock", Vector3.new(0.1, 0.1, 0.05), tat(0.4, 3.45, 0.9), dark, Enum.Material.Metal, { shape = "Cylinder" })
+	-- ...a sloped keypad housing facing the owner (-Z)...
+	till("TillKeys", Vector3.new(2.2, 0.45, 1.1), tat(-0.5, 3.88, -0.25), dark, Enum.Material.SmoothPlastic, { shape = "Wedge" })
+	for row = 0, 2 do
+		for col = 0, 3 do
+			local key = till("TillKey", Vector3.new(0.3, 0.08, 0.22), tat(-1.2 + col * 0.45, 3.78 + row * 0.11, -0.6 + row * 0.27) * CFrame.Angles(math.rad(-22), 0, 0), if col == 3 then Color3.fromRGB(220, 70, 60) else Color3.fromRGB(235, 232, 220))
+			key.CanCollide = false
+		end
+	end
+	-- ...and the display on a short post, readable from both sides
+	till("DisplayPost", Vector3.new(0.14, 0.7, 0.14), tat(0.55, 3.95, 0.35), dark, Enum.Material.Metal)
+	till("TillDisplay", Vector3.new(1.2, 0.5, 0.14), tat(0.55, 4.45, 0.35), dark, Enum.Material.SmoothPlastic)
+	till("TillScreen", Vector3.new(1.05, 0.36, 0.02), tat(0.55, 4.45, 0.43), Color3.fromRGB(120, 230, 160), Enum.Material.Neon, { CanCollide = false })
+	-- receipt printer with a curl of paper
+	till("Printer", Vector3.new(0.7, 0.4, 0.8), tat(1.6, 3.3, -0.3), Color3.fromRGB(225, 225, 228), Enum.Material.SmoothPlastic)
+	till("Receipt", Vector3.new(0.45, 0.4, 0.02), tat(1.6, 3.58, 0.05) * CFrame.Angles(math.rad(-25), 0, 0), Color3.fromRGB(250, 250, 245), Enum.Material.SmoothPlastic, { CanCollide = false })
+	-- card reader on a little cradle, facing the customer
+	till("CardCradle", Vector3.new(0.5, 0.15, 0.5), tat(1.6, 3.18, 0.75), dark, Enum.Material.SmoothPlastic)
+	till("CardReader", Vector3.new(0.4, 0.7, 0.12), tat(1.6, 3.55, 0.8) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(40, 45, 55), Enum.Material.SmoothPlastic)
+	till("CardScreen", Vector3.new(0.3, 0.22, 0.02), tat(1.6, 3.7, 0.87) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(110, 180, 255), Enum.Material.Neon, { CanCollide = false })
+	-- tip jar with a few coins
+	till("TipJar", Vector3.new(0.6, 0.45, 0.45), tat(-1.95, 3.4, 0.7) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(225, 240, 245), Enum.Material.Glass, { shape = "Cylinder", Transparency = 0.5 })
+	till("TipCoins", Vector3.new(0.2, 0.38, 0.38), tat(-1.95, 3.2, 0.7) * CFrame.Angles(0, 0, math.pi / 2), gold, Enum.Material.Metal, { shape = "Cylinder" })
+	-- collect mat: a dark rubber surround with the glowing golden pad inside
+	till("TillMat", Vector3.new(5.6, 0.2, 4.6), self:at(15, 0.15, 11), Color3.fromRGB(45, 42, 40), Enum.Material.Rubber, { CanCollide = false })
 	local pad = Build.part(model, {
 		Name = "TillPad",
-		Size = Vector3.new(5, 0.3, 4),
+		Size = Vector3.new(4.8, 0.3, 3.8),
 		CFrame = self:at(15, 0.25, 11),
 		Color = Build.rgb(Config.Colours.Till),
 		Material = Enum.Material.Neon,
@@ -6400,7 +6559,7 @@ return Plot
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="46">
+      <Item class="ModuleScript" referent="48">
         <Properties>
           <string name="Name">PlotDecor</string>
           <string name="Source"><![CDATA[--!strict
@@ -6535,7 +6694,7 @@ return PlotDecor
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="47">
+      <Item class="ModuleScript" referent="49">
         <Properties>
           <string name="Name">RateLimit</string>
           <string name="Source"><![CDATA[--!strict
@@ -6571,7 +6730,7 @@ return RateLimit
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="48">
+      <Item class="ModuleScript" referent="50">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
@@ -6671,7 +6830,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="49">
+      <Item class="ModuleScript" referent="51">
         <Properties>
           <string name="Name">Rigs</string>
           <string name="Source"><![CDATA[--!strict
@@ -6698,8 +6857,17 @@ export type Look = {
 	trousers: Color3,
 	shoes: Color3?,
 	scale: number?,
+	build: number?, -- 1 slim, 2 average, 3 sturdy (random if not given)
 }
 
+-- Three body shapes, so a crowd isn't all one size: slimmer, longer limbs
+-- and a smaller head than Roblox's chunky default reads as a real person.
+local BUILDS = {
+	{ HeightScale = 1.02, WidthScale = 0.82, DepthScale = 0.84, HeadScale = 0.88 },
+	{ HeightScale = 1, WidthScale = 0.9, DepthScale = 0.9, HeadScale = 0.9 },
+	{ HeightScale = 0.97, WidthScale = 1, DepthScale = 1, HeadScale = 0.92 },
+}
+local templates: { Model } = {}
 local template: Model? = nil
 
 -- Staff and customers never block players (Humanoids can switch their
@@ -6740,43 +6908,92 @@ local function quiet(model: Model)
 	end
 end
 
--- Make the template. Call once at start-up (it waits for Roblox).
+-- Clothing details stuck onto a body: a shirt collar and placket, sleeve
+-- hems, a belt with a buckle, trouser turn-ups and shoe soles. dress()
+-- colours them to match the clothes.
+local function detail(model: Model)
+	local function add(name: string, onPart: string, size: Vector3, offset: CFrame, cylinder: boolean?)
+		local base = model:FindFirstChild(onPart)
+		if not base or not base:IsA("BasePart") then
+			return
+		end
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.CastShadow = false
+		local turn = CFrame.identity
+		if cylinder then
+			p.Shape = Enum.PartType.Cylinder
+			turn = CFrame.Angles(0, 0, math.pi / 2)
+		end
+		Rigs.attach(model, onPart, p, offset * turn)
+	end
+	local function sz(n: string): Vector3
+		local p = model:FindFirstChild(n)
+		return if p and p:IsA("BasePart") then p.Size else Vector3.one
+	end
+	local ts, ls = sz("UpperTorso"), sz("LowerTorso")
+	add("Collar", "UpperTorso", Vector3.new(0.16, ts.X * 0.48, ts.Z * 0.78), CFrame.new(0, ts.Y / 2 - 0.02, 0), true)
+	add("Placket", "UpperTorso", Vector3.new(0.16, ts.Y * 0.6, 0.04), CFrame.new(0, ts.Y * 0.15, -ts.Z / 2 - 0.01))
+	for _, side in { "Left", "Right" } do
+		local a = sz(side .. "UpperArm")
+		add("SleeveHem", side .. "UpperArm", Vector3.new(a.X * 1.08, 0.14, a.Z * 1.08), CFrame.new(0, -a.Y / 2 + 0.1, 0))
+		local l = sz(side .. "LowerLeg")
+		add("TrouserHem", side .. "LowerLeg", Vector3.new(l.X * 1.08, 0.16, l.Z * 1.08), CFrame.new(0, -l.Y / 2 + 0.1, 0))
+		local f = sz(side .. "Foot")
+		add("Sole", side .. "Foot", Vector3.new(f.X * 1.06, 0.1, f.Z * 1.08), CFrame.new(0, -f.Y / 2 + 0.04, -0.02))
+	end
+	add("Belt", "LowerTorso", Vector3.new(ls.X * 1.04, 0.16, ls.Z * 1.06), CFrame.new(0, ls.Y / 2 - 0.08, 0))
+	add("Buckle", "LowerTorso", Vector3.new(0.26, 0.2, 0.06), CFrame.new(0, ls.Y / 2 - 0.08, -ls.Z * 0.53 - 0.02))
+end
+
+-- Make the templates. Call once at start-up (it waits for Roblox).
 function Rigs.init()
-	local ok, result = pcall(function()
-		local desc = Instance.new("HumanoidDescription")
-		desc.UseAvatarSettings = false
-		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
-	end)
-	if not ok or typeof(result) ~= "Instance" or not (result :: Instance):IsA("Model") then
-		warn("[Rigs] Couldn't make character template, using block people: " .. tostring(result))
-		return
-	end
-	local model = result :: Model
-	model.Name = "CodPerson"
-	quiet(model)
-	-- we colour each body part ourselves
-	local bc = model:FindFirstChildOfClass("BodyColors")
-	if bc then
-		bc:Destroy()
-	end
-	local head = model:FindFirstChild("Head")
-	if head and head:IsA("BasePart") then
-		-- Strip whatever face Roblox gave the default head (it can come with
-		-- extra eyebrow/expression bits that show as stray lines), heads are
-		-- left blank on purpose.
-		for _, d in head:GetChildren() do
-			if d:IsA("Decal") or d:IsA("SurfaceAppearance") or d:IsA("FaceControls") or d:IsA("WrapTarget") then
-				d:Destroy()
+	for i, scales in BUILDS do
+		local ok, result = pcall(function()
+			local desc = Instance.new("HumanoidDescription")
+			desc.UseAvatarSettings = false
+			for k, v in scales do
+				(desc :: any)[k] = v
+			end
+			return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+		end)
+		if not ok or typeof(result) ~= "Instance" or not (result :: Instance):IsA("Model") then
+			warn("[Rigs] Couldn't make character template, using block people: " .. tostring(result))
+			continue
+		end
+		local model = result :: Model
+		model.Name = "CodPerson"
+		quiet(model)
+		-- we colour each body part ourselves
+		local bc = model:FindFirstChildOfClass("BodyColors")
+		if bc then
+			bc:Destroy()
+		end
+		local head = model:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			-- Strip whatever face Roblox gave the default head (it can come with
+			-- extra eyebrow/expression bits that show as stray lines), heads are
+			-- left blank on purpose.
+			for _, d in head:GetChildren() do
+				if d:IsA("Decal") or d:IsA("SurfaceAppearance") or d:IsA("FaceControls") or d:IsA("WrapTarget") then
+					d:Destroy()
+				end
+			end
+			if head:IsA("MeshPart") then
+				pcall(function()
+					head.TextureID = ""
+				end)
 			end
 		end
-		if head:IsA("MeshPart") then
-			pcall(function()
-				head.TextureID = ""
-			end)
-		end
+		detail(model)
+		model.Name = "CodPerson" .. i
+		model.Parent = ServerStorage
+		templates[i] = model
+		template = template or model
 	end
-	model.Parent = ServerStorage
-	template = model
 end
 
 function Rigs.ready(): boolean
@@ -6797,20 +7014,66 @@ local function paint(model: Model, names: { string }, colour: Color3)
 	end
 end
 
+local function cloth(model: Model, names: { string }, variant: string)
+	for _, n in names do
+		local p = model:FindFirstChild(n)
+		if p and p:IsA("BasePart") then
+			p.Material = Enum.Material.Fabric
+			p.MaterialVariant = variant
+		end
+	end
+end
+
+local function shade(c: Color3, by: number): Color3
+	return c:Lerp(Color3.new(0, 0, 0), by)
+end
+
 function Rigs.dress(model: Model, look: Look)
 	paint(model, SHIRT, look.shirt)
 	paint(model, SKIN, look.skin)
 	paint(model, TROUSERS, look.trousers)
-	paint(model, SHOES, look.shoes or Color3.fromRGB(45, 40, 40))
+	local shoes = look.shoes or Color3.fromRGB(45, 40, 40)
+	paint(model, SHOES, shoes)
+	-- woven cloth for clothes (cotton tops, twill trousers), leather shoes
+	cloth(model, SHIRT, "")
+	cloth(model, TROUSERS, "CodDenim")
+	for _, n in SHOES do
+		local p = model:FindFirstChild(n)
+		if p and p:IsA("BasePart") then
+			p.Material = Enum.Material.Leather
+		end
+	end
+	for _, d in model:GetChildren() do
+		if d:IsA("BasePart") then
+			if d.Name == "Collar" or d.Name == "SleeveHem" or d.Name == "Placket" then
+				d.Color = shade(look.shirt, 0.18)
+				d.Material = Enum.Material.Fabric
+			elseif d.Name == "TrouserHem" then
+				d.Color = shade(look.trousers, 0.15)
+				d.Material = Enum.Material.Fabric
+				d.MaterialVariant = "CodDenim"
+			elseif d.Name == "Belt" then
+				d.Color = Color3.fromRGB(55, 38, 28)
+				d.Material = Enum.Material.Leather
+			elseif d.Name == "Buckle" then
+				d.Color = Color3.fromRGB(200, 180, 120)
+				d.Material = Enum.Material.Metal
+			elseif d.Name == "Sole" then
+				d.Color = if shoes.R + shoes.G + shoes.B > 1.5 then Color3.fromRGB(70, 65, 60) else Color3.fromRGB(230, 228, 220)
+				d.Material = Enum.Material.Rubber
+			end
+		end
+	end
 end
 
 -- A new character, or nil if the template isn't available.
 function Rigs.rig(look: Look): Model?
-	local t = template
+	local t = templates[look.build or math.random(1, math.max(1, #templates))] or template
 	if not t then
 		return nil
 	end
 	local model = t:Clone()
+	model.Name = "CodPerson"
 	Rigs.dress(model, look)
 	if look.scale and look.scale ~= 1 then
 		model:ScaleTo(look.scale)
@@ -6884,7 +7147,7 @@ return Rigs
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="50">
+      <Item class="ModuleScript" referent="52">
         <Properties>
           <string name="Name">Rush</string>
           <string name="Source"><![CDATA[--!strict
@@ -6963,7 +7226,7 @@ return Rush
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="51">
+      <Item class="ModuleScript" referent="53">
         <Properties>
           <string name="Name">Saves</string>
           <string name="Source"><![CDATA[--!strict
@@ -7156,7 +7419,7 @@ return Saves
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="52">
+      <Item class="ModuleScript" referent="54">
         <Properties>
           <string name="Name">Scenery</string>
           <string name="Source"><![CDATA[--!strict
@@ -7721,14 +7984,13 @@ function Scenery.props(parent: Instance, length: number, clear: Clear)
 		end
 	end
 	headland(folder, -length / 2 - 60, 200)
-	headland(folder, length / 2 + 80, 230)
 end
 
 return Scenery
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="53">
+      <Item class="ModuleScript" referent="55">
         <Properties>
           <string name="Name">Seaside</string>
           <string name="Source"><![CDATA[--!strict
@@ -8580,15 +8842,7 @@ function Seaside.build(parent: Instance)
 	stall(west, Vector3.new(-336, 0, 58), "DOUGHNUTS", Color3.fromRGB(240, 130, 190), "doughnuts")
 	-- bunting criss-crossing the fair
 	for _, pair in { { Vector3.new(-462, 9, 22), Vector3.new(-350, 9, 22) }, { Vector3.new(-460, 9, 26), Vector3.new(-440, 9, 52) } } do
-		local pts = {}
-		for i = 0, 16 do
-			local t = i / 16
-			table.insert(pts, pair[1]:Lerp(pair[2], t) - Vector3.new(0, math.sin(t * math.pi) * 1.2, 0))
-		end
-		Build.rope(west, pts)
-		for i = 1, 15 do
-			trim(west, { Name = "Bunting", shape = "Wedge", Size = Vector3.new(0.05, 1, 0.8), CFrame = CFrame.new(pts[i + 1] - Vector3.new(0, 0.6, 0)) * CFrame.Angles(math.pi, 0, 0), Color = ({ RED, YELLOW, BLUE, WHITE })[(i % 4) + 1] })
-		end
+		Build.bunting(west, pair[1], pair[2], { sag = 1.2, colours = { RED, YELLOW, BLUE, WHITE } })
 	end
 	for _, x in { -462, -350 } do
 		trim(west, { Name = "BuntingPole", Size = Vector3.new(0.3, 9, 0.3), CFrame = CFrame.new(x, 4.5, 22), Color = WHITE })
@@ -8665,7 +8919,7 @@ return Seaside
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="54">
+      <Item class="ModuleScript" referent="56">
         <Properties>
           <string name="Name">Shop</string>
           <string name="Source"><![CDATA[--!strict
@@ -8918,7 +9172,7 @@ return Shop
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="55">
+      <Item class="ModuleScript" referent="57">
         <Properties>
           <string name="Name">TestMenu</string>
           <string name="Source"><![CDATA[--!strict
@@ -9027,7 +9281,7 @@ return TestMenu
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="56">
+      <Item class="ModuleScript" referent="58">
         <Properties>
           <string name="Name">Town</string>
           <string name="Source"><![CDATA[--!strict
@@ -9477,12 +9731,13 @@ function Town.cliff(parent: Instance, centre: Vector3, width: number, r: Random)
 	local chunks = math.floor(width / 18)
 	for k = 0, chunks do
 		local x = centre.X - width / 2 + k * (width / chunks) + r:NextNumber(-4, 4)
-		local h = r:NextNumber(36, 43) -- rock tops at y 32..39, under the plateau
+		local h = r:NextNumber(47, 54) -- rock tops at y 32..39, under the plateau
 		local depth = r:NextNumber(60, 74)
 		solid(parent, {
 			Name = "CliffRock",
+			-- down to the sea bed (y -15), so the cliff stands on something
 			Size = Vector3.new(r:NextNumber(20, 30), h, depth),
-			CFrame = CFrame.new(x, h / 2 - 4, centre.Z + r:NextNumber(-5, 5)) * CFrame.Angles(math.rad(r:NextNumber(-4, 4)), math.rad(r:NextNumber(-12, 12)), math.rad(r:NextNumber(-3, 3))),
+			CFrame = CFrame.new(x, h / 2 - 15, centre.Z + r:NextNumber(-5, 5)) * CFrame.Angles(math.rad(r:NextNumber(-4, 4)), math.rad(r:NextNumber(-12, 12)), math.rad(r:NextNumber(-3, 3))),
 			Color = chalk[r:NextInteger(1, #chalk)],
 			Material = Enum.Material.Limestone,
 		})
@@ -10169,7 +10424,7 @@ return Town
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="57">
+      <Item class="ModuleScript" referent="59">
         <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
@@ -11014,7 +11269,7 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="58">
+      <Item class="ModuleScript" referent="60">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
@@ -11107,11 +11362,14 @@ local STAFF_SKINS = {
 -- style "guard" = sunglasses, no apron (Big Ron); otherwise a chef.
 local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt: Color3, name: string, scale: number, style: string?, y0: number): boolean
 	local skin = STAFF_SKINS[(#name % #STAFF_SKINS) + 1]
+	local guard = style == "guard"
 	local model = Rigs.rig({
 		skin = skin,
-		shirt = shirt,
-		trousers = Color3.fromRGB(45, 50, 70),
+		shirt = if guard then Color3.fromRGB(30, 34, 45) else shirt,
+		trousers = if guard then Color3.fromRGB(28, 28, 32) else Color3.fromRGB(45, 50, 70),
+		shoes = if guard then Color3.fromRGB(20, 18, 18) else nil,
 		scale = scale,
+		build = if guard then 3 else nil,
 	})
 	if not model then
 		return false
@@ -11130,17 +11388,52 @@ local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt
 		Rigs.attach(model, onPart, p, offset * Rigs.shape(p, kind))
 		return p
 	end
-	if style == "guard" then
-		piece(Vector3.new(hs.X * 0.9, hs.Y * 0.18, 0.1), Color3.fromRGB(15, 15, 20), "Head", CFrame.new(0, hs.Y * 0.08, -hs.Z * 0.5 - 0.03))
-		-- hi-vis jacket with reflective stripes
-		local hiVis = Color3.fromRGB(215, 255, 40)
-		piece(Vector3.new(ts.X * 1.06, ts.Y * 0.98, ts.Z * 1.1), hiVis, "UpperTorso", CFrame.new(0, -ts.Y * 0.02, 0))
-		for _, y in { -0.18, 0.12 } do
-			piece(Vector3.new(ts.X * 1.08, ts.Y * 0.08, ts.Z * 1.12), Color3.fromRGB(220, 225, 230), "UpperTorso", CFrame.new(0, ts.Y * y, 0), nil, Enum.Material.Neon)
+	if guard then
+		local dark = Color3.fromRGB(18, 18, 22)
+		local hiVis = Color3.fromRGB(205, 245, 40)
+		local silver = Color3.fromRGB(215, 220, 225)
+		-- wraparound shades
+		piece(Vector3.new(hs.X * 0.92, hs.Y * 0.15, 0.08), dark, "Head", CFrame.new(0, hs.Y * 0.1, -hs.Z * 0.5 - 0.02), nil, Enum.Material.Glass)
+		piece(Vector3.new(0.05, 0.05, hs.Z * 0.6), dark, "Head", CFrame.new(-hs.X * 0.47, hs.Y * 0.1, -hs.Z * 0.2))
+		piece(Vector3.new(0.05, 0.05, hs.Z * 0.6), dark, "Head", CFrame.new(hs.X * 0.47, hs.Y * 0.1, -hs.Z * 0.2))
+		-- earpiece with its curly wire down to the collar
+		piece(Vector3.new(0.12, 0.16, 0.12), dark, "Head", CFrame.new(hs.X * 0.5, 0, 0.05))
+		piece(Vector3.new(0.04, ts.Y * 0.45, 0.04), Color3.fromRGB(230, 230, 230), "UpperTorso", CFrame.new(ts.X * 0.3, ts.Y * 0.42, ts.Z * 0.3) * CFrame.Angles(0, 0, math.rad(-10)))
+		-- hi-vis waistcoat: a back panel and two front panels open at the zip
+		local vestT = 0.06
+		local back = piece(Vector3.new(ts.X * 1.04, ts.Y * 0.92, vestT), hiVis, "UpperTorso", CFrame.new(0, -ts.Y * 0.04, ts.Z * 0.5 + vestT / 2), nil, Enum.Material.Fabric)
+		for _, side in { -1, 1 } do
+			piece(Vector3.new(ts.X * 0.44, ts.Y * 0.92, vestT), hiVis, "UpperTorso", CFrame.new(side * ts.X * 0.29, -ts.Y * 0.04, -ts.Z * 0.5 - vestT / 2), nil, Enum.Material.Fabric)
+			piece(Vector3.new(vestT, ts.Y * 0.92, ts.Z * 1.0), hiVis, "UpperTorso", CFrame.new(side * (ts.X * 0.5 + vestT / 2), -ts.Y * 0.04, 0), nil, Enum.Material.Fabric)
+			-- reflective braces over the shoulders
+			piece(Vector3.new(ts.X * 0.1, ts.Y * 0.95, vestT + 0.02), silver, "UpperTorso", CFrame.new(side * ts.X * 0.22, -ts.Y * 0.02, -ts.Z * 0.5 - vestT / 2), nil, Enum.Material.Foil)
+			piece(Vector3.new(ts.X * 0.1, ts.Y * 0.95, vestT + 0.02), silver, "UpperTorso", CFrame.new(side * ts.X * 0.22, -ts.Y * 0.02, ts.Z * 0.5 + vestT / 2), nil, Enum.Material.Foil)
 		end
-		local vest = piece(Vector3.new(ts.X * 0.5, ts.Y * 0.2, 0.05), Color3.fromRGB(20, 20, 25), "UpperTorso", CFrame.new(0, ts.Y * 0.33, ts.Z * 0.56 + 0.03))
-		local back = Build.label(vest, Enum.NormalId.Back, "SECURITY", Color3.new(1, 1, 1))
-		back.Font = Enum.Font.GothamBlack
+		-- two reflective bands right round
+		for _, y in { -0.3, -0.1 } do
+			piece(Vector3.new(ts.X * 1.1, ts.Y * 0.07, ts.Z * 1.16), silver, "UpperTorso", CFrame.new(0, ts.Y * y, 0), nil, Enum.Material.Foil)
+		end
+		-- radio clipped to the chest, with its aerial
+		piece(Vector3.new(0.32, 0.5, 0.14), dark, "UpperTorso", CFrame.new(-ts.X * 0.28, ts.Y * 0.18, -ts.Z * 0.5 - 0.14))
+		piece(Vector3.new(0.05, 0.35, 0.05), dark, "UpperTorso", CFrame.new(-ts.X * 0.33, ts.Y * 0.18 + 0.42, -ts.Z * 0.5 - 0.14))
+		-- SECURITY across the back
+		local tag = Build.label(back, Enum.NormalId.Back, "SECURITY", Color3.fromRGB(20, 20, 25))
+		tag.Font = Enum.Font.GothamBlack
+		-- utility belt with pouches
+		local ls = Rigs.size(model, "LowerTorso")
+		for _, px in { -0.32, 0.32 } do
+			piece(Vector3.new(0.3, 0.35, 0.22), dark, "LowerTorso", CFrame.new(ls.X * px, ls.Y * 0.2, -ls.Z * 0.5 - 0.1), nil, Enum.Material.Leather)
+		end
+		-- chunky boots
+		for _, side in { "Left", "Right" } do
+			local f = Rigs.size(model, side .. "Foot")
+			piece(Vector3.new(f.X * 1.12, f.Y * 0.9, f.Z * 1.15), dark, side .. "Foot", CFrame.new(0, f.Y * 0.05, -0.05), nil, Enum.Material.Leather)
+		end
+		-- and his gull-scaring flag on a short pole, held up in his right hand
+		local hand = Rigs.size(model, "RightHand")
+		piece(Vector3.new(3.2, 0.1, 0.1), Color3.fromRGB(240, 240, 240), "RightHand", CFrame.new(hand.X * 0.75, 1.2, 0), "cylinder")
+		piece(Vector3.new(0.04, 0.9, 1.3), Color3.fromRGB(240, 60, 50), "RightHand", CFrame.new(hand.X * 0.75, 2.35, 0.7), nil, Enum.Material.Fabric)
+		piece(Vector3.new(0.045, 0.3, 1.3), Color3.fromRGB(250, 250, 245), "RightHand", CFrame.new(hand.X * 0.75, 2.35, 0.7), nil, Enum.Material.Fabric)
 		model:SetAttribute("Staff", "guard")
 	else
 		-- chef's hat: a band, then a puffy top, sitting on the head
@@ -11254,6 +11547,83 @@ local function roofSign(folder: Instance, ctx: Ctx, text: string, y: number, w: 
 			CFrame = ctx.at(x, ctx.info.roofY + legHeight / 2, 6.8),
 			Color = STEEL,
 		})
+	end
+end
+
+-- Garden kit for the outdoor upgrades -------------------------------------
+local LEAF = Color3.fromRGB(70, 125, 55)
+local SOIL = Color3.fromRGB(70, 50, 35)
+local BLOOMS = {
+	Color3.fromRGB(235, 60, 90),
+	Color3.fromRGB(250, 200, 50),
+	Color3.fromRGB(150, 90, 220),
+	Color3.fromRGB(250, 250, 245),
+	Color3.fromRGB(255, 130, 60),
+}
+local function stood(cf: CFrame): CFrame
+	return cf * CFrame.Angles(0, 0, math.pi / 2)
+end
+local function flowers(folder: Instance, ctx: Ctx, x: number, y: number, z: number, spread: number, n: number, r: Random)
+	part(folder, { Name = "Foliage", shape = "Ball", Size = Vector3.new(spread * 1.6, spread * 0.8, spread * 1.6), CFrame = ctx.at(x, y + spread * 0.25, z), Color = LEAF, Material = Enum.Material.Grass, MaterialVariant = "CodHedge", CanCollide = false })
+	local colour = BLOOMS[r:NextInteger(1, #BLOOMS)]
+	for _ = 1, n do
+		local a = r:NextNumber(0, math.pi * 2)
+		local d = r:NextNumber(0, spread * 0.65)
+		local b = r:NextNumber(0.28, 0.4)
+		part(folder, { Name = "Bloom", shape = "Ball", Size = Vector3.new(b, b * 0.7, b), CFrame = ctx.at(x + math.cos(a) * d, y + spread * 0.5 + r:NextNumber(0, 0.2), z + math.sin(a) * d), Color = colour, CanCollide = false, CastShadow = false })
+	end
+end
+local function tub(folder: Instance, ctx: Ctx, x: number, z: number, r: Random, topiary: boolean)
+	local wood = Color3.fromRGB(120, 80, 50)
+	part(folder, { Name = "Tub", shape = "Cylinder", Size = Vector3.new(1.5, 2.4, 2.4), CFrame = stood(ctx.at(x, 0.75, z)), Color = wood, Material = Enum.Material.Wood })
+	for _, y in { 0.35, 1.2 } do
+		part(folder, { Name = "TubHoop", shape = "Cylinder", Size = Vector3.new(0.15, 2.5, 2.5), CFrame = stood(ctx.at(x, y, z)), Color = Color3.fromRGB(50, 50, 55), Material = Enum.Material.Metal })
+	end
+	part(folder, { Name = "TubSoil", shape = "Cylinder", Size = Vector3.new(0.1, 2.15, 2.15), CFrame = stood(ctx.at(x, 1.45, z)), Color = SOIL, Material = Enum.Material.Ground })
+	if topiary then
+		part(folder, { Name = "TopiaryStem", shape = "Cylinder", Size = Vector3.new(2.6, 0.18, 0.18), CFrame = stood(ctx.at(x, 2.7, z)), Color = Color3.fromRGB(100, 70, 45), Material = Enum.Material.Wood })
+		part(folder, { Name = "Topiary", shape = "Ball", Size = Vector3.new(2.2, 2.2, 2.2), CFrame = ctx.at(x, 4.5, z), Color = Color3.fromRGB(55, 110, 50), Material = Enum.Material.Grass, MaterialVariant = "CodHedge" })
+	else
+		flowers(folder, ctx, x, 1.45, z, 1.1, 9, r)
+	end
+end
+local function palm(folder: Instance, ctx: Ctx, x: number, z: number, r: Random)
+	-- raised brick bed with a stone coping
+	part(folder, { Name = "PalmBed", shape = "Cylinder", Size = Vector3.new(1.3, 3.4, 3.4), CFrame = stood(ctx.at(x, 0.65, z)), Color = Color3.fromRGB(175, 95, 70), Material = Enum.Material.Brick })
+	part(folder, { Name = "PalmCoping", shape = "Cylinder", Size = Vector3.new(0.18, 3.7, 3.7), CFrame = stood(ctx.at(x, 1.38, z)), Color = Color3.fromRGB(215, 210, 195), Material = Enum.Material.Limestone })
+	part(folder, { Name = "PalmSoil", shape = "Cylinder", Size = Vector3.new(0.1, 3.1, 3.1), CFrame = stood(ctx.at(x, 1.42, z)), Color = SOIL, Material = Enum.Material.Ground })
+	flowers(folder, ctx, x + 0.9, 1.4, z + 0.6, 0.6, 4, r)
+	-- a cabbage palm: a slim leaning trunk (or two) with a burst of spiky leaves
+	local heads = if r:NextNumber() < 0.5 then 2 else 1
+	for h = 1, heads do
+		local lean = CFrame.Angles(math.rad(r:NextNumber(-8, 8)), r:NextNumber(0, math.pi * 2), math.rad(if heads == 2 then (h * 2 - 3) * 12 else r:NextNumber(-6, 6)))
+		local height = r:NextNumber(6.5, 8.5) - (h - 1) * 1.5
+		local base = ctx.at(x, 1.4, z) * lean
+		part(folder, { Name = "PalmTrunk", shape = "Cylinder", Size = Vector3.new(height, 0.5, 0.5), CFrame = stood(base * CFrame.new(0, height / 2, 0)), Color = Color3.fromRGB(125, 105, 80), Material = Enum.Material.Wood })
+		local top = base * CFrame.new(0, height, 0)
+		local leaves = 16
+		for i = 1, leaves do
+			local yaw = i / leaves * math.pi * 2 + r:NextNumber(-0.15, 0.15)
+			local tilt = if i % 2 == 0 then r:NextNumber(20, 45) else r:NextNumber(-35, -5) -- upright and drooping
+			local leaf = CFrame.new(top.Position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(tilt), 0, 0) * CFrame.new(0, 0, -1.1)
+			part(folder, { Name = "PalmLeaf", Size = Vector3.new(0.22, 0.05, 2.4), CFrame = leaf, Color = Color3.fromRGB(85 + r:NextInteger(-10, 10), 125 + r:NextInteger(-10, 15), 60), Material = Enum.Material.Grass, CanCollide = false })
+		end
+	end
+end
+local function bistro(folder: Instance, ctx: Ctx, x: number, z: number)
+	local black = Color3.fromRGB(30, 32, 36)
+	part(folder, { Name = "BistroTop", shape = "Cylinder", Size = Vector3.new(0.12, 2.2, 2.2), CFrame = stood(ctx.at(x, 2.6, z)), Color = Color3.fromRGB(200, 170, 120), Material = Enum.Material.Wood })
+	part(folder, { Name = "BistroStem", shape = "Cylinder", Size = Vector3.new(2.5, 0.16, 0.16), CFrame = stood(ctx.at(x, 1.3, z)), Color = black, Material = Enum.Material.Metal })
+	part(folder, { Name = "BistroFoot", shape = "Cylinder", Size = Vector3.new(0.1, 1.2, 1.2), CFrame = stood(ctx.at(x, 0.35, z)), Color = black, Material = Enum.Material.Metal })
+	for _, side in { -1, 1 } do
+		local cx = x + side * 1.8
+		part(folder, { Name = "BistroSeat", Size = Vector3.new(1.1, 0.12, 1.1), CFrame = ctx.at(cx, 1.6, z), Color = Color3.fromRGB(45, 110, 80), Material = Enum.Material.Metal })
+		part(folder, { Name = "BistroBack", Size = Vector3.new(0.1, 1.3, 1.1), CFrame = ctx.at(cx + side * 0.55, 2.3, z) * CFrame.Angles(0, 0, side * math.rad(-8)), Color = Color3.fromRGB(45, 110, 80), Material = Enum.Material.Metal })
+		for _, dx in { -0.45, 0.45 } do
+			for _, dz in { -0.45, 0.45 } do
+				part(folder, { Name = "BistroLeg", Size = Vector3.new(0.08, 1.55, 0.08), CFrame = ctx.at(cx + dx, 0.78 + 0.2, z + dz), Color = black, Material = Enum.Material.Metal })
+			end
+		end
 	end
 end
 
@@ -11406,24 +11776,8 @@ local builders: { [string]: Builder } = {
 		for side = -1, 1, 2 do
 			part(folder, { Name = "Pole", Size = Vector3.new(0.5, 12, 0.5), CFrame = ctx.at(side * 11, 6, 16), Color = WHITE })
 		end
-		-- string from pole top to pole top; flag corners touch it
-		local points = {}
-		for i = 0, 20 do
-			local t = i / 20
-			table.insert(points, ctx.at(-11 + 22 * t, 11.7 - math.sin(t * math.pi) * 1.2, 16).Position)
-		end
-		Build.rope(folder, points)
-		for i = 0, 9 do
-			local x = -10 + i * 2.2
-			local sag = math.sin((x + 11) / 22 * math.pi) * 1.2
-			part(folder, {
-				Name = "Flag",
-				Size = Vector3.new(0.1, 1, 1),
-				CFrame = ctx.at(x, 11 - sag, 16) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(math.pi / 4, 0, 0),
-				Color = colours[(i % #colours) + 1],
-				CanCollide = false,
-			})
-		end
+		-- cord from pole top to pole top with pennants along it
+		Build.bunting(folder, ctx.at(-11, 11.7, 16).Position, ctx.at(11, 11.7, 16).Position, { sag = 1.2, colours = colours, size = 1.2 })
 	end,
 	kiosk = function() end, -- the Kiosk building itself (see Buildings)
 
@@ -11444,14 +11798,14 @@ local builders: { [string]: Builder } = {
 		fish(folder, at(3.5, y, 5.5) * CFrame.Angles(0, math.pi, 0), 1, Color3.fromRGB(255, 90, 200), Enum.Material.Neon)
 	end,
 	benches = function(folder, ctx)
-		bench(folder, ctx, -13, 14.5, Color3.fromRGB(170, 120, 70))
+		bench(folder, ctx, -19.5, 14.5, Color3.fromRGB(170, 120, 70)) -- clear of the bunting pole
 		bench(folder, ctx, 20.5, 15.5, Color3.fromRGB(170, 120, 70))
 	end,
 	pat = function(folder, ctx)
 		chef(folder, ctx, "pat", Color3.fromRGB(230, 90, 150), "Auntie Pat", 1)
 	end,
 	umbrellas = function(folder, ctx)
-		umbrella(folder, ctx, -13, 14.5, Color3.fromRGB(240, 80, 80))
+		umbrella(folder, ctx, -19.5, 14.5, Color3.fromRGB(240, 80, 80))
 		umbrella(folder, ctx, 20.5, 15.5, Color3.fromRGB(80, 170, 240))
 	end,
 	eggs = function(folder, ctx)
@@ -11513,6 +11867,33 @@ local builders: { [string]: Builder } = {
 					Color = Color3.fromRGB(150 + r:NextInteger(0, 50), 150 + r:NextInteger(0, 40), 150),
 					CanCollide = false,
 				})
+			end
+		end
+	end,
+	tubs = function(folder, ctx)
+		local r = Random.new(11)
+		tub(folder, ctx, -8, 19, r, true)
+		tub(folder, ctx, 8, 19, r, true)
+		tub(folder, ctx, -30, 18, r, false)
+		tub(folder, ctx, 30, 18, r, false)
+	end,
+	borders = function(folder, ctx)
+		local r = Random.new(23)
+		for _, run in { { -30.7, -18, 10 }, { 30.7, -10, 10 } } do
+			local x, z0, z1 = run[1], run[2], run[3]
+			local len = z1 - z0
+			part(folder, { Name = "BorderSoil", Size = Vector3.new(1.8, 0.16, len), CFrame = ctx.at(x, 0.24, (z0 + z1) / 2), Color = SOIL, Material = Enum.Material.Ground, CanCollide = false })
+			part(folder, { Name = "BorderEdge", Size = Vector3.new(0.12, 0.35, len), CFrame = ctx.at(x - math.sign(x) * 0.95, 0.3, (z0 + z1) / 2), Color = Color3.fromRGB(110, 80, 55), Material = Enum.Material.Wood, CanCollide = false })
+			local z = z0 + 1.2
+			local i = 0
+			while z < z1 - 1 do
+				if i % 2 == 0 then
+					part(folder, { Name = "Shrub", shape = "Ball", Size = Vector3.new(1.7, 1.5, 1.7) * r:NextNumber(0.85, 1.15), CFrame = ctx.at(x, 0.85, z), Color = Color3.fromRGB(55, 105 + r:NextInteger(0, 25), 50), Material = Enum.Material.Grass, MaterialVariant = "CodHedge", CanCollide = false })
+				else
+					flowers(folder, ctx, x, 0.3, z, 0.75, 6, r)
+				end
+				z += 1.9
+				i += 1
 			end
 		end
 	end,
@@ -11670,6 +12051,30 @@ local builders: { [string]: Builder } = {
 			})
 		end
 	end,
+	palms = function(folder, ctx)
+		local r = Random.new(37)
+		palm(folder, ctx, -24, 5, r)
+		palm(folder, ctx, 27, 7, r)
+	end,
+	patio = function(folder, ctx)
+		local x0, x1, z0, z1 = -29, -18, -18, -3
+		local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+		part(folder, { Name = "Patio", Size = Vector3.new(x1 - x0, 0.14, z1 - z0), CFrame = ctx.at(cx, 0.27, cz), Color = Color3.fromRGB(205, 195, 175), Material = Enum.Material.Pavement, CanCollide = false })
+		-- a brick kerb round the edge
+		local kerb = Color3.fromRGB(165, 90, 65)
+		for _, e in { { cx, z0, x1 - x0 + 0.4, 0.4 }, { cx, z1, x1 - x0 + 0.4, 0.4 }, { x0, cz, 0.4, z1 - z0 }, { x1, cz, 0.4, z1 - z0 } } do
+			part(folder, { Name = "PatioKerb", Size = Vector3.new(e[3], 0.3, e[4]), CFrame = ctx.at(e[1], 0.3, e[2]), Color = kerb, Material = Enum.Material.Brick, CanCollide = false })
+		end
+		for _, t in { { -26.2, -15.5 }, { -20.8, -15.5 }, { -26.2, -5.5 }, { -20.8, -5.5 } } do
+			bistro(folder, ctx, t[1], t[2])
+		end
+		-- a patio heater: a tall post, a gas bottle base and a reflector hood
+		local steel = Color3.fromRGB(150, 155, 160)
+		part(folder, { Name = "HeaterBase", shape = "Cylinder", Size = Vector3.new(1.4, 1.2, 1.2), CFrame = stood(ctx.at(-18.9, 1.0, -10.5)), Color = steel, Material = Enum.Material.Metal })
+		part(folder, { Name = "HeaterPost", shape = "Cylinder", Size = Vector3.new(5.5, 0.22, 0.22), CFrame = stood(ctx.at(-18.9, 4.4, -10.5)), Color = steel, Material = Enum.Material.Metal })
+		part(folder, { Name = "HeaterBurner", shape = "Cylinder", Size = Vector3.new(0.6, 0.6, 0.6), CFrame = stood(ctx.at(-18.9, 7.3, -10.5)), Color = Color3.fromRGB(255, 120, 40), Material = Enum.Material.Neon })
+		part(folder, { Name = "HeaterHood", shape = "Cylinder", Size = Vector3.new(0.15, 2.6, 2.6), CFrame = stood(ctx.at(-18.9, 7.75, -10.5)), Color = steel, Material = Enum.Material.Metal })
+	end,
 	priya = function(folder, ctx)
 		person(folder, ctx, 7, 12.5, Color3.fromRGB(40, 40, 40), "Priya", 1)
 	end,
@@ -11727,6 +12132,40 @@ local builders: { [string]: Builder } = {
 			Transparency = 0.5,
 		})
 		fish(folder, at(10.5, 3.4, 8.6), 0.6, Color3.fromRGB(230, 160, 60))
+	end,
+	fountain = function(folder, ctx)
+		local x, z = -23.5, -10.5
+		local stone = Color3.fromRGB(215, 210, 198)
+		local water = Color3.fromRGB(90, 160, 190)
+		part(folder, { Name = "FountainBasin", shape = "Cylinder", Size = Vector3.new(1.2, 5.6, 5.6), CFrame = stood(ctx.at(x, 0.85, z)), Color = stone, Material = Enum.Material.Limestone })
+		part(folder, { Name = "FountainRim", shape = "Cylinder", Size = Vector3.new(0.25, 6, 6), CFrame = stood(ctx.at(x, 1.5, z)), Color = stone:Lerp(Color3.new(1, 1, 1), 0.2), Material = Enum.Material.Limestone })
+		part(folder, { Name = "FountainWater", shape = "Cylinder", Size = Vector3.new(0.1, 5.2, 5.2), CFrame = stood(ctx.at(x, 1.5, z)), Color = water, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false })
+		part(folder, { Name = "FountainColumn", shape = "Cylinder", Size = Vector3.new(2.4, 0.9, 0.9), CFrame = stood(ctx.at(x, 2.6, z)), Color = stone, Material = Enum.Material.Limestone })
+		part(folder, { Name = "FountainBowl", shape = "Cylinder", Size = Vector3.new(0.5, 2.6, 2.6), CFrame = stood(ctx.at(x, 3.9, z)), Color = stone, Material = Enum.Material.Limestone })
+		part(folder, { Name = "FountainBowlWater", shape = "Cylinder", Size = Vector3.new(0.06, 2.3, 2.3), CFrame = stood(ctx.at(x, 4.13, z)), Color = water, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false })
+		-- a bronze cod leaping out of the top bowl, spouting water
+		fish(folder, ctx.at(x, 5.1, z) * CFrame.Angles(0, 0, math.rad(-60)), 0.45, Color3.fromRGB(180, 130, 60), Enum.Material.Metal)
+		local spout = part(folder, { Name = "FountainSpout", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = ctx.at(x - 0.5, 6.1, z), Color = water, Transparency = 1, CanCollide = false })
+		local spray = Instance.new("ParticleEmitter")
+		spray.Color = ColorSequence.new(Color3.fromRGB(220, 240, 255))
+		spray.Size = NumberSequence.new(0.25, 0.05)
+		spray.Transparency = NumberSequence.new(0.2, 1)
+		spray.Lifetime = NumberRange.new(0.7, 1)
+		spray.Rate = 40
+		spray.Speed = NumberRange.new(5, 6)
+		spray.SpreadAngle = Vector2.new(12, 12)
+		spray.Acceleration = Vector3.new(0, -18, 0)
+		spray.EmissionDirection = Enum.NormalId.Top
+		spray.Parent = spout
+		-- and little bubblers around the bowl edge
+		for i = 0, 3 do
+			local a = i / 4 * math.pi * 2
+			local jet = part(folder, { Name = "FountainJet", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = ctx.at(x + math.cos(a) * 2.2, 1.6, z + math.sin(a) * 2.2), Color = water, Transparency = 1, CanCollide = false })
+			local p = spray:Clone()
+			p.Rate = 12
+			p.Speed = NumberRange.new(3, 4)
+			p.Parent = jet
+		end
 	end,
 	goldsign = function(folder, ctx)
 		roofSign(folder, ctx, "COD ALMIGHTY", 8.5, 16, 3.6, Color3.fromRGB(40, 30, 10), GOLD)
@@ -12318,6 +12757,8 @@ end
 -- beside the building (tables, the statue, the kids' corner...) are slid
 -- this far further out to the side, away from the walls and each other.
 UpgradeVisuals.SPREAD = 6
+-- Garden upgrades are placed where they go, whatever the building's size.
+local FIXED_IDS: { [string]: boolean } = { tubs = true, borders = true, palms = true, patio = true, fountain = true }
 local PIER_IDS: { [string]: boolean } = {}
 for _, u in Config.Upgrades do
 	if u.stage == "Pier" then
@@ -12326,7 +12767,7 @@ for _, u in Config.Upgrades do
 end
 
 spreadOut = function(folder: Folder, ctx: Ctx, id: string)
-	if PIER_IDS[id] then
+	if PIER_IDS[id] or FIXED_IDS[id] then
 		return
 	end
 	local origin = ctx.at(0, 0, 0)
@@ -12423,7 +12864,7 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="59">
+      <Item class="ModuleScript" referent="61">
         <Properties>
           <string name="Name">Weather</string>
           <string name="Source"><![CDATA[--!strict
@@ -12601,7 +13042,7 @@ return Weather
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="60">
+      <Item class="ModuleScript" referent="62">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -12690,31 +13131,6 @@ local function beachHut(parent: Instance, pos: Vector3, colour: Color3)
 			CFrame = CFrame.new(pos + Vector3.new(0, 8.25, side * 1.75))
 				* CFrame.Angles(0, if side == 1 then math.pi else 0, 0),
 			Color = Color3.fromRGB(250, 250, 250),
-		})
-	end
-end
-
-local function bunting(parent: Instance, a: Vector3, b: Vector3, flags: number)
-	local colours = HUT_COLOURS
-	-- the string the flags hang from (each flag's top corner touches it)
-	local points = {}
-	for i = 0, flags * 2 do
-		local t = i / (flags * 2)
-		table.insert(points, a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * 1.5, 0))
-	end
-	Build.rope(parent, points)
-	for i = 0, flags - 1 do
-		local t = (i + 0.5) / flags
-		local sag = math.sin(t * math.pi) * 1.5
-		local pos = a:Lerp(b, t) - Vector3.new(0, sag + 0.7, 0)
-		Build.part(parent, {
-			Name = "Flag",
-			Size = Vector3.new(0.1, 1, 1),
-			-- a diamond hanging in the line of the string
-			CFrame = CFrame.lookAt(pos, pos + (b - a).Unit) * CFrame.Angles(math.pi / 4, 0, 0),
-			Color = colours[(i % #colours) + 1],
-			CanCollide = false,
-			CastShadow = false,
 		})
 	end
 end
@@ -12894,7 +13310,7 @@ function World.build(): Folder
 		CollectionService:AddTag(lampTop, "RushLamp")
 		local top = Vector3.new(x, 13.6, 14.5)
 		if prev then
-			bunting(deco, prev, top, 8)
+			Build.bunting(deco, prev, top, { sag = 1.4, colours = HUT_COLOURS })
 		end
 		prev = top
 	end
@@ -12957,15 +13373,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="61">
+  <Item class="StarterPlayer" referent="63">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="62">
+    <Item class="StarterPlayerScripts" referent="64">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="63">
+      <Item class="LocalScript" referent="65">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -12997,7 +13413,7 @@ task.spawn(require(script.Life).start)
 task.spawn(require(script.Sky).start)
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="64">
+        <Item class="ModuleScript" referent="66">
           <Properties>
             <string name="Name">Ambience</string>
             <string name="Source"><![CDATA[--!strict
@@ -13365,7 +13781,7 @@ return Ambience
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="65">
+        <Item class="ModuleScript" referent="67">
           <Properties>
             <string name="Name">Celebrate</string>
             <string name="Source"><![CDATA[--!strict
@@ -13500,7 +13916,7 @@ return Celebrate
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="66">
+        <Item class="ModuleScript" referent="68">
           <Properties>
             <string name="Name">ChatTag</string>
             <string name="Source"><![CDATA[--!strict
@@ -13532,7 +13948,7 @@ return ChatTag
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="67">
+        <Item class="ModuleScript" referent="69">
           <Properties>
             <string name="Name">Ctx</string>
             <string name="Source"><![CDATA[--!strict
@@ -13631,7 +14047,7 @@ return Ctx
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="68">
+        <Item class="ModuleScript" referent="70">
           <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
@@ -13760,7 +14176,7 @@ return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="69">
+        <Item class="ModuleScript" referent="71">
           <Properties>
             <string name="Name">Goals</string>
             <string name="Source"><![CDATA[--!strict
@@ -13909,7 +14325,7 @@ return Goals
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="70">
+        <Item class="ModuleScript" referent="72">
           <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
@@ -14154,7 +14570,7 @@ return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="71">
+        <Item class="ModuleScript" referent="73">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -14746,7 +15162,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="72">
+        <Item class="ModuleScript" referent="74">
           <Properties>
             <string name="Name">Interface</string>
             <string name="Source"><![CDATA[--!strict
@@ -14833,7 +15249,7 @@ return Interface
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="73">
+        <Item class="ModuleScript" referent="75">
           <Properties>
             <string name="Name">Life</string>
             <string name="Source"><![CDATA[--!strict
@@ -15591,7 +16007,7 @@ return Life
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="74">
+        <Item class="ModuleScript" referent="76">
           <Properties>
             <string name="Name">Modal</string>
             <string name="Source"><![CDATA[--!strict
@@ -15941,7 +16357,7 @@ return Modal
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="75">
+        <Item class="ModuleScript" referent="77">
           <Properties>
             <string name="Name">NpcAnimator</string>
             <string name="Source"><![CDATA[--!strict
@@ -16126,7 +16542,7 @@ return NpcAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="76">
+        <Item class="ModuleScript" referent="78">
           <Properties>
             <string name="Name">PromptFilter</string>
             <string name="Source"><![CDATA[--!strict
@@ -16222,7 +16638,7 @@ return PromptFilter
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="77">
+        <Item class="ModuleScript" referent="79">
           <Properties>
             <string name="Name">Responsive</string>
             <string name="Source"><![CDATA[--!strict
@@ -16368,7 +16784,7 @@ return Responsive
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="78">
+        <Item class="ModuleScript" referent="80">
           <Properties>
             <string name="Name">Rides</string>
             <string name="Source"><![CDATA[--!strict
@@ -16836,7 +17252,7 @@ return Rides
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="79">
+        <Item class="ModuleScript" referent="81">
           <Properties>
             <string name="Name">Settings</string>
             <string name="Source"><![CDATA[--!strict
@@ -16930,7 +17346,7 @@ return Settings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="80">
+        <Item class="ModuleScript" referent="82">
           <Properties>
             <string name="Name">Shop</string>
             <string name="Source"><![CDATA[--!strict
@@ -17237,7 +17653,7 @@ return Shop
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="81">
+        <Item class="ModuleScript" referent="83">
           <Properties>
             <string name="Name">Sky</string>
             <string name="Source"><![CDATA[--!strict
@@ -17421,7 +17837,7 @@ return Sky
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="82">
+        <Item class="ModuleScript" referent="84">
           <Properties>
             <string name="Name">Sounds</string>
             <string name="Source"><![CDATA[--!strict
@@ -17680,7 +18096,7 @@ return Sounds
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="83">
+        <Item class="ModuleScript" referent="85">
           <Properties>
             <string name="Name">Stats</string>
             <string name="Source"><![CDATA[--!strict
@@ -17808,7 +18224,7 @@ return Stats
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="84">
+        <Item class="ModuleScript" referent="86">
           <Properties>
             <string name="Name">Style</string>
             <string name="Source"><![CDATA[--!strict
@@ -18219,7 +18635,7 @@ return Style
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="85">
+        <Item class="ModuleScript" referent="87">
           <Properties>
             <string name="Name">StylePanel</string>
             <string name="Source"><![CDATA[--!strict
@@ -18435,7 +18851,7 @@ return StylePanel
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="86">
+        <Item class="ModuleScript" referent="88">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
@@ -18623,7 +19039,7 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="87">
+        <Item class="ModuleScript" referent="89">
           <Properties>
             <string name="Name">Traffic</string>
             <string name="Source"><![CDATA[--!strict
@@ -18943,7 +19359,7 @@ return Traffic
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="88">
+        <Item class="ModuleScript" referent="90">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -19144,7 +19560,7 @@ return Tutorial
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="89">
+        <Item class="ModuleScript" referent="91">
           <Properties>
             <string name="Name">Wildlife</string>
             <string name="Source"><![CDATA[--!strict
@@ -19297,7 +19713,7 @@ return Wildlife
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="90">
+  <Item class="Workspace" referent="92">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>

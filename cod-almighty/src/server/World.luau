@@ -88,31 +88,6 @@ local function beachHut(parent: Instance, pos: Vector3, colour: Color3)
 	end
 end
 
-local function bunting(parent: Instance, a: Vector3, b: Vector3, flags: number)
-	local colours = HUT_COLOURS
-	-- the string the flags hang from (each flag's top corner touches it)
-	local points = {}
-	for i = 0, flags * 2 do
-		local t = i / (flags * 2)
-		table.insert(points, a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * 1.5, 0))
-	end
-	Build.rope(parent, points)
-	for i = 0, flags - 1 do
-		local t = (i + 0.5) / flags
-		local sag = math.sin(t * math.pi) * 1.5
-		local pos = a:Lerp(b, t) - Vector3.new(0, sag + 0.7, 0)
-		Build.part(parent, {
-			Name = "Flag",
-			Size = Vector3.new(0.1, 1, 1),
-			-- a diamond hanging in the line of the string
-			CFrame = CFrame.lookAt(pos, pos + (b - a).Unit) * CFrame.Angles(math.pi / 4, 0, 0),
-			Color = colours[(i % #colours) + 1],
-			CanCollide = false,
-			CastShadow = false,
-		})
-	end
-end
-
 function World.build(): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = "Seafront"
@@ -288,7 +263,7 @@ function World.build(): Folder
 		CollectionService:AddTag(lampTop, "RushLamp")
 		local top = Vector3.new(x, 13.6, 14.5)
 		if prev then
-			bunting(deco, prev, top, 8)
+			Build.bunting(deco, prev, top, { sag = 1.4, colours = HUT_COLOURS })
 		end
 		prev = top
 	end

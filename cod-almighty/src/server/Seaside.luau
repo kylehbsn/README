@@ -847,15 +847,7 @@ function Seaside.build(parent: Instance)
 	stall(west, Vector3.new(-336, 0, 58), "DOUGHNUTS", Color3.fromRGB(240, 130, 190), "doughnuts")
 	-- bunting criss-crossing the fair
 	for _, pair in { { Vector3.new(-462, 9, 22), Vector3.new(-350, 9, 22) }, { Vector3.new(-460, 9, 26), Vector3.new(-440, 9, 52) } } do
-		local pts = {}
-		for i = 0, 16 do
-			local t = i / 16
-			table.insert(pts, pair[1]:Lerp(pair[2], t) - Vector3.new(0, math.sin(t * math.pi) * 1.2, 0))
-		end
-		Build.rope(west, pts)
-		for i = 1, 15 do
-			trim(west, { Name = "Bunting", shape = "Wedge", Size = Vector3.new(0.05, 1, 0.8), CFrame = CFrame.new(pts[i + 1] - Vector3.new(0, 0.6, 0)) * CFrame.Angles(math.pi, 0, 0), Color = ({ RED, YELLOW, BLUE, WHITE })[(i % 4) + 1] })
-		end
+		Build.bunting(west, pair[1], pair[2], { sag = 1.2, colours = { RED, YELLOW, BLUE, WHITE } })
 	end
 	for _, x in { -462, -350 } do
 		trim(west, { Name = "BuntingPole", Size = Vector3.new(0.3, 9, 0.3), CFrame = CFrame.new(x, 4.5, 22), Color = WHITE })

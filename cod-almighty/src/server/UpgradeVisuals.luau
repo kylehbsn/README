@@ -88,11 +88,14 @@ local STAFF_SKINS = {
 -- style "guard" = sunglasses, no apron (Big Ron); otherwise a chef.
 local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt: Color3, name: string, scale: number, style: string?, y0: number): boolean
 	local skin = STAFF_SKINS[(#name % #STAFF_SKINS) + 1]
+	local guard = style == "guard"
 	local model = Rigs.rig({
 		skin = skin,
-		shirt = shirt,
-		trousers = Color3.fromRGB(45, 50, 70),
+		shirt = if guard then Color3.fromRGB(30, 34, 45) else shirt,
+		trousers = if guard then Color3.fromRGB(28, 28, 32) else Color3.fromRGB(45, 50, 70),
+		shoes = if guard then Color3.fromRGB(20, 18, 18) else nil,
 		scale = scale,
+		build = if guard then 3 else nil,
 	})
 	if not model then
 		return false
@@ -111,17 +114,52 @@ local function rigPerson(folder: Instance, ctx: Ctx, x: number, z: number, shirt
 		Rigs.attach(model, onPart, p, offset * Rigs.shape(p, kind))
 		return p
 	end
-	if style == "guard" then
-		piece(Vector3.new(hs.X * 0.9, hs.Y * 0.18, 0.1), Color3.fromRGB(15, 15, 20), "Head", CFrame.new(0, hs.Y * 0.08, -hs.Z * 0.5 - 0.03))
-		-- hi-vis jacket with reflective stripes
-		local hiVis = Color3.fromRGB(215, 255, 40)
-		piece(Vector3.new(ts.X * 1.06, ts.Y * 0.98, ts.Z * 1.1), hiVis, "UpperTorso", CFrame.new(0, -ts.Y * 0.02, 0))
-		for _, y in { -0.18, 0.12 } do
-			piece(Vector3.new(ts.X * 1.08, ts.Y * 0.08, ts.Z * 1.12), Color3.fromRGB(220, 225, 230), "UpperTorso", CFrame.new(0, ts.Y * y, 0), nil, Enum.Material.Neon)
+	if guard then
+		local dark = Color3.fromRGB(18, 18, 22)
+		local hiVis = Color3.fromRGB(205, 245, 40)
+		local silver = Color3.fromRGB(215, 220, 225)
+		-- wraparound shades
+		piece(Vector3.new(hs.X * 0.92, hs.Y * 0.15, 0.08), dark, "Head", CFrame.new(0, hs.Y * 0.1, -hs.Z * 0.5 - 0.02), nil, Enum.Material.Glass)
+		piece(Vector3.new(0.05, 0.05, hs.Z * 0.6), dark, "Head", CFrame.new(-hs.X * 0.47, hs.Y * 0.1, -hs.Z * 0.2))
+		piece(Vector3.new(0.05, 0.05, hs.Z * 0.6), dark, "Head", CFrame.new(hs.X * 0.47, hs.Y * 0.1, -hs.Z * 0.2))
+		-- earpiece with its curly wire down to the collar
+		piece(Vector3.new(0.12, 0.16, 0.12), dark, "Head", CFrame.new(hs.X * 0.5, 0, 0.05))
+		piece(Vector3.new(0.04, ts.Y * 0.45, 0.04), Color3.fromRGB(230, 230, 230), "UpperTorso", CFrame.new(ts.X * 0.3, ts.Y * 0.42, ts.Z * 0.3) * CFrame.Angles(0, 0, math.rad(-10)))
+		-- hi-vis waistcoat: a back panel and two front panels open at the zip
+		local vestT = 0.06
+		local back = piece(Vector3.new(ts.X * 1.04, ts.Y * 0.92, vestT), hiVis, "UpperTorso", CFrame.new(0, -ts.Y * 0.04, ts.Z * 0.5 + vestT / 2), nil, Enum.Material.Fabric)
+		for _, side in { -1, 1 } do
+			piece(Vector3.new(ts.X * 0.44, ts.Y * 0.92, vestT), hiVis, "UpperTorso", CFrame.new(side * ts.X * 0.29, -ts.Y * 0.04, -ts.Z * 0.5 - vestT / 2), nil, Enum.Material.Fabric)
+			piece(Vector3.new(vestT, ts.Y * 0.92, ts.Z * 1.0), hiVis, "UpperTorso", CFrame.new(side * (ts.X * 0.5 + vestT / 2), -ts.Y * 0.04, 0), nil, Enum.Material.Fabric)
+			-- reflective braces over the shoulders
+			piece(Vector3.new(ts.X * 0.1, ts.Y * 0.95, vestT + 0.02), silver, "UpperTorso", CFrame.new(side * ts.X * 0.22, -ts.Y * 0.02, -ts.Z * 0.5 - vestT / 2), nil, Enum.Material.Foil)
+			piece(Vector3.new(ts.X * 0.1, ts.Y * 0.95, vestT + 0.02), silver, "UpperTorso", CFrame.new(side * ts.X * 0.22, -ts.Y * 0.02, ts.Z * 0.5 + vestT / 2), nil, Enum.Material.Foil)
 		end
-		local vest = piece(Vector3.new(ts.X * 0.5, ts.Y * 0.2, 0.05), Color3.fromRGB(20, 20, 25), "UpperTorso", CFrame.new(0, ts.Y * 0.33, ts.Z * 0.56 + 0.03))
-		local back = Build.label(vest, Enum.NormalId.Back, "SECURITY", Color3.new(1, 1, 1))
-		back.Font = Enum.Font.GothamBlack
+		-- two reflective bands right round
+		for _, y in { -0.3, -0.1 } do
+			piece(Vector3.new(ts.X * 1.1, ts.Y * 0.07, ts.Z * 1.16), silver, "UpperTorso", CFrame.new(0, ts.Y * y, 0), nil, Enum.Material.Foil)
+		end
+		-- radio clipped to the chest, with its aerial
+		piece(Vector3.new(0.32, 0.5, 0.14), dark, "UpperTorso", CFrame.new(-ts.X * 0.28, ts.Y * 0.18, -ts.Z * 0.5 - 0.14))
+		piece(Vector3.new(0.05, 0.35, 0.05), dark, "UpperTorso", CFrame.new(-ts.X * 0.33, ts.Y * 0.18 + 0.42, -ts.Z * 0.5 - 0.14))
+		-- SECURITY across the back
+		local tag = Build.label(back, Enum.NormalId.Back, "SECURITY", Color3.fromRGB(20, 20, 25))
+		tag.Font = Enum.Font.GothamBlack
+		-- utility belt with pouches
+		local ls = Rigs.size(model, "LowerTorso")
+		for _, px in { -0.32, 0.32 } do
+			piece(Vector3.new(0.3, 0.35, 0.22), dark, "LowerTorso", CFrame.new(ls.X * px, ls.Y * 0.2, -ls.Z * 0.5 - 0.1), nil, Enum.Material.Leather)
+		end
+		-- chunky boots
+		for _, side in { "Left", "Right" } do
+			local f = Rigs.size(model, side .. "Foot")
+			piece(Vector3.new(f.X * 1.12, f.Y * 0.9, f.Z * 1.15), dark, side .. "Foot", CFrame.new(0, f.Y * 0.05, -0.05), nil, Enum.Material.Leather)
+		end
+		-- and his gull-scaring flag on a short pole, held up in his right hand
+		local hand = Rigs.size(model, "RightHand")
+		piece(Vector3.new(3.2, 0.1, 0.1), Color3.fromRGB(240, 240, 240), "RightHand", CFrame.new(hand.X * 0.75, 1.2, 0), "cylinder")
+		piece(Vector3.new(0.04, 0.9, 1.3), Color3.fromRGB(240, 60, 50), "RightHand", CFrame.new(hand.X * 0.75, 2.35, 0.7), nil, Enum.Material.Fabric)
+		piece(Vector3.new(0.045, 0.3, 1.3), Color3.fromRGB(250, 250, 245), "RightHand", CFrame.new(hand.X * 0.75, 2.35, 0.7), nil, Enum.Material.Fabric)
 		model:SetAttribute("Staff", "guard")
 	else
 		-- chef's hat: a band, then a puffy top, sitting on the head
@@ -235,6 +273,83 @@ local function roofSign(folder: Instance, ctx: Ctx, text: string, y: number, w: 
 			CFrame = ctx.at(x, ctx.info.roofY + legHeight / 2, 6.8),
 			Color = STEEL,
 		})
+	end
+end
+
+-- Garden kit for the outdoor upgrades -------------------------------------
+local LEAF = Color3.fromRGB(70, 125, 55)
+local SOIL = Color3.fromRGB(70, 50, 35)
+local BLOOMS = {
+	Color3.fromRGB(235, 60, 90),
+	Color3.fromRGB(250, 200, 50),
+	Color3.fromRGB(150, 90, 220),
+	Color3.fromRGB(250, 250, 245),
+	Color3.fromRGB(255, 130, 60),
+}
+local function stood(cf: CFrame): CFrame
+	return cf * CFrame.Angles(0, 0, math.pi / 2)
+end
+local function flowers(folder: Instance, ctx: Ctx, x: number, y: number, z: number, spread: number, n: number, r: Random)
+	part(folder, { Name = "Foliage", shape = "Ball", Size = Vector3.new(spread * 1.6, spread * 0.8, spread * 1.6), CFrame = ctx.at(x, y + spread * 0.25, z), Color = LEAF, Material = Enum.Material.Grass, MaterialVariant = "CodHedge", CanCollide = false })
+	local colour = BLOOMS[r:NextInteger(1, #BLOOMS)]
+	for _ = 1, n do
+		local a = r:NextNumber(0, math.pi * 2)
+		local d = r:NextNumber(0, spread * 0.65)
+		local b = r:NextNumber(0.28, 0.4)
+		part(folder, { Name = "Bloom", shape = "Ball", Size = Vector3.new(b, b * 0.7, b), CFrame = ctx.at(x + math.cos(a) * d, y + spread * 0.5 + r:NextNumber(0, 0.2), z + math.sin(a) * d), Color = colour, CanCollide = false, CastShadow = false })
+	end
+end
+local function tub(folder: Instance, ctx: Ctx, x: number, z: number, r: Random, topiary: boolean)
+	local wood = Color3.fromRGB(120, 80, 50)
+	part(folder, { Name = "Tub", shape = "Cylinder", Size = Vector3.new(1.5, 2.4, 2.4), CFrame = stood(ctx.at(x, 0.75, z)), Color = wood, Material = Enum.Material.Wood })
+	for _, y in { 0.35, 1.2 } do
+		part(folder, { Name = "TubHoop", shape = "Cylinder", Size = Vector3.new(0.15, 2.5, 2.5), CFrame = stood(ctx.at(x, y, z)), Color = Color3.fromRGB(50, 50, 55), Material = Enum.Material.Metal })
+	end
+	part(folder, { Name = "TubSoil", shape = "Cylinder", Size = Vector3.new(0.1, 2.15, 2.15), CFrame = stood(ctx.at(x, 1.45, z)), Color = SOIL, Material = Enum.Material.Ground })
+	if topiary then
+		part(folder, { Name = "TopiaryStem", shape = "Cylinder", Size = Vector3.new(2.6, 0.18, 0.18), CFrame = stood(ctx.at(x, 2.7, z)), Color = Color3.fromRGB(100, 70, 45), Material = Enum.Material.Wood })
+		part(folder, { Name = "Topiary", shape = "Ball", Size = Vector3.new(2.2, 2.2, 2.2), CFrame = ctx.at(x, 4.5, z), Color = Color3.fromRGB(55, 110, 50), Material = Enum.Material.Grass, MaterialVariant = "CodHedge" })
+	else
+		flowers(folder, ctx, x, 1.45, z, 1.1, 9, r)
+	end
+end
+local function palm(folder: Instance, ctx: Ctx, x: number, z: number, r: Random)
+	-- raised brick bed with a stone coping
+	part(folder, { Name = "PalmBed", shape = "Cylinder", Size = Vector3.new(1.3, 3.4, 3.4), CFrame = stood(ctx.at(x, 0.65, z)), Color = Color3.fromRGB(175, 95, 70), Material = Enum.Material.Brick })
+	part(folder, { Name = "PalmCoping", shape = "Cylinder", Size = Vector3.new(0.18, 3.7, 3.7), CFrame = stood(ctx.at(x, 1.38, z)), Color = Color3.fromRGB(215, 210, 195), Material = Enum.Material.Limestone })
+	part(folder, { Name = "PalmSoil", shape = "Cylinder", Size = Vector3.new(0.1, 3.1, 3.1), CFrame = stood(ctx.at(x, 1.42, z)), Color = SOIL, Material = Enum.Material.Ground })
+	flowers(folder, ctx, x + 0.9, 1.4, z + 0.6, 0.6, 4, r)
+	-- a cabbage palm: a slim leaning trunk (or two) with a burst of spiky leaves
+	local heads = if r:NextNumber() < 0.5 then 2 else 1
+	for h = 1, heads do
+		local lean = CFrame.Angles(math.rad(r:NextNumber(-8, 8)), r:NextNumber(0, math.pi * 2), math.rad(if heads == 2 then (h * 2 - 3) * 12 else r:NextNumber(-6, 6)))
+		local height = r:NextNumber(6.5, 8.5) - (h - 1) * 1.5
+		local base = ctx.at(x, 1.4, z) * lean
+		part(folder, { Name = "PalmTrunk", shape = "Cylinder", Size = Vector3.new(height, 0.5, 0.5), CFrame = stood(base * CFrame.new(0, height / 2, 0)), Color = Color3.fromRGB(125, 105, 80), Material = Enum.Material.Wood })
+		local top = base * CFrame.new(0, height, 0)
+		local leaves = 16
+		for i = 1, leaves do
+			local yaw = i / leaves * math.pi * 2 + r:NextNumber(-0.15, 0.15)
+			local tilt = if i % 2 == 0 then r:NextNumber(20, 45) else r:NextNumber(-35, -5) -- upright and drooping
+			local leaf = CFrame.new(top.Position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(tilt), 0, 0) * CFrame.new(0, 0, -1.1)
+			part(folder, { Name = "PalmLeaf", Size = Vector3.new(0.22, 0.05, 2.4), CFrame = leaf, Color = Color3.fromRGB(85 + r:NextInteger(-10, 10), 125 + r:NextInteger(-10, 15), 60), Material = Enum.Material.Grass, CanCollide = false })
+		end
+	end
+end
+local function bistro(folder: Instance, ctx: Ctx, x: number, z: number)
+	local black = Color3.fromRGB(30, 32, 36)
+	part(folder, { Name = "BistroTop", shape = "Cylinder", Size = Vector3.new(0.12, 2.2, 2.2), CFrame = stood(ctx.at(x, 2.6, z)), Color = Color3.fromRGB(200, 170, 120), Material = Enum.Material.Wood })
+	part(folder, { Name = "BistroStem", shape = "Cylinder", Size = Vector3.new(2.5, 0.16, 0.16), CFrame = stood(ctx.at(x, 1.3, z)), Color = black, Material = Enum.Material.Metal })
+	part(folder, { Name = "BistroFoot", shape = "Cylinder", Size = Vector3.new(0.1, 1.2, 1.2), CFrame = stood(ctx.at(x, 0.35, z)), Color = black, Material = Enum.Material.Metal })
+	for _, side in { -1, 1 } do
+		local cx = x + side * 1.8
+		part(folder, { Name = "BistroSeat", Size = Vector3.new(1.1, 0.12, 1.1), CFrame = ctx.at(cx, 1.6, z), Color = Color3.fromRGB(45, 110, 80), Material = Enum.Material.Metal })
+		part(folder, { Name = "BistroBack", Size = Vector3.new(0.1, 1.3, 1.1), CFrame = ctx.at(cx + side * 0.55, 2.3, z) * CFrame.Angles(0, 0, side * math.rad(-8)), Color = Color3.fromRGB(45, 110, 80), Material = Enum.Material.Metal })
+		for _, dx in { -0.45, 0.45 } do
+			for _, dz in { -0.45, 0.45 } do
+				part(folder, { Name = "BistroLeg", Size = Vector3.new(0.08, 1.55, 0.08), CFrame = ctx.at(cx + dx, 0.78 + 0.2, z + dz), Color = black, Material = Enum.Material.Metal })
+			end
+		end
 	end
 end
 
@@ -387,24 +502,8 @@ local builders: { [string]: Builder } = {
 		for side = -1, 1, 2 do
 			part(folder, { Name = "Pole", Size = Vector3.new(0.5, 12, 0.5), CFrame = ctx.at(side * 11, 6, 16), Color = WHITE })
 		end
-		-- string from pole top to pole top; flag corners touch it
-		local points = {}
-		for i = 0, 20 do
-			local t = i / 20
-			table.insert(points, ctx.at(-11 + 22 * t, 11.7 - math.sin(t * math.pi) * 1.2, 16).Position)
-		end
-		Build.rope(folder, points)
-		for i = 0, 9 do
-			local x = -10 + i * 2.2
-			local sag = math.sin((x + 11) / 22 * math.pi) * 1.2
-			part(folder, {
-				Name = "Flag",
-				Size = Vector3.new(0.1, 1, 1),
-				CFrame = ctx.at(x, 11 - sag, 16) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(math.pi / 4, 0, 0),
-				Color = colours[(i % #colours) + 1],
-				CanCollide = false,
-			})
-		end
+		-- cord from pole top to pole top with pennants along it
+		Build.bunting(folder, ctx.at(-11, 11.7, 16).Position, ctx.at(11, 11.7, 16).Position, { sag = 1.2, colours = colours, size = 1.2 })
 	end,
 	kiosk = function() end, -- the Kiosk building itself (see Buildings)
 
@@ -425,14 +524,14 @@ local builders: { [string]: Builder } = {
 		fish(folder, at(3.5, y, 5.5) * CFrame.Angles(0, math.pi, 0), 1, Color3.fromRGB(255, 90, 200), Enum.Material.Neon)
 	end,
 	benches = function(folder, ctx)
-		bench(folder, ctx, -13, 14.5, Color3.fromRGB(170, 120, 70))
+		bench(folder, ctx, -19.5, 14.5, Color3.fromRGB(170, 120, 70)) -- clear of the bunting pole
 		bench(folder, ctx, 20.5, 15.5, Color3.fromRGB(170, 120, 70))
 	end,
 	pat = function(folder, ctx)
 		chef(folder, ctx, "pat", Color3.fromRGB(230, 90, 150), "Auntie Pat", 1)
 	end,
 	umbrellas = function(folder, ctx)
-		umbrella(folder, ctx, -13, 14.5, Color3.fromRGB(240, 80, 80))
+		umbrella(folder, ctx, -19.5, 14.5, Color3.fromRGB(240, 80, 80))
 		umbrella(folder, ctx, 20.5, 15.5, Color3.fromRGB(80, 170, 240))
 	end,
 	eggs = function(folder, ctx)
@@ -494,6 +593,33 @@ local builders: { [string]: Builder } = {
 					Color = Color3.fromRGB(150 + r:NextInteger(0, 50), 150 + r:NextInteger(0, 40), 150),
 					CanCollide = false,
 				})
+			end
+		end
+	end,
+	tubs = function(folder, ctx)
+		local r = Random.new(11)
+		tub(folder, ctx, -8, 19, r, true)
+		tub(folder, ctx, 8, 19, r, true)
+		tub(folder, ctx, -30, 18, r, false)
+		tub(folder, ctx, 30, 18, r, false)
+	end,
+	borders = function(folder, ctx)
+		local r = Random.new(23)
+		for _, run in { { -30.7, -18, 10 }, { 30.7, -10, 10 } } do
+			local x, z0, z1 = run[1], run[2], run[3]
+			local len = z1 - z0
+			part(folder, { Name = "BorderSoil", Size = Vector3.new(1.8, 0.16, len), CFrame = ctx.at(x, 0.24, (z0 + z1) / 2), Color = SOIL, Material = Enum.Material.Ground, CanCollide = false })
+			part(folder, { Name = "BorderEdge", Size = Vector3.new(0.12, 0.35, len), CFrame = ctx.at(x - math.sign(x) * 0.95, 0.3, (z0 + z1) / 2), Color = Color3.fromRGB(110, 80, 55), Material = Enum.Material.Wood, CanCollide = false })
+			local z = z0 + 1.2
+			local i = 0
+			while z < z1 - 1 do
+				if i % 2 == 0 then
+					part(folder, { Name = "Shrub", shape = "Ball", Size = Vector3.new(1.7, 1.5, 1.7) * r:NextNumber(0.85, 1.15), CFrame = ctx.at(x, 0.85, z), Color = Color3.fromRGB(55, 105 + r:NextInteger(0, 25), 50), Material = Enum.Material.Grass, MaterialVariant = "CodHedge", CanCollide = false })
+				else
+					flowers(folder, ctx, x, 0.3, z, 0.75, 6, r)
+				end
+				z += 1.9
+				i += 1
 			end
 		end
 	end,
@@ -651,6 +777,30 @@ local builders: { [string]: Builder } = {
 			})
 		end
 	end,
+	palms = function(folder, ctx)
+		local r = Random.new(37)
+		palm(folder, ctx, -24, 5, r)
+		palm(folder, ctx, 27, 7, r)
+	end,
+	patio = function(folder, ctx)
+		local x0, x1, z0, z1 = -29, -18, -18, -3
+		local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+		part(folder, { Name = "Patio", Size = Vector3.new(x1 - x0, 0.14, z1 - z0), CFrame = ctx.at(cx, 0.27, cz), Color = Color3.fromRGB(205, 195, 175), Material = Enum.Material.Pavement, CanCollide = false })
+		-- a brick kerb round the edge
+		local kerb = Color3.fromRGB(165, 90, 65)
+		for _, e in { { cx, z0, x1 - x0 + 0.4, 0.4 }, { cx, z1, x1 - x0 + 0.4, 0.4 }, { x0, cz, 0.4, z1 - z0 }, { x1, cz, 0.4, z1 - z0 } } do
+			part(folder, { Name = "PatioKerb", Size = Vector3.new(e[3], 0.3, e[4]), CFrame = ctx.at(e[1], 0.3, e[2]), Color = kerb, Material = Enum.Material.Brick, CanCollide = false })
+		end
+		for _, t in { { -26.2, -15.5 }, { -20.8, -15.5 }, { -26.2, -5.5 }, { -20.8, -5.5 } } do
+			bistro(folder, ctx, t[1], t[2])
+		end
+		-- a patio heater: a tall post, a gas bottle base and a reflector hood
+		local steel = Color3.fromRGB(150, 155, 160)
+		part(folder, { Name = "HeaterBase", shape = "Cylinder", Size = Vector3.new(1.4, 1.2, 1.2), CFrame = stood(ctx.at(-18.9, 1.0, -10.5)), Color = steel, Material = Enum.Material.Metal })
+		part(folder, { Name = "HeaterPost", shape = "Cylinder", Size = Vector3.new(5.5, 0.22, 0.22), CFrame = stood(ctx.at(-18.9, 4.4, -10.5)), Color = steel, Material = Enum.Material.Metal })
+		part(folder, { Name = "HeaterBurner", shape = "Cylinder", Size = Vector3.new(0.6, 0.6, 0.6), CFrame = stood(ctx.at(-18.9, 7.3, -10.5)), Color = Color3.fromRGB(255, 120, 40), Material = Enum.Material.Neon })
+		part(folder, { Name = "HeaterHood", shape = "Cylinder", Size = Vector3.new(0.15, 2.6, 2.6), CFrame = stood(ctx.at(-18.9, 7.75, -10.5)), Color = steel, Material = Enum.Material.Metal })
+	end,
 	priya = function(folder, ctx)
 		person(folder, ctx, 7, 12.5, Color3.fromRGB(40, 40, 40), "Priya", 1)
 	end,
@@ -708,6 +858,40 @@ local builders: { [string]: Builder } = {
 			Transparency = 0.5,
 		})
 		fish(folder, at(10.5, 3.4, 8.6), 0.6, Color3.fromRGB(230, 160, 60))
+	end,
+	fountain = function(folder, ctx)
+		local x, z = -23.5, -10.5
+		local stone = Color3.fromRGB(215, 210, 198)
+		local water = Color3.fromRGB(90, 160, 190)
+		part(folder, { Name = "FountainBasin", shape = "Cylinder", Size = Vector3.new(1.2, 5.6, 5.6), CFrame = stood(ctx.at(x, 0.85, z)), Color = stone, Material = Enum.Material.Limestone })
+		part(folder, { Name = "FountainRim", shape = "Cylinder", Size = Vector3.new(0.25, 6, 6), CFrame = stood(ctx.at(x, 1.5, z)), Color = stone:Lerp(Color3.new(1, 1, 1), 0.2), Material = Enum.Material.Limestone })
+		part(folder, { Name = "FountainWater", shape = "Cylinder", Size = Vector3.new(0.1, 5.2, 5.2), CFrame = stood(ctx.at(x, 1.5, z)), Color = water, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false })
+		part(folder, { Name = "FountainColumn", shape = "Cylinder", Size = Vector3.new(2.4, 0.9, 0.9), CFrame = stood(ctx.at(x, 2.6, z)), Color = stone, Material = Enum.Material.Limestone })
+		part(folder, { Name = "FountainBowl", shape = "Cylinder", Size = Vector3.new(0.5, 2.6, 2.6), CFrame = stood(ctx.at(x, 3.9, z)), Color = stone, Material = Enum.Material.Limestone })
+		part(folder, { Name = "FountainBowlWater", shape = "Cylinder", Size = Vector3.new(0.06, 2.3, 2.3), CFrame = stood(ctx.at(x, 4.13, z)), Color = water, Material = Enum.Material.Glass, Transparency = 0.25, CanCollide = false })
+		-- a bronze cod leaping out of the top bowl, spouting water
+		fish(folder, ctx.at(x, 5.1, z) * CFrame.Angles(0, 0, math.rad(-60)), 0.45, Color3.fromRGB(180, 130, 60), Enum.Material.Metal)
+		local spout = part(folder, { Name = "FountainSpout", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = ctx.at(x - 0.5, 6.1, z), Color = water, Transparency = 1, CanCollide = false })
+		local spray = Instance.new("ParticleEmitter")
+		spray.Color = ColorSequence.new(Color3.fromRGB(220, 240, 255))
+		spray.Size = NumberSequence.new(0.25, 0.05)
+		spray.Transparency = NumberSequence.new(0.2, 1)
+		spray.Lifetime = NumberRange.new(0.7, 1)
+		spray.Rate = 40
+		spray.Speed = NumberRange.new(5, 6)
+		spray.SpreadAngle = Vector2.new(12, 12)
+		spray.Acceleration = Vector3.new(0, -18, 0)
+		spray.EmissionDirection = Enum.NormalId.Top
+		spray.Parent = spout
+		-- and little bubblers around the bowl edge
+		for i = 0, 3 do
+			local a = i / 4 * math.pi * 2
+			local jet = part(folder, { Name = "FountainJet", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = ctx.at(x + math.cos(a) * 2.2, 1.6, z + math.sin(a) * 2.2), Color = water, Transparency = 1, CanCollide = false })
+			local p = spray:Clone()
+			p.Rate = 12
+			p.Speed = NumberRange.new(3, 4)
+			p.Parent = jet
+		end
 	end,
 	goldsign = function(folder, ctx)
 		roofSign(folder, ctx, "COD ALMIGHTY", 8.5, 16, 3.6, Color3.fromRGB(40, 30, 10), GOLD)
@@ -1299,6 +1483,8 @@ end
 -- beside the building (tables, the statue, the kids' corner...) are slid
 -- this far further out to the side, away from the walls and each other.
 UpgradeVisuals.SPREAD = 6
+-- Garden upgrades are placed where they go, whatever the building's size.
+local FIXED_IDS: { [string]: boolean } = { tubs = true, borders = true, palms = true, patio = true, fountain = true }
 local PIER_IDS: { [string]: boolean } = {}
 for _, u in Config.Upgrades do
 	if u.stage == "Pier" then
@@ -1307,7 +1493,7 @@ for _, u in Config.Upgrades do
 end
 
 spreadOut = function(folder: Folder, ctx: Ctx, id: string)
-	if PIER_IDS[id] then
+	if PIER_IDS[id] or FIXED_IDS[id] then
 		return
 	end
 	local origin = ctx.at(0, 0, 0)

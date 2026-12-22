@@ -117,7 +117,7 @@ end
 local floating = {}
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
-local HOVER = { "Bunting", "Flag", "Cloud", "Gull", "Beam", "Light", "Glow", "Sign", "Wire", "Lamp", "Rope", "Sky", "Balloon", "Kite", "Bird" }
+local HOVER = { "Bunting", "Pennant", "Leaf", "Bloom", "Fountain", "Flag", "Cloud", "Gull", "Beam", "Light", "Glow", "Sign", "Wire", "Lamp", "Rope", "Sky", "Balloon", "Kite", "Bird" }
 local checked = 0
 for _, d in workspace:GetDescendants() do
 	if d:IsA("BasePart") and d.Anchored and d.Transparency < 0.5 and d.Size.Magnitude > 1.5 and checked < 6000 then

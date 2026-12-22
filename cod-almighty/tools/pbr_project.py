@@ -27,6 +27,8 @@ VARIANTS = [
     ("CodMetal", "Metal", "metal", 6, "Organic", True),
     ("CodEarth", "Ground", "earth", 12, "Organic", True),
     ("CodGranite", "Granite", "granite", 4, "Organic", True),
+    ("CodCotton", "Fabric", "cotton", 1.5, "Regular", True),
+    ("CodDenim", "Fabric", "denim", 1.5, "Regular", False),
 ]
 
 

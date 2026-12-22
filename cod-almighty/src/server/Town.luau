@@ -445,12 +445,13 @@ function Town.cliff(parent: Instance, centre: Vector3, width: number, r: Random)
 	local chunks = math.floor(width / 18)
 	for k = 0, chunks do
 		local x = centre.X - width / 2 + k * (width / chunks) + r:NextNumber(-4, 4)
-		local h = r:NextNumber(36, 43) -- rock tops at y 32..39, under the plateau
+		local h = r:NextNumber(47, 54) -- rock tops at y 32..39, under the plateau
 		local depth = r:NextNumber(60, 74)
 		solid(parent, {
 			Name = "CliffRock",
+			-- down to the sea bed (y -15), so the cliff stands on something
 			Size = Vector3.new(r:NextNumber(20, 30), h, depth),
-			CFrame = CFrame.new(x, h / 2 - 4, centre.Z + r:NextNumber(-5, 5)) * CFrame.Angles(math.rad(r:NextNumber(-4, 4)), math.rad(r:NextNumber(-12, 12)), math.rad(r:NextNumber(-3, 3))),
+			CFrame = CFrame.new(x, h / 2 - 15, centre.Z + r:NextNumber(-5, 5)) * CFrame.Angles(math.rad(r:NextNumber(-4, 4)), math.rad(r:NextNumber(-12, 12)), math.rad(r:NextNumber(-3, 3))),
 			Color = chalk[r:NextInteger(1, #chalk)],
 			Material = Enum.Material.Limestone,
 		})

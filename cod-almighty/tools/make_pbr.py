@@ -544,3 +544,34 @@ def granite():
 for fn in [brick, stone, cobble, slate, clay, render, paving, asphalt, grass, hedge, sand, planks, wood, concrete, metal, earth, granite]:
     if not ONLY or fn.__name__ in ONLY:
         fn()
+
+
+def cotton():
+    """Plain-weave cotton: tiny over-under threads, a little slub and fuzz."""
+    yy, xx = np.mgrid[0:N, 0:N].astype(float)
+    period = 8
+    warp = np.sin(xx / period * 2 * math.pi) * 0.5 + 0.5
+    weft = np.sin(yy / period * 2 * math.pi) * 0.5 + 0.5
+    over = ((np.floor(xx / period) + np.floor(yy / period)) % 2)
+    height = np.where(over > 0, warp, weft) * 0.6 + 0.2 * noise(N, N, 64, 2, seed=171)
+    slub = blur(noise(N, N, 128, 2, seed=172), (0.5, 4))
+    colour = grey(0.86 + 0.08 * height + 0.06 * slub)
+    rough = 0.92 + 0.05 * slub
+    save("cotton", colour, height, rough, 2)
+
+
+def denim():
+    """Denim twill: diagonal ribs with paler weft showing, some fading."""
+    yy, xx = np.mgrid[0:N, 0:N].astype(float)
+    rib = np.sin((xx + yy) / 6 * 2 * math.pi) * 0.5 + 0.5
+    fade = noise(N, N, 6, 4, seed=181)
+    fleck = noise(N, N, 256, 1, seed=182)
+    height = 0.5 + 0.35 * rib + 0.1 * fleck
+    colour = grey(0.72 + 0.18 * rib + 0.12 * fade + 0.08 * fleck)
+    rough = 0.88 + 0.08 * fleck
+    save("denim", colour, height, rough, 2.5)
+
+
+for fn in [cotton, denim]:
+    if not ONLY or fn.__name__ in ONLY:
+        fn()

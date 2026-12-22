@@ -260,6 +260,73 @@ function Build.rope(parent: Instance, points: { Vector3 }, colour: Color3?)
 	end
 end
 
+-- Proper bunting: a cord that sags between `a` and `b`, with triangular
+-- fabric pennants (two mirrored wedges each) whose top edge sits on the
+-- cord and follows its slope, each turned a touch as if in the breeze.
+-- `opts`: size (pennant width, default 1.1), spacing (gap between pennant
+-- centres, default 1.6), sag (default 4% of the span), colours, cord colour.
+export type BuntingOpts = { size: number?, spacing: number?, sag: number?, colours: { Color3 }?, cord: Color3? }
+local BUNTING_COLOURS = {
+	Color3.fromRGB(225, 45, 55),
+	Color3.fromRGB(250, 250, 245),
+	Color3.fromRGB(35, 90, 185),
+	Color3.fromRGB(250, 195, 40),
+	Color3.fromRGB(60, 165, 90),
+}
+function Build.bunting(parent: Instance, a: Vector3, b: Vector3, opts: BuntingOpts?)
+	local o: BuntingOpts = opts or {}
+	local span = (b - a).Magnitude
+	if span < 0.5 then
+		return
+	end
+	local sag = o.sag or span * 0.04
+	local w = o.size or 1.1
+	local h = w * 1.15
+	local spacing = o.spacing or w * 1.45
+	local colours = o.colours or BUNTING_COLOURS
+	local function at(t: number): Vector3
+		return a:Lerp(b, t) - Vector3.new(0, 4 * sag * t * (1 - t), 0)
+	end
+	local segments = math.max(4, math.floor(span / 2))
+	local cord = {}
+	for i = 0, segments do
+		table.insert(cord, at(i / segments))
+	end
+	Build.rope(parent, cord, o.cord or Color3.fromRGB(235, 232, 220))
+	local count = math.max(1, math.floor((span - w) / spacing))
+	local start = (span - (count - 1) * spacing) / 2
+	local r = Random.new(math.floor(a.X * 7 + a.Z * 13 + b.X))
+	for i = 0, count - 1 do
+		local t = (start + i * spacing) / span
+		local top = at(t) - Vector3.new(0, 0.07, 0)
+		local u = (at(math.min(1, t + 0.01)) - at(math.max(0, t - 0.01))).Unit
+		local v = (Vector3.yAxis - u * u:Dot(Vector3.yAxis)).Unit
+		-- swing a little about the cord
+		local swing = CFrame.fromAxisAngle(u, math.rad(r:NextNumber(-14, 14)))
+		v = swing:VectorToWorldSpace(v)
+		local colour = colours[(i % #colours) + 1]
+		for side = -1, 1, 2 do
+			-- wedge: right angle at its bottom-back edge, legs along -Z and +Y
+			local zAxis = u * -side
+			local yAxis = -v
+			local xAxis = yAxis:Cross(zAxis)
+			local centre = top + yAxis * (h / 2) - zAxis * (w / 4)
+			local half = Instance.new("WedgePart")
+			half.Name = "Pennant"
+			half.Anchored = true
+			half.CanCollide = false
+			half.CanQuery = false
+			half.CanTouch = false
+			half.CastShadow = false
+			half.Material = Enum.Material.Fabric
+			half.Color = colour
+			half.Size = Vector3.new(0.04, h, w / 2)
+			half.CFrame = CFrame.fromMatrix(centre, xAxis, yAxis, zAxis)
+			half.Parent = parent
+		end
+	end
+end
+
 -- Weld every BasePart in a model to its root so the whole thing moves together.
 function Build.weldTo(root: BasePart, parts: { BasePart })
 	for _, p in parts do

@@ -22,8 +22,17 @@ export type Look = {
 	trousers: Color3,
 	shoes: Color3?,
 	scale: number?,
+	build: number?, -- 1 slim, 2 average, 3 sturdy (random if not given)
 }
 
+-- Three body shapes, so a crowd isn't all one size: slimmer, longer limbs
+-- and a smaller head than Roblox's chunky default reads as a real person.
+local BUILDS = {
+	{ HeightScale = 1.02, WidthScale = 0.82, DepthScale = 0.84, HeadScale = 0.88 },
+	{ HeightScale = 1, WidthScale = 0.9, DepthScale = 0.9, HeadScale = 0.9 },
+	{ HeightScale = 0.97, WidthScale = 1, DepthScale = 1, HeadScale = 0.92 },
+}
+local templates: { Model } = {}
 local template: Model? = nil
 
 -- Staff and customers never block players (Humanoids can switch their
@@ -64,43 +73,92 @@ local function quiet(model: Model)
 	end
 end
 
--- Make the template. Call once at start-up (it waits for Roblox).
+-- Clothing details stuck onto a body: a shirt collar and placket, sleeve
+-- hems, a belt with a buckle, trouser turn-ups and shoe soles. dress()
+-- colours them to match the clothes.
+local function detail(model: Model)
+	local function add(name: string, onPart: string, size: Vector3, offset: CFrame, cylinder: boolean?)
+		local base = model:FindFirstChild(onPart)
+		if not base or not base:IsA("BasePart") then
+			return
+		end
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.CastShadow = false
+		local turn = CFrame.identity
+		if cylinder then
+			p.Shape = Enum.PartType.Cylinder
+			turn = CFrame.Angles(0, 0, math.pi / 2)
+		end
+		Rigs.attach(model, onPart, p, offset * turn)
+	end
+	local function sz(n: string): Vector3
+		local p = model:FindFirstChild(n)
+		return if p and p:IsA("BasePart") then p.Size else Vector3.one
+	end
+	local ts, ls = sz("UpperTorso"), sz("LowerTorso")
+	add("Collar", "UpperTorso", Vector3.new(0.16, ts.X * 0.48, ts.Z * 0.78), CFrame.new(0, ts.Y / 2 - 0.02, 0), true)
+	add("Placket", "UpperTorso", Vector3.new(0.16, ts.Y * 0.6, 0.04), CFrame.new(0, ts.Y * 0.15, -ts.Z / 2 - 0.01))
+	for _, side in { "Left", "Right" } do
+		local a = sz(side .. "UpperArm")
+		add("SleeveHem", side .. "UpperArm", Vector3.new(a.X * 1.08, 0.14, a.Z * 1.08), CFrame.new(0, -a.Y / 2 + 0.1, 0))
+		local l = sz(side .. "LowerLeg")
+		add("TrouserHem", side .. "LowerLeg", Vector3.new(l.X * 1.08, 0.16, l.Z * 1.08), CFrame.new(0, -l.Y / 2 + 0.1, 0))
+		local f = sz(side .. "Foot")
+		add("Sole", side .. "Foot", Vector3.new(f.X * 1.06, 0.1, f.Z * 1.08), CFrame.new(0, -f.Y / 2 + 0.04, -0.02))
+	end
+	add("Belt", "LowerTorso", Vector3.new(ls.X * 1.04, 0.16, ls.Z * 1.06), CFrame.new(0, ls.Y / 2 - 0.08, 0))
+	add("Buckle", "LowerTorso", Vector3.new(0.26, 0.2, 0.06), CFrame.new(0, ls.Y / 2 - 0.08, -ls.Z * 0.53 - 0.02))
+end
+
+-- Make the templates. Call once at start-up (it waits for Roblox).
 function Rigs.init()
-	local ok, result = pcall(function()
-		local desc = Instance.new("HumanoidDescription")
-		desc.UseAvatarSettings = false
-		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
-	end)
-	if not ok or typeof(result) ~= "Instance" or not (result :: Instance):IsA("Model") then
-		warn("[Rigs] Couldn't make character template, using block people: " .. tostring(result))
-		return
-	end
-	local model = result :: Model
-	model.Name = "CodPerson"
-	quiet(model)
-	-- we colour each body part ourselves
-	local bc = model:FindFirstChildOfClass("BodyColors")
-	if bc then
-		bc:Destroy()
-	end
-	local head = model:FindFirstChild("Head")
-	if head and head:IsA("BasePart") then
-		-- Strip whatever face Roblox gave the default head (it can come with
-		-- extra eyebrow/expression bits that show as stray lines), heads are
-		-- left blank on purpose.
-		for _, d in head:GetChildren() do
-			if d:IsA("Decal") or d:IsA("SurfaceAppearance") or d:IsA("FaceControls") or d:IsA("WrapTarget") then
-				d:Destroy()
+	for i, scales in BUILDS do
+		local ok, result = pcall(function()
+			local desc = Instance.new("HumanoidDescription")
+			desc.UseAvatarSettings = false
+			for k, v in scales do
+				(desc :: any)[k] = v
+			end
+			return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+		end)
+		if not ok or typeof(result) ~= "Instance" or not (result :: Instance):IsA("Model") then
+			warn("[Rigs] Couldn't make character template, using block people: " .. tostring(result))
+			continue
+		end
+		local model = result :: Model
+		model.Name = "CodPerson"
+		quiet(model)
+		-- we colour each body part ourselves
+		local bc = model:FindFirstChildOfClass("BodyColors")
+		if bc then
+			bc:Destroy()
+		end
+		local head = model:FindFirstChild("Head")
+		if head and head:IsA("BasePart") then
+			-- Strip whatever face Roblox gave the default head (it can come with
+			-- extra eyebrow/expression bits that show as stray lines), heads are
+			-- left blank on purpose.
+			for _, d in head:GetChildren() do
+				if d:IsA("Decal") or d:IsA("SurfaceAppearance") or d:IsA("FaceControls") or d:IsA("WrapTarget") then
+					d:Destroy()
+				end
+			end
+			if head:IsA("MeshPart") then
+				pcall(function()
+					head.TextureID = ""
+				end)
 			end
 		end
-		if head:IsA("MeshPart") then
-			pcall(function()
-				head.TextureID = ""
-			end)
-		end
+		detail(model)
+		model.Name = "CodPerson" .. i
+		model.Parent = ServerStorage
+		templates[i] = model
+		template = template or model
 	end
-	model.Parent = ServerStorage
-	template = model
 end
 
 function Rigs.ready(): boolean
@@ -121,20 +179,66 @@ local function paint(model: Model, names: { string }, colour: Color3)
 	end
 end
 
+local function cloth(model: Model, names: { string }, variant: string)
+	for _, n in names do
+		local p = model:FindFirstChild(n)
+		if p and p:IsA("BasePart") then
+			p.Material = Enum.Material.Fabric
+			p.MaterialVariant = variant
+		end
+	end
+end
+
+local function shade(c: Color3, by: number): Color3
+	return c:Lerp(Color3.new(0, 0, 0), by)
+end
+
 function Rigs.dress(model: Model, look: Look)
 	paint(model, SHIRT, look.shirt)
 	paint(model, SKIN, look.skin)
 	paint(model, TROUSERS, look.trousers)
-	paint(model, SHOES, look.shoes or Color3.fromRGB(45, 40, 40))
+	local shoes = look.shoes or Color3.fromRGB(45, 40, 40)
+	paint(model, SHOES, shoes)
+	-- woven cloth for clothes (cotton tops, twill trousers), leather shoes
+	cloth(model, SHIRT, "")
+	cloth(model, TROUSERS, "CodDenim")
+	for _, n in SHOES do
+		local p = model:FindFirstChild(n)
+		if p and p:IsA("BasePart") then
+			p.Material = Enum.Material.Leather
+		end
+	end
+	for _, d in model:GetChildren() do
+		if d:IsA("BasePart") then
+			if d.Name == "Collar" or d.Name == "SleeveHem" or d.Name == "Placket" then
+				d.Color = shade(look.shirt, 0.18)
+				d.Material = Enum.Material.Fabric
+			elseif d.Name == "TrouserHem" then
+				d.Color = shade(look.trousers, 0.15)
+				d.Material = Enum.Material.Fabric
+				d.MaterialVariant = "CodDenim"
+			elseif d.Name == "Belt" then
+				d.Color = Color3.fromRGB(55, 38, 28)
+				d.Material = Enum.Material.Leather
+			elseif d.Name == "Buckle" then
+				d.Color = Color3.fromRGB(200, 180, 120)
+				d.Material = Enum.Material.Metal
+			elseif d.Name == "Sole" then
+				d.Color = if shoes.R + shoes.G + shoes.B > 1.5 then Color3.fromRGB(70, 65, 60) else Color3.fromRGB(230, 228, 220)
+				d.Material = Enum.Material.Rubber
+			end
+		end
+	end
 end
 
 -- A new character, or nil if the template isn't available.
 function Rigs.rig(look: Look): Model?
-	local t = template
+	local t = templates[look.build or math.random(1, math.max(1, #templates))] or template
 	if not t then
 		return nil
 	end
 	local model = t:Clone()
+	model.Name = "CodPerson"
 	Rigs.dress(model, look)
 	if look.scale and look.scale ~= 1 then
 		model:ScaleTo(look.scale)
