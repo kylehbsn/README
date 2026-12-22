@@ -301,8 +301,10 @@ local function kitchen(folder: Instance, at: At, o: { x0: number, x1: number, z0
 	})
 	Build.part(folder, {
 		Name = "InsideCounterTop",
-		Size = Vector3.new(w, 0.3, 1.5),
-		CFrame = at(cx, 3.9, 6.75),
+		-- stops just inside the front wall, so its end never shows on the
+		-- outside as a stripe
+		Size = Vector3.new(w, 0.3, 1.4),
+		CFrame = at(cx, 3.9, 6.7),
 		Color = Color3.fromRGB(170, 120, 70),
 		Material = Enum.Material.WoodPlanks,
 	})
@@ -381,7 +383,16 @@ local function van(folder: Instance, at: At)
 		Material = Enum.Material.Metal,
 	})
 	-- chrome trim line, bumpers and lights so it looks like a real van
-	Build.part(folder, { Name = "Trim", Size = Vector3.new(14.2, 0.3, 0.1), CFrame = at(0, 1.6, 7.56), Color = chrome, Material = Enum.Material.Metal })
+	-- (the trim stops either side of the wheel, rather than running through it)
+	for _, run in { { -7.1, -5.75 }, { -3.25, 6.25 } } do
+		Build.part(folder, { Name = "Trim", Size = Vector3.new(run[2] - run[1], 0.3, 0.1), CFrame = at((run[1] + run[2]) / 2, 1.6, 7.56), Color = chrome, Material = Enum.Material.Metal })
+	end
+	-- dark wheel arches over the side wheels
+	for _, ax in { -4.5, 7.5 } do
+		if ax < 7 then
+			Build.part(folder, { Name = "WheelArch", Size = Vector3.new(2.9, 0.35, 0.12), CFrame = at(ax, 2.45, 7.58), Color = Color3.fromRGB(45, 50, 55), Material = Enum.Material.Metal, CanCollide = false })
+		end
+	end
 	Build.part(folder, { Name = "Stripe", Size = Vector3.new(14.2, 0.5, 0.1), CFrame = at(0, 2.6, 7.56), Color = teal, Material = Enum.Material.Metal })
 	Build.part(folder, { Name = "BumperFront", Size = Vector3.new(0.5, 0.7, 9.2), CFrame = at(10.3, 1.4, 3), Color = chrome, Material = Enum.Material.Metal })
 	for _, z in { -1.05, 7.05 } do
@@ -449,7 +460,8 @@ local function van(folder: Instance, at: At)
 	openSign(folder, at, 5.5, 6.75, 7.6)
 	Build.part(folder, {
 		Name = "Awning",
-		Size = Vector3.new(9, 0.3, 2.4),
+		-- just wider than the hatch, clear of the OPEN sign beside it
+		Size = Vector3.new(8.3, 0.3, 2.4),
 		CFrame = at(0, 7.2, 8.6) * CFrame.Angles(math.rad(-15), 0, 0),
 		Color = Color3.fromRGB(230, 70, 70),
 		CanCollide = false,
