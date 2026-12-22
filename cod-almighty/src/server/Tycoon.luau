@@ -26,6 +26,7 @@ local Cooking = require(script.Parent.Cooking)
 local Likes = require(script.Parent.Likes)
 local Events = require(script.Parent.Events)
 local Arcade = require(script.Parent.Arcade)
+local Bikes = require(script.Parent.Bikes)
 local Badges = require(script.Parent.Badges)
 local Decor = require(ReplicatedStorage.Shared.Decor)
 
@@ -75,6 +76,7 @@ local function publish(s: Session)
 	p:SetAttribute("Cash", math.floor(s.state.cash))
 	p:SetAttribute("Till", math.floor(s.state.till))
 	p:SetAttribute("Income", Economy.incomePerSecond(s.state, boostFor(p)))
+	p:SetAttribute("BikePrice", Economy.bikePrice(s.state))
 	p:SetAttribute("Stage", Economy.currentStage(s.state))
 	local owned, total, nextStage = Economy.stageProgress(s.state)
 	p:SetAttribute("StageOwned", owned)
@@ -761,6 +763,23 @@ function Tycoon.start()
 			publish(s)
 			return prize
 		end,
+	})
+	Bikes.start(workspace:WaitForChild("Seafront"), Remotes.Bike, {
+		pay = function(player: Player): number?
+			local s = sessions[player]
+			if not s then
+				return nil
+			end
+			local price = Economy.bikePrice(s.state)
+			if s.state.cash < price then
+				return nil
+			end
+			s.state.cash -= price
+			s.plot:refreshButtons(s.state)
+			publish(s)
+			return price
+		end,
+		notify = notify,
 	})
 	Likes.startBoard(function()
 		local rows = {}

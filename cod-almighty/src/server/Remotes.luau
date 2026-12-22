@@ -88,6 +88,8 @@ Remotes.SetLook = func("SetLook")
 -- Client -> server: Arcade("start") -> game, or Arcade("stop", serverTime) -> result.
 -- The server keeps the game's clock and judges the stop itself (see Arcade).
 Remotes.Arcade = func("Arcade")
+-- client -> server: "off" to hop off a hired bike
+Remotes.Bike = event("Bike")
 
 folder.Parent = ReplicatedStorage
 

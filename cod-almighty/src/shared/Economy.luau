@@ -240,6 +240,12 @@ function Economy.available(state: State): { Config.Upgrade }
 	return list
 end
 
+-- What a bike costs to hire right now.
+function Economy.bikePrice(state: State): number
+	local b = Config.Bikes
+	return math.clamp(math.floor(Economy.incomePerSecond(state) * b.PriceSeconds), b.MinPrice, b.MaxPrice)
+end
+
 function Economy.isAvailable(state: State, id: string): boolean
 	for _, u in Economy.available(state) do
 		if u.id == id then

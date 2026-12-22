@@ -57,6 +57,7 @@ function Interface.build(container: GuiBase2d): Handles
 	local gulls = require(script.Parent.GullControls).start(root, hud.toastArea, hud.toast)
 	task.spawn(require(script.Parent.Tutorial).start, root, hud.toastArea)
 	require(script.Parent.Rides).start(root, hud.toast)
+	require(script.Parent.Bikes).start(root)
 
 	Ctx.on("Notify", function(kind: unknown, text: unknown)
 		if type(kind) ~= "string" or type(text) ~= "string" then

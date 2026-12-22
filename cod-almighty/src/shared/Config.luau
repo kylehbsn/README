@@ -157,6 +157,15 @@ Config.Branch = {
 	ButtonName = "Open a New Branch",
 }
 
+-- Bike hire on the promenade -----------------------------------------------
+-- Rent a bike for a few seconds of your earnings and ride it anywhere.
+Config.Bikes = {
+	PriceSeconds = 20, -- costs 20 seconds of your earnings...
+	MinPrice = 25, -- ...but at least £25
+	MaxPrice = 50000, -- and never a silly amount
+	RideSpeed = 30, -- walking is 16
+}
+
 -- Seagulls -------------------------------------------------------------------
 Config.Gulls = {
 	MinInterval = 60, -- seconds between raids on a plot (random in this range)

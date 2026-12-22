@@ -122,6 +122,7 @@
  "upgrades/baskets": 79411932286371,
  "upgrades/benches": 127490487681387,
  "upgrades/booths": 73469451035889,
+ "upgrades/borders": 133971317976433,
  "upgrades/bunting": 72237475622801,
  "upgrades/cod": 77447336383359,
  "upgrades/curry": 105658603561670,
@@ -130,6 +131,7 @@
  "upgrades/display": 110477492117218,
  "upgrades/eggs": 137575974055391,
  "upgrades/floor": 83024848481311,
+ "upgrades/fountain": 124850485494823,
  "upgrades/fryer1": 93152450102698,
  "upgrades/fryer2": 117903821354665,
  "upgrades/fryer3": 138985123318390,
@@ -141,7 +143,9 @@
  "upgrades/lights": 113958509809253,
  "upgrades/megafryer": 86712275865193,
  "upgrades/neonsign": 134164811996639,
+ "upgrades/palms": 119348510382791,
  "upgrades/pat": 91886697697153,
+ "upgrades/patio": 134668578598535,
  "upgrades/peas": 90854938529167,
  "upgrades/pebbles": 72268387635096,
  "upgrades/priya": 110167412943461,
@@ -150,6 +154,7 @@
  "upgrades/shakers": 127216782593237,
  "upgrades/shop": 111798241458844,
  "upgrades/statue": 83226313388631,
+ "upgrades/tubs": 93699019414218,
  "upgrades/umbrellas": 130582905129122,
  "upgrades/vansign": 103731309591454
 }

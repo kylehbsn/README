@@ -354,4 +354,17 @@ it("the arcade prize is a few seconds of earnings, with a minimum", function()
 	ok(Economy.arcadePrize(s) >= math.floor(ips * Config.Arcade.PrizeSeconds))
 end)
 
+it("bike hire costs 20 seconds of earnings, at least £25", function()
+	local s = Economy.newState()
+	eq(Economy.bikePrice(s), Config.Bikes.MinPrice)
+	for _, u in Config.Upgrades do
+		if u.stage == "Van" or u.stage == "Kiosk" then
+			s.owned[u.id] = true
+		end
+	end
+	local want = math.floor(Economy.incomePerSecond(s) * Config.Bikes.PriceSeconds)
+	ok(want > Config.Bikes.MinPrice, "income too low to test")
+	eq(Economy.bikePrice(s), want)
+end)
+
 return nil

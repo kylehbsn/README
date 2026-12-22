@@ -89,13 +89,18 @@ const ICONS = {
 	floor: () => `<g transform="skewX(-20) scale(1,0.7)">${[0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => `<rect x="${-80 + c * 40}" y="${-80 + r * 40}" width="40" height="40" fill="${(r + c) % 2 ? "#222" : "#fff"}" ${s(3)}/>`).join("")).join("")}</g>`,
 	jukebox: () => `<path d="M-60,90 L-60,-20 Q-60,-90 0,-90 Q60,-90 60,-20 L60,90 Z" fill="#c83c8c" ${s()}/><path d="M-40,-20 Q-40,-66 0,-66 Q40,-66 40,-20 Z" fill="#ffd23a" ${s(5)}/><rect x="-40" y="0" width="80" height="40" fill="#1a1530" ${s(4)}/><text x="70" y="-50" style="font-family:Fredoka;font-size:44px" fill="#fff" stroke="${INK}" stroke-width="3">♪</text>`,
 	display: () => `<rect x="-90" y="10" width="180" height="70" fill="#c0c6cf" ${s()}/><rect x="-90" y="-60" width="180" height="70" fill="#c8f0ff99" ${s()}/><g transform="translate(-6,-24) scale(0.6)">${fishShape("#f4a62a")}</g>`,
+	tubs: () => `<path d="M-70,-10 L70,-10 L58,80 L-58,80 Z" fill="#8a5a30" ${s()}/><path d="M-66,20 L66,20 M-60,60 L60,60" ${s(7)}/><ellipse cx="0" cy="-30" rx="70" ry="34" fill="#3c9a3c" ${s()}/>${[[-40, -40], [-10, -54], [22, -44], [48, -30], [0, -22], [-30, -18]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="13" fill="${["#ff64a0", "#ffd23a", "#b46cff", "#fff"][i % 4]}" ${s(3)}/>`).join("")}`,
+	borders: () => `<rect x="-110" y="30" width="220" height="34" rx="6" fill="#6a4a2e" ${s()}/>${[-80, -20, 40, 95].map((x, i) => `<ellipse cx="${x}" cy="10" rx="32" ry="30" fill="#3c9a3c" ${s(5)}/>`).join("")}${[[-50, -16], [10, -20], [68, -14], [-50, 0], [10, 2], [68, 4]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="12" fill="${["#ff64a0", "#ffd23a", "#b46cff"][i % 3]}" ${s(3)}/>`).join("")}`,
+	palms: () => `<g transform="translate(0,18) scale(0.8)"><rect x="-50" y="50" width="100" height="40" rx="6" fill="#b45a3c" ${s()}/><path d="M0,50 Q-6,0 4,-50" fill="none" stroke="#7a6248" stroke-width="16" stroke-linecap="round"/><path d="M0,50 Q-6,0 4,-50" fill="none" ${s(5)}/>${[-150, -120, -90, -60, -30, 0, 30].map((a) => `<path d="M4,-50 l${Math.round(80 * Math.cos((a * Math.PI) / 180))},${Math.round(80 * Math.sin((a * Math.PI) / 180))}" stroke="#4c8c34" stroke-width="12" stroke-linecap="round"/>`).join("")}</g>`,
+	patio: () => `<g transform="skewX(-18) scale(1,0.55) translate(14,90)">${[0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => `<rect x="${-100 + c * 50}" y="${-60 + r * 50}" width="50" height="50" fill="${(r + c) % 2 ? "#d8ccb4" : "#c4b89e"}" ${s(4)}/>`).join("")).join("")}</g><ellipse cx="0" cy="-40" rx="60" ry="16" fill="#c8874a" ${s()}/><path d="M0,-30 L0,50 M-30,60 L30,60" ${s(9)}/>`,
+	fountain: () => `<ellipse cx="0" cy="60" rx="100" ry="28" fill="#d8d4c8" ${s()}/><ellipse cx="0" cy="54" rx="84" ry="18" fill="#5ab4dc"/><rect x="-14" y="-10" width="28" height="64" fill="#d8d4c8" ${s(5)}/><ellipse cx="0" cy="-10" rx="50" ry="14" fill="#d8d4c8" ${s()}/><path d="M-6,-30 q-40,-60 -70,10 M6,-30 q40,-60 70,10" fill="none" stroke="#9ad8f4" stroke-width="8" stroke-linecap="round"/><g transform="translate(0,-48) rotate(-70) scale(0.35)">${fishShape("#c8963c")}</g>`,
 	goldsign: () => `<rect x="-110" y="0" width="220" height="70" rx="10" fill="#281e0a" ${s()}/><text x="0" y="48" text-anchor="middle" style="font-family:Lucky;font-size:34px" fill="#ffd23a">COD ALMIGHTY</text><g transform="translate(0,-40)" filter="url(#glow)">${fishShape("#ffd23a", "#8a5a00", 0.7)}</g>`,
 };
 
 const STAGE = {};
 for (const id of ["fryer1", "shakers", "cod", "vansign", "sausage", "deckchairs", "fryer2", "dave", "bunting", "kiosk"]) STAGE[id] = ["#ffe9a8", "#f4b844"];
-for (const id of ["peas", "fryer3", "curry", "neonsign", "benches", "pat", "umbrellas", "eggs", "fryer4", "baskets", "pebbles", "shop"]) STAGE[id] = ["#c4ecff", "#58b4ea"];
-for (const id of ["gravy", "range", "barry", "booths", "statue", "lights", "priya", "floor", "jukebox", "megafryer", "display", "goldsign"]) STAGE[id] = ["#ffd6e4", "#ec6a98"];
+for (const id of ["peas", "fryer3", "curry", "neonsign", "benches", "pat", "umbrellas", "eggs", "fryer4", "baskets", "pebbles", "shop", "tubs", "borders"]) STAGE[id] = ["#c4ecff", "#58b4ea"];
+for (const id of ["gravy", "range", "barry", "booths", "statue", "lights", "priya", "floor", "jukebox", "megafryer", "display", "goldsign", "palms", "patio", "fountain"]) STAGE[id] = ["#ffd6e4", "#ec6a98"];
 
 function iconSvg(id) {
 	const [a, b] = STAGE[id];
@@ -132,8 +137,9 @@ html,body{margin:0;padding:0;overflow:hidden;background:transparent}
 (async () => {
 	const browser = await chromium.launch();
 	const page = await browser.newPage();
-	const jobs = Object.keys(ICONS).map((id) => [path.join(OUT, id + ".png"), iconSvg(id), 256, 256, true]);
-	jobs.push([path.join(dir, "../../art/store/loading.png"), loadingSvg(), 1024, 512, false]);
+	const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
+	const jobs = Object.keys(ICONS).filter((id) => !ONLY || ONLY.includes(id)).map((id) => [path.join(OUT, id + ".png"), iconSvg(id), 256, 256, true]);
+	if (!ONLY) jobs.push([path.join(dir, "../../art/store/loading.png"), loadingSvg(), 1024, 512, false]);
 	for (const [file, svg, w, h, transparent] of jobs) {
 		const html = path.join(dir, "_tmp.html");
 		fs.writeFileSync(html, `<!doctype html><html><head>${fonts}</head><body>${svg}</body></html>`);

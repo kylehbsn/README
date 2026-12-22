@@ -684,6 +684,15 @@ Config.Branch = {
 	ButtonName = "Open a New Branch",
 }
 
+-- Bike hire on the promenade -----------------------------------------------
+-- Rent a bike for a few seconds of your earnings and ride it anywhere.
+Config.Bikes = {
+	PriceSeconds = 20, -- costs 20 seconds of your earnings...
+	MinPrice = 25, -- ...but at least £25
+	MaxPrice = 50000, -- and never a silly amount
+	RideSpeed = 30, -- walking is 16
+}
+
 -- Seagulls -------------------------------------------------------------------
 Config.Gulls = {
 	MinInterval = 60, -- seconds between raids on a plot (random in this range)
@@ -1463,6 +1472,12 @@ function Economy.available(state: State): { Config.Upgrade }
 	return list
 end
 
+-- What a bike costs to hire right now.
+function Economy.bikePrice(state: State): number
+	local b = Config.Bikes
+	return math.clamp(math.floor(Economy.incomePerSecond(state) * b.PriceSeconds), b.MinPrice, b.MaxPrice)
+end
+
 function Economy.isAvailable(state: State, id: string): boolean
 	for _, u in Economy.available(state) do
 		if u.id == id then
@@ -1688,6 +1703,66 @@ return Economy
 
 local Images = {}
 
+Images.pbr = {
+	asphalt_color = 106961211041925,
+	asphalt_normal = 108778725001817,
+	asphalt_rough = 98703281478195,
+	brick_color = 112609544627502,
+	brick_normal = 82365653550834,
+	brick_rough = 107402348348894,
+	clay_color = 103114388351850,
+	clay_normal = 93556230454014,
+	clay_rough = 88989228094003,
+	cobble_color = 131722835642307,
+	cobble_normal = 71207337683800,
+	cobble_rough = 121190845706081,
+	concrete_color = 102048923582178,
+	concrete_normal = 115466156290093,
+	concrete_rough = 80220944007556,
+	cotton_color = 108595004424445,
+	cotton_normal = 80359504478325,
+	cotton_rough = 108407287914278,
+	denim_color = 96698333078316,
+	denim_normal = 93572227921647,
+	denim_rough = 119377945059629,
+	earth_color = 101979532535771,
+	earth_normal = 103634667957313,
+	earth_rough = 74100950950269,
+	granite_color = 133960897862268,
+	granite_normal = 121222745867850,
+	granite_rough = 130554691344585,
+	grass_color = 132896173804302,
+	grass_normal = 103080059330004,
+	grass_rough = 110613086752766,
+	hedge_color = 138412020094808,
+	hedge_normal = 140277693127140,
+	hedge_rough = 117914475669436,
+	metal_color = 117570279575957,
+	metal_normal = 114140438581426,
+	metal_rough = 103378022735696,
+	paving_color = 132123292506459,
+	paving_normal = 79212787503705,
+	paving_rough = 109521983781335,
+	planks_color = 118918383699408,
+	planks_normal = 83184773192513,
+	planks_rough = 79174960548071,
+	render_color = 109508072450925,
+	render_normal = 78604283797249,
+	render_rough = 94932982454629,
+	sand_color = 96009865284825,
+	sand_normal = 136595661733945,
+	sand_rough = 130363219602185,
+	slate_color = 103978242566510,
+	slate_normal = 99874334116808,
+	slate_rough = 132073628578446,
+	stone_color = 116201512726791,
+	stone_normal = 86463136921224,
+	stone_rough = 132967935407541,
+	wood_color = 99363729161423,
+	wood_normal = 109049642887637,
+	wood_rough = 79707627603108,
+} :: { [string]: number }
+
 Images.store = {
 	loading = 138236627934136,
 } :: { [string]: number }
@@ -1701,7 +1776,10 @@ Images.textures = {
 	drain = 86579093160209,
 	footprints = 109638426711264,
 	front_door = 86831675061931,
+	furrows = 93121655452485,
 	grass = 134829736780797,
+	gravel = 105574225476006,
+	grime = 129631640912359,
 	hedge = 95316845262371,
 	paving = 92406426375780,
 	planks = 78214834998264,
@@ -1725,10 +1803,7 @@ Images.textures = {
 	tiles = 73947232192107,
 	van_side = 140594238197571,
 	wet_sand = 83633862253001,
-	grime = 129631640912359, -- see-through dirt streaks laid over walls
-	furrows = 93121655452485,
 	wheat = 81747000498296,
-	gravel = 105574225476006,
 } :: { [string]: number }
 
 Images.ui = {
@@ -1764,6 +1839,7 @@ Images.upgrades = {
 	baskets = 79411932286371,
 	benches = 127490487681387,
 	booths = 73469451035889,
+	borders = 133971317976433,
 	bunting = 72237475622801,
 	cod = 77447336383359,
 	curry = 105658603561670,
@@ -1772,6 +1848,7 @@ Images.upgrades = {
 	display = 110477492117218,
 	eggs = 137575974055391,
 	floor = 83024848481311,
+	fountain = 124850485494823,
 	fryer1 = 93152450102698,
 	fryer2 = 117903821354665,
 	fryer3 = 138985123318390,
@@ -1783,7 +1860,9 @@ Images.upgrades = {
 	lights = 113958509809253,
 	megafryer = 86712275865193,
 	neonsign = 134164811996639,
+	palms = 119348510382791,
 	pat = 91886697697153,
+	patio = 134668578598535,
 	peas = 90854938529167,
 	pebbles = 72268387635096,
 	priya = 110167412943461,
@@ -1792,6 +1871,7 @@ Images.upgrades = {
 	shakers = 127216782593237,
 	shop = 111798241458844,
 	statue = 83226313388631,
+	tubs = 93699019414218,
 	umbrellas = 130582905129122,
 	vansign = 103731309591454,
 } :: { [string]: number }
@@ -2494,6 +2574,425 @@ return Badges
       </Item>
       <Item class="ModuleScript" referent="37">
         <Properties>
+          <string name="Name">Bikes</string>
+          <string name="Source"><![CDATA[--!strict
+-- Bike hire on the promenade. A little stand with a hire hut and a rack of
+-- seaside bikes. "Rent a bike" costs a few seconds of your earnings
+-- (Economy.bikePrice); you then ride a bike of your own anywhere on the map,
+-- faster than walking, until you tap "Hop off", sit down, get on a ride or
+-- reset.
+--
+-- The bike is welded under the character (no physics vehicle to tip over),
+-- the rider sits up with hands on the bars, and every player's screen pedals
+-- the legs and turns the wheels (see client/Bikes).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Build = require(script.Parent.Build)
+
+local Bikes = {}
+
+-- Where the stand is: on the promenade, west of the plots, facing the sea.
+Bikes.STAND = CFrame.new(-271, 0, 6)
+
+local COLOURS = {
+	Color3.fromRGB(40, 170, 170),
+	Color3.fromRGB(230, 80, 70),
+	Color3.fromRGB(250, 200, 50),
+	Color3.fromRGB(70, 130, 220),
+}
+local BLACK = Color3.fromRGB(25, 25, 28)
+local CHROME = Color3.fromRGB(200, 205, 210)
+
+-- Bike geometry, in the bike's own space: ground at y = 0, front is -Z.
+local WHEEL = 2.2
+local FRONT = Vector3.new(0, WHEEL / 2, -1.75)
+local BACK = Vector3.new(0, WHEEL / 2, 1.75)
+local CRANK = Vector3.new(0, 0.85, 0.1)
+local SEAT = Vector3.new(0, 2.45, 0.5)
+local HEAD = Vector3.new(0, 2.35, -1.25)
+local BAR = Vector3.new(0, 3.3, -1.1)
+
+type Kit = {
+	tube: (name: string, a: Vector3, b: Vector3, width: number, colour: Color3, material: Enum.Material?) -> BasePart,
+	block: (name: string, size: Vector3, cf: CFrame, colour: Color3, material: Enum.Material?, shape: string?) -> BasePart,
+}
+
+-- Builds one bike. Returns the model, its root (an invisible part at the
+-- bike's origin) and the spinning bits (wheels and cranks), each still
+-- unattached so the caller can anchor or weld them.
+local function makeBike(at: CFrame, colour: Color3): (Model, BasePart, { BasePart }, { BasePart })
+	local model = Instance.new("Model")
+	model.Name = "HireBike"
+	local function add(p: BasePart): BasePart
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.CastShadow = true
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = model
+		return p
+	end
+	local kit: Kit = {
+		tube = function(name, a, b, width, c, material)
+			local p = Instance.new("Part")
+			p.Name = name
+			p.Shape = Enum.PartType.Cylinder
+			p.Size = Vector3.new((b - a).Magnitude, width, width)
+			-- cylinders run along X: point X from a to b
+			p.CFrame = at * CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0)
+			p.Color = c
+			p.Material = material or Enum.Material.Metal
+			return add(p)
+		end,
+		block = function(name, size, cf, c, material, shape)
+			local p: BasePart
+			if shape == "Wedge" then
+				p = Instance.new("WedgePart")
+			else
+				local part = Instance.new("Part")
+				if shape == "Cylinder" then
+					part.Shape = Enum.PartType.Cylinder
+				elseif shape == "Ball" then
+					part.Shape = Enum.PartType.Ball
+				end
+				p = part
+			end
+			p.Name = name
+			p.Size = size
+			p.CFrame = at * cf
+			p.Color = c
+			p.Material = material or Enum.Material.SmoothPlastic
+			return add(p)
+		end,
+	}
+	local root = kit.block("BikeRoot", Vector3.new(0.2, 0.2, 0.2), CFrame.identity, colour)
+	root.Transparency = 1
+	model.PrimaryPart = root
+
+	-- frame: a step-through hire bike
+	kit.tube("Frame", HEAD, CRANK + Vector3.new(0, 0.1, -0.1), 0.24, colour)
+	kit.tube("Frame", HEAD + Vector3.new(0, -0.35, 0), CRANK + Vector3.new(0, 0.45, -0.35), 0.2, colour)
+	kit.tube("Frame", CRANK, SEAT - Vector3.new(0, 0.25, 0), 0.24, colour)
+	kit.tube("Frame", CRANK, BACK, 0.14, colour)
+	kit.tube("Frame", SEAT - Vector3.new(0, 0.35, 0), BACK, 0.13, colour)
+	kit.tube("HeadTube", HEAD + Vector3.new(0, -0.3, 0.05), HEAD + Vector3.new(0, 0.3, -0.05), 0.28, colour)
+	kit.tube("Fork", HEAD + Vector3.new(0.18, -0.2, 0), FRONT + Vector3.new(0.18, 0, 0), 0.1, CHROME)
+	kit.tube("Fork", HEAD + Vector3.new(-0.18, -0.2, 0), FRONT + Vector3.new(-0.18, 0, 0), 0.1, CHROME)
+	-- seat post and a sprung saddle
+	kit.tube("SeatPost", SEAT - Vector3.new(0, 0.3, 0), SEAT, 0.1, CHROME)
+	kit.block("Saddle", Vector3.new(0.6, 0.18, 0.95), CFrame.new(SEAT + Vector3.new(0, 0.1, 0.05)), Color3.fromRGB(70, 45, 30), Enum.Material.Leather)
+	kit.block("SaddleNose", Vector3.new(0.3, 0.15, 0.45), CFrame.new(SEAT + Vector3.new(0, 0.1, -0.55)), Color3.fromRGB(70, 45, 30), Enum.Material.Leather)
+	-- stem, swept-back bars and grips
+	kit.tube("Stem", HEAD + Vector3.new(0, 0.25, 0), BAR, 0.12, CHROME)
+	for _, side in { -1, 1 } do
+		kit.tube("Bars", BAR, BAR + Vector3.new(side * 0.75, 0.05, 0.3), 0.1, CHROME)
+		kit.tube("Grip", BAR + Vector3.new(side * 0.75, 0.05, 0.3), BAR + Vector3.new(side * 0.95, 0.05, 0.5), 0.14, BLACK, Enum.Material.Rubber)
+	end
+	kit.block("Bell", Vector3.new(0.2, 0.2, 0.2), CFrame.new(BAR + Vector3.new(0.35, 0.12, 0.12)), CHROME, Enum.Material.Metal, "Ball")
+	-- wicker basket on the front and a rack over the back wheel
+	local wicker = Color3.fromRGB(180, 135, 80)
+	kit.block("Basket", Vector3.new(1.1, 0.75, 0.8), CFrame.new(HEAD + Vector3.new(0, 0.55, -0.6)), wicker, Enum.Material.Wood)
+	kit.block("BasketRim", Vector3.new(1.18, 0.08, 0.88), CFrame.new(HEAD + Vector3.new(0, 0.94, -0.6)), wicker:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Wood)
+	kit.block("Rack", Vector3.new(0.7, 0.08, 1.2), CFrame.new(BACK + Vector3.new(0, WHEEL / 2 + 0.2, -0.1)), BLACK, Enum.Material.Metal)
+	kit.tube("RackStay", BACK + Vector3.new(0.3, 0, 0), BACK + Vector3.new(0.3, WHEEL / 2 + 0.18, 0.3), 0.06, BLACK)
+	kit.tube("RackStay", BACK + Vector3.new(-0.3, 0, 0), BACK + Vector3.new(-0.3, WHEEL / 2 + 0.18, 0.3), 0.06, BLACK)
+	local plate = kit.block("HirePlate", Vector3.new(0.8, 0.45, 0.04), CFrame.new(BACK + Vector3.new(0, WHEEL / 2 + 0.05, 0.62)), Color3.fromRGB(250, 250, 245))
+	local label = Build.label(plate, Enum.NormalId.Back, "HIRE", Color3.fromRGB(30, 30, 35))
+	label.Font = Enum.Font.GothamBlack
+	-- mudguards (thin arcs made of a few short plates)
+	for _, centre in { FRONT, BACK } do
+		for i = -2, 2 do
+			local a = math.rad(90 + i * 22 + (if centre == FRONT then -10 else 10))
+			local r = WHEEL / 2 + 0.12
+			local pos = centre + Vector3.new(0, math.sin(a) * r, math.cos(a) * r)
+			kit.block("Mudguard", Vector3.new(0.3, 0.05, 0.5), CFrame.new(pos) * CFrame.Angles(a - math.pi / 2, 0, 0), colour)
+		end
+	end
+	-- wheels and the cranks: these turn
+	local spinners: { BasePart } = {}
+	for _, centre in { FRONT, BACK } do
+		local tyre = kit.block("Wheel", Vector3.new(0.2, WHEEL, WHEEL), CFrame.new(centre), BLACK, Enum.Material.Rubber, "Cylinder")
+		tyre:SetAttribute("Centre", centre)
+		table.insert(spinners, tyre)
+		local rim = kit.block("Rim", Vector3.new(0.22, WHEEL - 0.25, WHEEL - 0.25), CFrame.new(centre), CHROME, Enum.Material.Metal, "Cylinder")
+		rim.Transparency = 0.15
+		rim:SetAttribute("Centre", centre)
+		table.insert(spinners, rim)
+		local hub = kit.block("Hub", Vector3.new(0.3, 0.3, 0.3), CFrame.new(centre), CHROME, Enum.Material.Metal, "Cylinder")
+		local _ = hub
+		for k = 0, 3 do
+			local spoke = kit.block("Spoke", Vector3.new(0.24, WHEEL - 0.4, 0.05), CFrame.new(centre) * CFrame.Angles(k * math.pi / 4, 0, 0), Color3.fromRGB(120, 125, 130), Enum.Material.Metal)
+			spoke:SetAttribute("Centre", centre)
+			table.insert(spinners, spoke)
+		end
+	end
+	local cranks: { BasePart } = {}
+	local ring = kit.block("ChainRing", Vector3.new(0.08, 0.7, 0.7), CFrame.new(CRANK + Vector3.new(0.22, 0, 0)), CHROME, Enum.Material.Metal, "Cylinder")
+	ring:SetAttribute("Centre", CRANK)
+	table.insert(cranks, ring)
+	kit.tube("Chain", CRANK + Vector3.new(0.22, 0.3, 0), BACK + Vector3.new(0.22, 0.15, 0), 0.05, Color3.fromRGB(60, 60, 65))
+	kit.tube("Chain", CRANK + Vector3.new(0.22, -0.3, 0), BACK + Vector3.new(0.22, -0.15, 0), 0.05, Color3.fromRGB(60, 60, 65))
+	for _, side in { -1, 1 } do
+		local arm = kit.block("Crank", Vector3.new(0.08, 0.75, 0.12), CFrame.new(CRANK + Vector3.new(side * 0.3, side * 0.3, 0)), CHROME, Enum.Material.Metal)
+		arm:SetAttribute("Centre", CRANK)
+		table.insert(cranks, arm)
+		local pedal = kit.block("Pedal", Vector3.new(0.4, 0.08, 0.25), CFrame.new(CRANK + Vector3.new(side * 0.48, side * 0.62, 0)), BLACK, Enum.Material.Rubber)
+		pedal:SetAttribute("Centre", CRANK)
+		table.insert(cranks, pedal)
+	end
+	return model, root, spinners, cranks
+end
+
+-- Joints posed for riding (R15): lean in and reach for the bars.
+local POSE = {
+	{ part = "UpperTorso", joint = "Waist", angles = CFrame.Angles(math.rad(-12), 0, 0) },
+	{ part = "RightUpperArm", joint = "RightShoulder", angles = CFrame.Angles(math.rad(50), 0, math.rad(8)) },
+	{ part = "LeftUpperArm", joint = "LeftShoulder", angles = CFrame.Angles(math.rad(50), 0, math.rad(-8)) },
+	{ part = "RightLowerArm", joint = "RightElbow", angles = CFrame.Angles(math.rad(15), 0, 0) },
+	{ part = "LeftLowerArm", joint = "LeftElbow", angles = CFrame.Angles(math.rad(15), 0, 0) },
+}
+
+type Ride = {
+	bike: Model,
+	speed: number,
+	joints: { [Motor6D]: CFrame },
+	conns: { RBXScriptConnection },
+}
+local riding: { [any]: Ride } = {}
+
+function Bikes.isRiding(player: Player): boolean
+	return riding[player] ~= nil
+end
+
+function Bikes.hopOff(player: Player | Model)
+	local ride = riding[player]
+	if not ride then
+		return
+	end
+	riding[player] = nil
+	for _, c in ride.conns do
+		c:Disconnect()
+	end
+	for j, c0 in ride.joints do
+		if j.Parent then
+			j.C0 = c0
+		end
+	end
+	local character = ride.bike.Parent
+	ride.bike:Destroy()
+	if character and character:IsA("Model") then
+		CollectionService:RemoveTag(character, "BikeRider")
+		character:SetAttribute("Riding", nil)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.WalkSpeed = ride.speed
+		end
+	end
+end
+
+-- Puts this player on a bike. Returns false if they can't ride just now.
+function Bikes.mount(player: Player): boolean
+	return Bikes.mountCharacter(player, player.Character)
+end
+
+-- (`key` is the player, or the character itself for a test dummy)
+function Bikes.mountCharacter(player: Player | Model, character: Model?): boolean
+	if riding[player] then
+		return false
+	end
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not character or not humanoid or humanoid.Health <= 0 or humanoid.Sit or not root or not root:IsA("BasePart") then
+		return false
+	end
+	-- how far the root is above the ground when standing
+	local ground = if humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight + root.Size.Y / 2 else root.Size.Y / 2 + 2
+	local colour = COLOURS[math.random(1, #COLOURS)]
+	-- saddle under the hips: the bike's origin is `ground` below, a little forward
+	local at = root.CFrame * CFrame.new(0, -ground, -SEAT.Z)
+	local bike, bikeRoot, spinners, cranks = makeBike(at, colour)
+	for _, p in bike:GetDescendants() do
+		if p:IsA("BasePart") and p ~= bikeRoot then
+			local isSpinner = table.find(spinners, p) ~= nil or table.find(cranks, p) ~= nil
+			if isSpinner then
+				-- a Motor6D about the axle, so screens can spin it
+				local centre = p:GetAttribute("Centre") :: Vector3
+				local m = Instance.new("Motor6D")
+				m.Name = if table.find(cranks, p) then "CrankMotor" else "WheelMotor"
+				m.Part0 = bikeRoot
+				m.Part1 = p
+				m.C0 = CFrame.new(centre)
+				m.C1 = p.CFrame:ToObjectSpace(at * CFrame.new(centre))
+				m.Parent = p
+			else
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = bikeRoot
+				w.Part1 = p
+				w.Parent = p
+			end
+			p.Anchored = false
+		end
+	end
+	bikeRoot.Anchored = false
+	local weld = Instance.new("Weld")
+	weld.Name = "BikeWeld"
+	weld.Part0 = root
+	weld.Part1 = bikeRoot
+	weld.C0 = CFrame.new(0, -ground, -SEAT.Z)
+	weld.Parent = bikeRoot
+	bike.Parent = character
+
+	local ride: Ride = { bike = bike, speed = humanoid.WalkSpeed, joints = {}, conns = {} }
+	for _, pose in POSE do
+		local p = character:FindFirstChild(pose.part)
+		local j = p and p:FindFirstChild(pose.joint)
+		if j and j:IsA("Motor6D") then
+			ride.joints[j] = j.C0
+			j.C0 = j.C0 * pose.angles
+		end
+	end
+	humanoid.WalkSpeed = Config.Bikes.RideSpeed
+	character:SetAttribute("Riding", true)
+	CollectionService:AddTag(character, "BikeRider")
+	riding[player] = ride
+	table.insert(
+		ride.conns,
+		humanoid.Died:Connect(function()
+			Bikes.hopOff(player)
+		end)
+	)
+	table.insert(
+		ride.conns,
+		humanoid.Seated:Connect(function(active)
+			if active then
+				Bikes.hopOff(player)
+			end
+		end)
+	)
+	table.insert(
+		ride.conns,
+		character.AncestryChanged:Connect(function()
+			if not character:IsDescendantOf(workspace) then
+				Bikes.hopOff(player)
+			end
+		end)
+	)
+	return true
+end
+
+-- The hire stand: a hut with a counter, a sign and a rack of bikes.
+local function buildStand(parent: Instance): ProximityPrompt
+	local folder = Instance.new("Folder")
+	folder.Name = "BikeHire"
+	folder.Parent = parent
+	local at = Bikes.STAND
+	local function part(props: { [string]: any }): BasePart
+		local p = Build.part(folder, props :: any)
+		return p
+	end
+	-- the hut: painted boards, a striped awning and a serving counter
+	local hutX = 8
+	local hut = part({ Name = "HireHut", Size = Vector3.new(5, 7, 4.5), CFrame = at * CFrame.new(hutX, 3.5, -1), Color = Color3.fromRGB(40, 150, 150), Material = Enum.Material.WoodPlanks })
+	Build.texture(hut, "planks", 4, 4)
+	part({ Name = "HireRoof", Size = Vector3.new(5.6, 0.4, 5.2), CFrame = at * CFrame.new(hutX, 7.2, -1), Color = Color3.fromRGB(245, 245, 240), Material = Enum.Material.Wood })
+	part({ Name = "HireCounter", Size = Vector3.new(4, 0.25, 1), CFrame = at * CFrame.new(hutX, 3.4, 1.7), Color = Color3.fromRGB(190, 140, 90), Material = Enum.Material.Wood })
+	part({ Name = "HireHatch", Size = Vector3.new(3.6, 2.4, 0.1), CFrame = at * CFrame.new(hutX, 4.8, 1.24), Color = Color3.fromRGB(30, 35, 40), Material = Enum.Material.SmoothPlastic })
+	for i = 0, 5 do
+		part({
+			Name = "HireAwning",
+			Size = Vector3.new(5.4 / 6, 0.1, 1.6),
+			CFrame = at * CFrame.new(hutX - 2.7 + 5.4 / 12 + i * 5.4 / 6, 6.4, 2) * CFrame.Angles(math.rad(-20), 0, 0),
+			Color = if i % 2 == 0 then Color3.fromRGB(230, 70, 60) else Color3.fromRGB(250, 250, 245),
+			Material = Enum.Material.Fabric,
+		})
+	end
+	-- price board on the hut
+	local board = part({ Name = "HireSign", Size = Vector3.new(4.6, 1.2, 0.2), CFrame = at * CFrame.new(hutX, 8.1, 1.1) * CFrame.Angles(0, math.pi, 0), Color = Color3.fromRGB(250, 245, 230) })
+	local title = Build.label(board, Enum.NormalId.Front, "BIKE HIRE", Color3.fromRGB(30, 110, 110))
+	title.Font = Enum.Font.GothamBlack
+	local post = part({ Name = "HirePriceSign", Size = Vector3.new(2.6, 1.6, 0.15), CFrame = at * CFrame.new(hutX - 3.6, 2.2, 1.4) * CFrame.Angles(math.rad(-10), math.pi, 0), Color = Color3.fromRGB(30, 30, 30), Material = Enum.Material.Slate })
+	local chalk = Build.label(post, Enum.NormalId.Front, "Ride anywhere!\nHop off any time", Color3.fromRGB(245, 245, 235))
+	chalk.Font = Enum.Font.PermanentMarker
+	-- rack: a low steel rail with hoops, bikes parked with front wheels in it
+	part({ Name = "RackRail", Size = Vector3.new(11, 0.15, 0.15), CFrame = at * CFrame.new(-1, 0.4, -2.4), Color = CHROME, Material = Enum.Material.Metal })
+	for i = 0, 4 do
+		local x = -5.5 + i * 2.2
+		part({ Name = "RackHoop", Size = Vector3.new(0.12, 1.4, 0.12), CFrame = at * CFrame.new(x, 0.7, -2.4), Color = CHROME, Material = Enum.Material.Metal })
+		if i < 4 then
+			local model = makeBike(at * CFrame.new(x + 1.1, 0, -0.65) * CFrame.Angles(0, math.rad(if i % 2 == 0 then 3 else -3), 0), COLOURS[i + 1])
+			for _, p in model:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Anchored = true
+				end
+			end
+			model.Name = "ParkedBike"
+			model.Parent = folder
+		end
+	end
+	-- the prompt lives on the counter
+	local counter = folder:FindFirstChild("HireCounter") :: BasePart
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "RentBike"
+	prompt.ActionText = "Rent a bike"
+	prompt.ObjectText = "Bike Hire"
+	prompt.HoldDuration = 0.3
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("PromptKind", "bike")
+	prompt.Parent = counter
+	CollectionService:AddTag(prompt, "BikeHirePrompt")
+	return prompt
+end
+
+export type Hooks = {
+	-- takes the price if the player can afford it; returns the price paid, or nil
+	pay: (player: Player) -> number?,
+	notify: (player: Player, kind: string, text: string) -> (),
+}
+
+function Bikes.start(parent: Instance, remote: RemoteEvent, hooks: Hooks)
+	local prompt = buildStand(parent)
+	prompt.Triggered:Connect(function(player)
+		if riding[player] then
+			hooks.notify(player, "info", "You're already on a bike!")
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.Health <= 0 or humanoid.Sit then
+			return
+		end
+		local paid = hooks.pay(player)
+		if not paid then
+			hooks.notify(player, "warn", "Not enough cash to hire a bike yet.")
+			return
+		end
+		if Bikes.mount(player) then
+			hooks.notify(player, "buy", "Enjoy the ride! Tap Hop off when you're done.")
+		end
+	end)
+	remote.OnServerEvent:Connect(function(player, what)
+		if what == "off" then
+			Bikes.hopOff(player)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		Bikes.hopOff(player)
+	end)
+end
+
+return Bikes
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="38">
+        <Properties>
           <string name="Name">Build</string>
           <string name="Source"><![CDATA[--!strict
 -- Small helpers for building chunky low-poly things out of plain parts.
@@ -2842,7 +3341,7 @@ return Build
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">Buildings</string>
           <string name="Source"><![CDATA[--!strict
@@ -3925,7 +4424,7 @@ return Buildings
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">Cooking</string>
           <string name="Source"><![CDATA[--!strict
@@ -4168,7 +4667,7 @@ return Cooking
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">Customers</string>
           <string name="Source"><![CDATA[--!strict
@@ -4830,7 +5329,7 @@ return Customers
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="41">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">ErrorLog</string>
           <string name="Source"><![CDATA[--!strict
@@ -4883,7 +5382,7 @@ return ErrorLog
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="42">
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">Events</string>
           <string name="Source"><![CDATA[--!strict
@@ -5078,7 +5577,7 @@ return Events
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="43">
+      <Item class="ModuleScript" referent="44">
         <Properties>
           <string name="Name">Folk</string>
           <string name="Source"><![CDATA[--!strict
@@ -5442,7 +5941,7 @@ return Folk
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="44">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">Gulls</string>
           <string name="Source"><![CDATA[--!strict
@@ -5757,7 +6256,7 @@ return Gulls
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="45">
+      <Item class="ModuleScript" referent="46">
         <Properties>
           <string name="Name">Leaderboard</string>
           <string name="Source"><![CDATA[--!strict
@@ -5853,7 +6352,7 @@ return Leaderboard
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="46">
+      <Item class="ModuleScript" referent="47">
         <Properties>
           <string name="Name">Likes</string>
           <string name="Source"><![CDATA[--!strict
@@ -5919,7 +6418,7 @@ return Likes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="47">
+      <Item class="ModuleScript" referent="48">
         <Properties>
           <string name="Name">Plot</string>
           <string name="Source"><![CDATA[--!strict
@@ -6559,7 +7058,7 @@ return Plot
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="48">
+      <Item class="ModuleScript" referent="49">
         <Properties>
           <string name="Name">PlotDecor</string>
           <string name="Source"><![CDATA[--!strict
@@ -6694,7 +7193,7 @@ return PlotDecor
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="49">
+      <Item class="ModuleScript" referent="50">
         <Properties>
           <string name="Name">RateLimit</string>
           <string name="Source"><![CDATA[--!strict
@@ -6730,7 +7229,7 @@ return RateLimit
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="50">
+      <Item class="ModuleScript" referent="51">
         <Properties>
           <string name="Name">Remotes</string>
           <string name="Source"><![CDATA[--!strict
@@ -6823,6 +7322,8 @@ Remotes.SetLook = func("SetLook")
 -- Client -> server: Arcade("start") -> game, or Arcade("stop", serverTime) -> result.
 -- The server keeps the game's clock and judges the stop itself (see Arcade).
 Remotes.Arcade = func("Arcade")
+-- client -> server: "off" to hop off a hired bike
+Remotes.Bike = event("Bike")
 
 folder.Parent = ReplicatedStorage
 
@@ -6830,7 +7331,7 @@ return Remotes
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="51">
+      <Item class="ModuleScript" referent="52">
         <Properties>
           <string name="Name">Rigs</string>
           <string name="Source"><![CDATA[--!strict
@@ -7147,7 +7648,7 @@ return Rigs
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="52">
+      <Item class="ModuleScript" referent="53">
         <Properties>
           <string name="Name">Rush</string>
           <string name="Source"><![CDATA[--!strict
@@ -7226,7 +7727,7 @@ return Rush
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="53">
+      <Item class="ModuleScript" referent="54">
         <Properties>
           <string name="Name">Saves</string>
           <string name="Source"><![CDATA[--!strict
@@ -7419,7 +7920,7 @@ return Saves
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="54">
+      <Item class="ModuleScript" referent="55">
         <Properties>
           <string name="Name">Scenery</string>
           <string name="Source"><![CDATA[--!strict
@@ -7990,7 +8491,7 @@ return Scenery
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="55">
+      <Item class="ModuleScript" referent="56">
         <Properties>
           <string name="Name">Seaside</string>
           <string name="Source"><![CDATA[--!strict
@@ -8919,7 +9420,7 @@ return Seaside
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="56">
+      <Item class="ModuleScript" referent="57">
         <Properties>
           <string name="Name">Shop</string>
           <string name="Source"><![CDATA[--!strict
@@ -9172,7 +9673,7 @@ return Shop
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="57">
+      <Item class="ModuleScript" referent="58">
         <Properties>
           <string name="Name">TestMenu</string>
           <string name="Source"><![CDATA[--!strict
@@ -9281,7 +9782,7 @@ return TestMenu
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="58">
+      <Item class="ModuleScript" referent="59">
         <Properties>
           <string name="Name">Town</string>
           <string name="Source"><![CDATA[--!strict
@@ -10424,7 +10925,7 @@ return Town
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="59">
+      <Item class="ModuleScript" referent="60">
         <Properties>
           <string name="Name">Tycoon</string>
           <string name="Source"><![CDATA[--!strict
@@ -10455,6 +10956,7 @@ local Cooking = require(script.Parent.Cooking)
 local Likes = require(script.Parent.Likes)
 local Events = require(script.Parent.Events)
 local Arcade = require(script.Parent.Arcade)
+local Bikes = require(script.Parent.Bikes)
 local Badges = require(script.Parent.Badges)
 local Decor = require(ReplicatedStorage.Shared.Decor)
 
@@ -10504,6 +11006,7 @@ local function publish(s: Session)
 	p:SetAttribute("Cash", math.floor(s.state.cash))
 	p:SetAttribute("Till", math.floor(s.state.till))
 	p:SetAttribute("Income", Economy.incomePerSecond(s.state, boostFor(p)))
+	p:SetAttribute("BikePrice", Economy.bikePrice(s.state))
 	p:SetAttribute("Stage", Economy.currentStage(s.state))
 	local owned, total, nextStage = Economy.stageProgress(s.state)
 	p:SetAttribute("StageOwned", owned)
@@ -11191,6 +11694,23 @@ function Tycoon.start()
 			return prize
 		end,
 	})
+	Bikes.start(workspace:WaitForChild("Seafront"), Remotes.Bike, {
+		pay = function(player: Player): number?
+			local s = sessions[player]
+			if not s then
+				return nil
+			end
+			local price = Economy.bikePrice(s.state)
+			if s.state.cash < price then
+				return nil
+			end
+			s.state.cash -= price
+			s.plot:refreshButtons(s.state)
+			publish(s)
+			return price
+		end,
+		notify = notify,
+	})
 	Likes.startBoard(function()
 		local rows = {}
 		for _, s in sessions do
@@ -11269,7 +11789,7 @@ return Tycoon
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="60">
+      <Item class="ModuleScript" referent="61">
         <Properties>
           <string name="Name">UpgradeVisuals</string>
           <string name="Source"><![CDATA[--!strict
@@ -12864,7 +13384,7 @@ return UpgradeVisuals
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="61">
+      <Item class="ModuleScript" referent="62">
         <Properties>
           <string name="Name">Weather</string>
           <string name="Source"><![CDATA[--!strict
@@ -13042,7 +13562,7 @@ return Weather
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="62">
+      <Item class="ModuleScript" referent="63">
         <Properties>
           <string name="Name">World</string>
           <string name="Source"><![CDATA[--!strict
@@ -13373,15 +13893,15 @@ return World
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="63">
+  <Item class="StarterPlayer" referent="64">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="64">
+    <Item class="StarterPlayerScripts" referent="65">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="65">
+      <Item class="LocalScript" referent="66">
         <Properties>
           <string name="Name">Client</string>
           <string name="Source"><![CDATA[--!strict
@@ -13413,7 +13933,7 @@ task.spawn(require(script.Life).start)
 task.spawn(require(script.Sky).start)
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="66">
+        <Item class="ModuleScript" referent="67">
           <Properties>
             <string name="Name">Ambience</string>
             <string name="Source"><![CDATA[--!strict
@@ -13781,7 +14301,200 @@ return Ambience
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="67">
+        <Item class="ModuleScript" referent="68">
+          <Properties>
+            <string name="Name">Bikes</string>
+            <string name="Source"><![CDATA[--!strict
+-- Hired bikes, on this player's screen:
+--  * the "Rent a bike" prompt shows your price
+--  * while you ride: your walk animation is paused, and a "Hop off" button
+--    sits above the jump button (getting on a ride hops you off too)
+--  * every rider's legs pedal and wheels turn as fast as they're going
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local RunService = game:GetService("RunService")
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Ctx = require(script.Parent.Ctx)
+local Style = require(script.Parent.Style)
+local Responsive = require(script.Parent.Responsive)
+
+local Bikes = {}
+
+local player = Players.LocalPlayer
+local WHEEL_CIRCUMFERENCE = 2.2 * math.pi
+
+type Rider = { wheel: number, crank: number }
+local riders: { [Model]: Rider } = {}
+
+local function motor(model: Instance, partName: string, jointName: string): Motor6D?
+	local p = model:FindFirstChild(partName)
+	local j = p and p:FindFirstChild(jointName)
+	return if j and j:IsA("Motor6D") then j else nil
+end
+
+local function animate(dt: number)
+	for character, r in riders do
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local bike = character:FindFirstChild("HireBike")
+		if not root or not bike or not character.Parent then
+			riders[character] = nil
+			continue
+		end
+		local v = root.AssemblyLinearVelocity
+		local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+		r.wheel += speed * dt / WHEEL_CIRCUMFERENCE * math.pi * 2
+		r.crank += speed * dt / WHEEL_CIRCUMFERENCE * math.pi * 2 * 0.45
+		for _, d in bike:GetDescendants() do
+			if d:IsA("Motor6D") then
+				d.Transform = CFrame.Angles(if d.Name == "CrankMotor" then -r.crank else -r.wheel, 0, 0)
+			end
+		end
+		-- legs follow the pedals: thighs forward, knees bending in turn
+		for _, side in { "Right", "Left" } do
+			local a = r.crank + (if side == "Left" then math.pi else 0)
+			local hip = motor(character, side .. "UpperLeg", side .. "Hip")
+			local knee = motor(character, side .. "LowerLeg", side .. "Knee")
+			if hip then
+				hip.Transform = CFrame.Angles(math.rad(38 + 18 * math.sin(a)), 0, 0)
+			end
+			if knee then
+				knee.Transform = CFrame.Angles(math.rad(-50 - 28 * math.sin(a + 1.2)), 0, 0)
+			end
+		end
+	end
+end
+
+local function watchRider(character: Instance)
+	if character:IsA("Model") then
+		riders[character] = { wheel = 0, crank = 0 }
+	end
+end
+
+local function stopRider(character: Instance)
+	if character:IsA("Model") then
+		riders[character] = nil
+		-- stand the legs back up
+		for _, side in { "Right", "Left" } do
+			for _, pair in { { "UpperLeg", "Hip" }, { "LowerLeg", "Knee" } } do
+				local j = motor(character, side .. pair[1], side .. pair[2])
+				if j then
+					j.Transform = CFrame.identity
+				end
+			end
+		end
+	end
+end
+
+function Bikes.start(root: GuiObject)
+	if not Ctx.live then
+		return
+	end
+	for _, c in CollectionService:GetTagged("BikeRider") do
+		watchRider(c)
+	end
+	CollectionService:GetInstanceAddedSignal("BikeRider"):Connect(watchRider)
+	CollectionService:GetInstanceRemovedSignal("BikeRider"):Connect(stopRider)
+	RunService.RenderStepped:Connect(animate)
+
+	-- Hop off button --------------------------------------------------------
+	local C = Style.Colour
+	local button = Style.make("TextButton", {
+		Name = "HopOffButton",
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromOffset(110, 54),
+		BackgroundColor3 = C.blue,
+		AutoButtonColor = false,
+		Text = "",
+		Visible = false,
+		ZIndex = 9,
+	}, root)
+	button:SetAttribute("HudBlock", true)
+	Style.corner(button, 27)
+	Style.gradient(button, Color3.fromRGB(110, 220, 220), Color3.fromRGB(30, 140, 150))
+	Style.stroke(button, Color3.fromRGB(10, 70, 75), 3)
+	Style.text(button, {
+		name = "Label",
+		text = "Hop off",
+		font = Style.Font.display,
+		colour = Color3.new(1, 1, 1),
+		size = 24,
+		align = Enum.TextXAlignment.Center,
+		box = UDim2.fromScale(1, 1),
+	}).ZIndex = 9
+	Style.interact(button)
+	button.Activated:Connect(function()
+		Ctx.send("Bike", "off")
+	end)
+	Responsive.onChange(function(info)
+		-- left of the jump button on touch screens (the SHOO! button sits above it)
+		local small = info.size.Y * info.scale <= 500 or info.size.X * info.scale <= 500
+		if Ctx.touch then
+			local jumpLeft = if small then 100 else 170
+			button.Position = UDim2.new(1, -math.ceil(jumpLeft / info.scale) - 8, 1, -24)
+		else
+			button.Position = UDim2.new(1, -24, 1, -160)
+		end
+	end)
+
+	-- your own ride: pause the walk animation while you pedal
+	local function onCharacter(character: Model)
+		local function update()
+			local on = character:GetAttribute("Riding") == true
+			button.Visible = on
+			local walker = character:FindFirstChild("Animate")
+			if walker and walker:IsA("LocalScript") then
+				walker.Enabled = not on
+			end
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+			if on and animator then
+				for _, track in animator:GetPlayingAnimationTracks() do
+					track:Stop(0.1)
+				end
+			end
+		end
+		character:GetAttributeChangedSignal("Riding"):Connect(update)
+		update()
+	end
+	if player.Character then
+		onCharacter(player.Character)
+	end
+	player.CharacterAdded:Connect(onCharacter)
+
+	-- getting on a ride (or into anything else with a prompt) hops you off
+	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
+		if who ~= player then
+			return
+		end
+		local kind = prompt:GetAttribute("PromptKind")
+		if (kind == "wheel" or kind == "helter") and player.Character and player.Character:GetAttribute("Riding") then
+			Ctx.send("Bike", "off")
+		end
+	end)
+
+	-- the prompt shows your price
+	local function price()
+		for _, prompt in CollectionService:GetTagged("BikeHirePrompt") do
+			if prompt:IsA("ProximityPrompt") then
+				prompt.ActionText = "Rent a bike (" .. Economy.formatCash(Ctx.number("BikePrice")) .. ")"
+			end
+		end
+	end
+	Ctx.watch({ "BikePrice" }, price)
+	CollectionService:GetInstanceAddedSignal("BikeHirePrompt"):Connect(price)
+	price()
+end
+
+return Bikes
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="69">
           <Properties>
             <string name="Name">Celebrate</string>
             <string name="Source"><![CDATA[--!strict
@@ -13916,7 +14629,7 @@ return Celebrate
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="68">
+        <Item class="ModuleScript" referent="70">
           <Properties>
             <string name="Name">ChatTag</string>
             <string name="Source"><![CDATA[--!strict
@@ -13948,7 +14661,7 @@ return ChatTag
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="69">
+        <Item class="ModuleScript" referent="71">
           <Properties>
             <string name="Name">Ctx</string>
             <string name="Source"><![CDATA[--!strict
@@ -14047,7 +14760,7 @@ return Ctx
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="70">
+        <Item class="ModuleScript" referent="72">
           <Properties>
             <string name="Name">Dialogs</string>
             <string name="Source"><![CDATA[--!strict
@@ -14176,7 +14889,7 @@ return Dialogs
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="71">
+        <Item class="ModuleScript" referent="73">
           <Properties>
             <string name="Name">Goals</string>
             <string name="Source"><![CDATA[--!strict
@@ -14325,7 +15038,7 @@ return Goals
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="72">
+        <Item class="ModuleScript" referent="74">
           <Properties>
             <string name="Name">GullControls</string>
             <string name="Source"><![CDATA[--!strict
@@ -14570,7 +15283,7 @@ return GullControls
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="73">
+        <Item class="ModuleScript" referent="75">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!strict
@@ -15162,7 +15875,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="74">
+        <Item class="ModuleScript" referent="76">
           <Properties>
             <string name="Name">Interface</string>
             <string name="Source"><![CDATA[--!strict
@@ -15224,6 +15937,7 @@ function Interface.build(container: GuiBase2d): Handles
 	local gulls = require(script.Parent.GullControls).start(root, hud.toastArea, hud.toast)
 	task.spawn(require(script.Parent.Tutorial).start, root, hud.toastArea)
 	require(script.Parent.Rides).start(root, hud.toast)
+	require(script.Parent.Bikes).start(root)
 
 	Ctx.on("Notify", function(kind: unknown, text: unknown)
 		if type(kind) ~= "string" or type(text) ~= "string" then
@@ -15249,7 +15963,7 @@ return Interface
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="75">
+        <Item class="ModuleScript" referent="77">
           <Properties>
             <string name="Name">Life</string>
             <string name="Source"><![CDATA[--!strict
@@ -16007,7 +16721,7 @@ return Life
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="76">
+        <Item class="ModuleScript" referent="78">
           <Properties>
             <string name="Name">Modal</string>
             <string name="Source"><![CDATA[--!strict
@@ -16357,7 +17071,7 @@ return Modal
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="77">
+        <Item class="ModuleScript" referent="79">
           <Properties>
             <string name="Name">NpcAnimator</string>
             <string name="Source"><![CDATA[--!strict
@@ -16542,7 +17256,7 @@ return NpcAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="78">
+        <Item class="ModuleScript" referent="80">
           <Properties>
             <string name="Name">PromptFilter</string>
             <string name="Source"><![CDATA[--!strict
@@ -16638,7 +17352,7 @@ return PromptFilter
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="79">
+        <Item class="ModuleScript" referent="81">
           <Properties>
             <string name="Name">Responsive</string>
             <string name="Source"><![CDATA[--!strict
@@ -16784,7 +17498,7 @@ return Responsive
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="80">
+        <Item class="ModuleScript" referent="82">
           <Properties>
             <string name="Name">Rides</string>
             <string name="Source"><![CDATA[--!strict
@@ -17252,7 +17966,7 @@ return Rides
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="81">
+        <Item class="ModuleScript" referent="83">
           <Properties>
             <string name="Name">Settings</string>
             <string name="Source"><![CDATA[--!strict
@@ -17346,7 +18060,7 @@ return Settings
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="82">
+        <Item class="ModuleScript" referent="84">
           <Properties>
             <string name="Name">Shop</string>
             <string name="Source"><![CDATA[--!strict
@@ -17653,7 +18367,7 @@ return Shop
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="83">
+        <Item class="ModuleScript" referent="85">
           <Properties>
             <string name="Name">Sky</string>
             <string name="Source"><![CDATA[--!strict
@@ -17837,7 +18551,7 @@ return Sky
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="84">
+        <Item class="ModuleScript" referent="86">
           <Properties>
             <string name="Name">Sounds</string>
             <string name="Source"><![CDATA[--!strict
@@ -18096,7 +18810,7 @@ return Sounds
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="85">
+        <Item class="ModuleScript" referent="87">
           <Properties>
             <string name="Name">Stats</string>
             <string name="Source"><![CDATA[--!strict
@@ -18224,7 +18938,7 @@ return Stats
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="86">
+        <Item class="ModuleScript" referent="88">
           <Properties>
             <string name="Name">Style</string>
             <string name="Source"><![CDATA[--!strict
@@ -18635,7 +19349,7 @@ return Style
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="87">
+        <Item class="ModuleScript" referent="89">
           <Properties>
             <string name="Name">StylePanel</string>
             <string name="Source"><![CDATA[--!strict
@@ -18851,7 +19565,7 @@ return StylePanel
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="88">
+        <Item class="ModuleScript" referent="90">
           <Properties>
             <string name="Name">TestMenu</string>
             <string name="Source"><![CDATA[--!strict
@@ -19039,7 +19753,7 @@ return TestMenu
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="89">
+        <Item class="ModuleScript" referent="91">
           <Properties>
             <string name="Name">Traffic</string>
             <string name="Source"><![CDATA[--!strict
@@ -19359,7 +20073,7 @@ return Traffic
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="90">
+        <Item class="ModuleScript" referent="92">
           <Properties>
             <string name="Name">Tutorial</string>
             <string name="Source"><![CDATA[--!strict
@@ -19560,7 +20274,7 @@ return Tutorial
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="91">
+        <Item class="ModuleScript" referent="93">
           <Properties>
             <string name="Name">Wildlife</string>
             <string name="Source"><![CDATA[--!strict
@@ -19713,7 +20427,7 @@ return Wildlife
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="92">
+  <Item class="Workspace" referent="94">
     <Properties>
       <string name="Name">Workspace</string>
       <float name="Gravity">196.2</float>
