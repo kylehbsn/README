@@ -1,0 +1,224 @@
+{
+ "name": "CodAlmightyTest",
+ "tree": {
+  "$className": "DataModel",
+  "Workspace": {
+   "Floor": {
+    "$className": "Part",
+    "$properties": {
+     "Anchored": true,
+     "Size": {
+      "Vector3": [
+       100,
+       1,
+       100
+      ]
+     },
+     "CFrame": {
+      "CFrame": {
+       "position": [
+        0,
+        -0.5,
+        0
+       ],
+       "orientation": [
+        [
+         1,
+         0,
+         0
+        ],
+        [
+         0,
+         1,
+         0
+        ],
+        [
+         0,
+         0,
+         1
+        ]
+       ]
+      }
+     },
+     "Color": {
+      "Color3": [
+       0.95,
+       0.84,
+       0.59
+      ]
+     }
+    }
+   },
+   "SpawnLocation": {
+    "$className": "SpawnLocation",
+    "$properties": {
+     "Anchored": true,
+     "Neutral": true,
+     "Size": {
+      "Vector3": [
+       8,
+       1,
+       8
+      ]
+     },
+     "CFrame": {
+      "CFrame": {
+       "position": [
+        0,
+        0.5,
+        0
+       ],
+       "orientation": [
+        [
+         1,
+         0,
+         0
+        ],
+        [
+         0,
+         1,
+         0
+        ],
+        [
+         0,
+         0,
+         1
+        ]
+       ]
+      }
+     }
+    }
+   },
+   "Sign": {
+    "$className": "Part",
+    "$properties": {
+     "Anchored": true,
+     "Size": {
+      "Vector3": [
+       20,
+       6,
+       1
+      ]
+     },
+     "CFrame": {
+      "CFrame": {
+       "position": [
+        0,
+        6,
+        -20
+       ],
+       "orientation": [
+        [
+         1,
+         0,
+         0
+        ],
+        [
+         0,
+         1,
+         0
+        ],
+        [
+         0,
+         0,
+         1
+        ]
+       ]
+      }
+     },
+     "Color": {
+      "Color3": [
+       0.12,
+       0.35,
+       0.67
+      ]
+     }
+    },
+    "FrontLabel": {
+     "$className": "SurfaceGui",
+     "$properties": {
+      "Face": {
+       "Enum": 2
+      },
+      "SizingMode": {
+       "Enum": 1
+      },
+      "PixelsPerStud": 40
+     },
+     "Text": {
+      "$className": "TextLabel",
+      "$properties": {
+       "Size": {
+        "UDim2": [
+         [
+          1,
+          0
+         ],
+         [
+          1,
+          0
+         ]
+        ]
+       },
+       "BackgroundTransparency": 1,
+       "Text": "Cod Almighty test",
+       "TextScaled": true,
+       "TextColor3": {
+        "Color3": [
+         1,
+         0.9,
+         0.3
+        ]
+       },
+       "Font": {
+        "Enum": 26
+       }
+      }
+     }
+    },
+    "BackLabel": {
+     "$className": "SurfaceGui",
+     "$properties": {
+      "Face": {
+       "Enum": 5
+      },
+      "SizingMode": {
+       "Enum": 1
+      },
+      "PixelsPerStud": 40
+     },
+     "Text": {
+      "$className": "TextLabel",
+      "$properties": {
+       "Size": {
+        "UDim2": [
+         [
+          1,
+          0
+         ],
+         [
+          1,
+          0
+         ]
+        ]
+       },
+       "BackgroundTransparency": 1,
+       "Text": "Cod Almighty test",
+       "TextScaled": true,
+       "TextColor3": {
+        "Color3": [
+         1,
+         0.9,
+         0.3
+        ]
+       },
+       "Font": {
+        "Enum": 26
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}
