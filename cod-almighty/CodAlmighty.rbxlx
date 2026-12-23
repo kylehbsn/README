@@ -11602,13 +11602,13 @@ function Seaside.build(parent: Instance)
 	stall(west, Vector3.new(-378, 0, 58), "COCONUT SHY", RED, "coconuts")
 	stall(west, Vector3.new(-336, 0, 58), "DOUGHNUTS", Color3.fromRGB(240, 130, 190), "doughnuts")
 	-- bunting criss-crossing the fair
-	for _, pair in { { Vector3.new(-462, 9, 22), Vector3.new(-350, 9, 22) }, { Vector3.new(-460, 9, 26), Vector3.new(-440, 9, 52) } } do
+	for _, pair in { { Vector3.new(-462, 9, 22), Vector3.new(-350, 9, 22) }, { Vector3.new(-460, 9, 26), Vector3.new(-448, 9, 52) } } do
 		Build.bunting(west, pair[1], pair[2], { sag = 1.2, colours = { RED, YELLOW, BLUE, WHITE } })
 	end
 	for _, x in { -462, -350 } do
 		trim(west, { Name = "BuntingPole", Size = Vector3.new(0.3, 9, 0.3), CFrame = CFrame.new(x, 4.5, 22), Color = WHITE })
 	end
-	trim(west, { Name = "BuntingPole", Size = Vector3.new(0.3, 9, 0.3), CFrame = CFrame.new(-440, 4.5, 52.5), Color = WHITE })
+	trim(west, { Name = "BuntingPole", Size = Vector3.new(0.3, 9, 0.3), CFrame = CFrame.new(-448, 4.5, 52), Color = WHITE }) -- beside the duck stall, not in front of it
 	for _, x in { -380, -420 } do
 		bench(west, CFrame.new(x, 0, 24) * CFrame.Angles(0, math.pi, 0))
 	end

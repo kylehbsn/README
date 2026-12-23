@@ -147,6 +147,8 @@ const VIEWS = {
 	lifeguard: { pos: [110, 4, 36], look: [100, 5, 50], fov: 60 },
 	bus_stop: { pos: [236, 4, -75], look: [228, 3, -84], fov: 60 },
 	phone_box: { pos: [56, 4, -77], look: [50, 4, -83], fov: 60 },
+	arcade_front: { pos: [P[3][0] + 27, 6.5, 123], look: [P[3][0] + 27, 6.5, 140], fov: 80 },
+	coconut: { pos: [-370, 5.5, 45], look: [-378, 5, 58], fov: 60 },
 	stall_west: { pos: [-432, 5, 44], look: [-440, 4, 58], fov: 60 },
 	shed: { pos: [-398, 6, -112], look: [-409, 3, -123], fov: 60 },
 	souvenir: { pos: [364, 6, 20], look: [352, 4.5, 28], fov: 60 },
@@ -330,7 +332,7 @@ function wedgeGeometry() {
 		-0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, -0.5, -0.5, 0.5, // bottom
 		-0.5, 0.5, 0.5, 0.5, 0.5, 0.5, // top back edge
 	];
-	const idx = [0, 2, 1, 0, 3, 2, /*back*/ 3, 4, 5, 3, 5, 2, /*slope*/ 0, 1, 5, 0, 5, 4, /*sides*/ 0, 4, 3, 1, 2, 5];
+	const idx = [0, 1, 2, 0, 2, 3, /*back*/ 3, 5, 4, 3, 2, 5, /*slope*/ 0, 5, 1, 0, 4, 5, /*sides*/ 0, 3, 4, 1, 5, 2]; // wound to face outwards
 	g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
 	g.setIndex(idx); g.computeVertexNormals();
 	return g;
@@ -378,7 +380,7 @@ for (const p of world.parts) {
 				const [face, text, fg, bg, family, fx] = p.sg;
 				const slot = FACE[face];
 				const aspect = face === "Left" || face === "Right" ? p.s[2] / p.s[1] : face === "Top" || face === "Bottom" ? p.s[0] / p.s[2] : p.s[0] / p.s[1];
-				if (slot !== undefined) { const m = base.clone(); m.map = textTexture(text, fg, bg || p.col, family, fx, aspect); m.color = new THREE.Color(1, 1, 1); if ((fx || "").includes("g")) { m.emissive = new THREE.Color(1, 1, 1); m.emissiveMap = m.map; m.emissiveIntensity = 0.6; } mats[slot] = m; }
+				if (slot !== undefined) { const m = base.clone(); m.map = textTexture(text, fg, bg || p.col, family, fx, aspect); m.color = new THREE.Color(1, 1, 1); if ((fx || "").includes("g")) { m.emissive = new THREE.Color(1, 1, 1); m.emissiveMap = m.map; m.emissiveIntensity = 0.6; } m.userData.tex = true; mats[slot] = m; }
 			}
 		}
 	}
